@@ -185,17 +185,17 @@ export interface SyncReport {
 
 const isBeatRef = (at: unknown): boolean => typeof at === "string" && at.startsWith("beat:");
 
-/**
- * How the picture sits on the music: each cut and each start on screen with its nearest beat and its distance from
- * it, the ones that miss a beat by a little (`near-beat`), and music that stops between beats with no fade
- * (`music-cut-off`). A film with no music that has beats gives an empty report.
- */
 /** The moment a length written `{ until, at }` or `{ match, at }` ends at, where an element's length is written so. */
 function atOf(p: Placement): unknown {
   const duration: unknown = hasProp(p, "duration") ? p.props.duration : undefined;
   return typeof duration === "object" && duration !== null && "at" in duration ? duration.at : undefined;
 }
 
+/**
+ * How the picture sits on the music: each cut and each start on screen with its nearest beat and its distance from
+ * it, the ones that miss a beat by a little (`near-beat`), and music that stops between beats with no fade
+ * (`music-cut-off`). A film with no music that has beats gives an empty report.
+ */
 export function syncReport(state: ResolvedState): SyncReport {
   const { fps } = state.composition;
   const frameMs = 1000 / fps;
