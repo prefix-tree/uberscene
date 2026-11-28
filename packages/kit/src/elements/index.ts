@@ -215,14 +215,17 @@ export type MigratedKind = keyof typeof KIT_ELEMENTS;
 /** The plane a kind is drawn on, as a type: what the player's entry for it must hold. */
 export type PlaneOf<K extends MigratedKind> = (typeof KIT_ELEMENTS)[K]["traits"]["plane"];
 
+/** The registry as a `Map`, which the resolver asks for each element on every edit. */
+const BY_KIND: ReadonlyMap<string, KitElement<Kind>> = new Map(Object.entries(KIT_ELEMENTS));
+
 /** Whether `kind` has a folder of its own in each package: every kind a file writes, but those held inside an element. */
 export function isMigratedKind(kind: string): kind is MigratedKind {
-  return Object.hasOwn(KIT_ELEMENTS, kind);
+  return BY_KIND.has(kind);
 }
 
 /** The kit's part of `kind`, or undefined for a kind held inside an element, which has no folder. */
 export function kitElement(kind: Kind): KitElement<Kind> | undefined {
-  return isMigratedKind(kind) ? KIT_ELEMENTS[kind] : undefined;
+  return BY_KIND.get(kind);
 }
 
 /** Whether `kind`'s children in the file are free code, kept as its interior, and not elements: a layer's. */

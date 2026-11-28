@@ -88,9 +88,12 @@ const NOTHING: ElementCapabilities = {
   keyPaths: [],
 };
 
+/** The table as a `Map`, which the resolver asks several times for each element on every edit. */
+const BY_KIND: ReadonlyMap<string, ElementCapabilities> = new Map(Object.entries(KIND_CAPABILITIES));
+
 /** Whether a string is an element kind: the one check where a kind comes in as text (a file's tag, an action's params). */
 export function isKind(kind: string): kind is Kind {
-  return Object.hasOwn(KIND_CAPABILITIES, kind);
+  return BY_KIND.has(kind);
 }
 
 /**
@@ -99,7 +102,7 @@ export function isKind(kind: string): kind is Kind {
  */
 export function capabilitiesOf(kind: Kind): ElementCapabilities {
   // A kind that reached here untyped and is none still answers, as an element that is nothing.
-  return isKind(kind) ? KIND_CAPABILITIES[kind] : NOTHING;
+  return BY_KIND.get(kind) ?? NOTHING;
 }
 
 /** The paths in a `kind`'s props that keys and generators may sit at. */
