@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { placed } from "@uberscene/sdk";
+
 import { loadVideo } from "../src";
 
 const scratch = join(import.meta.dirname, ".tmp", "load");
@@ -41,7 +43,7 @@ describe("loadVideo", () => {
     const video = await loadVideo(cut("plain.tsx", ""));
     expect(video.manifest.assets.bars?.kind).toBe("video");
     expect(video.state.errors).toEqual([]);
-    expect(video.state.items.get("title")?.props.duration).toBe(1);
+    expect(placed(video.state.items.get("title"), "title")?.props.duration).toBe(1);
   });
 
   it("fails on an import the host does not offer, with the editor's message", async () => {
@@ -54,7 +56,7 @@ describe("loadVideo", () => {
     const file = cut("offered.tsx", `import half, { length } from "./lengths";`, "length + half");
     const video = await loadVideo(file, { imports: { "./lengths": "./lengths.mjs" } });
     expect(video.state.errors).toEqual([]);
-    expect(video.state.items.get("title")?.props.duration).toBe(2.5);
+    expect(placed(video.state.items.get("title"), "title")?.props.duration).toBe(2.5);
   });
 });
 

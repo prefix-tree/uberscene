@@ -36,7 +36,15 @@ import {
   mediabunnyFrameSourceFactory,
   SETTLE_MS,
 } from "@uberscene/player/engine";
-import { type AssetManifest, collectModule, loadModule, resolve, withoutEffects } from "@uberscene/sdk";
+import {
+  type AssetManifest,
+  collectModule,
+  hasProp,
+  loadModule,
+  type Placement,
+  resolve,
+  withoutEffects,
+} from "@uberscene/sdk";
 
 import { wordsOf } from "../../elements";
 import { measureSound, renderSoundtrack } from "./audio";
@@ -405,7 +413,8 @@ async function start(): Promise<void> {
           const id = el.dataset.el as string;
           // A ground: beneath the footage, or an element the file marks with `ground` (a card or a scrim, which
           // things are meant to sit on).
-          const under = (track !== undefined && backdrop.has(track)) || state.items.get(id)?.props.ground === true;
+          const item = state.items.get(id);
+          const under = (track !== undefined && backdrop.has(track)) || (item !== undefined && grounded(item));
           // A kind of words (a title): its whole text, laid out in its box.
           const text = wordsOf(el.dataset.kind ?? "")
             ? textFit(el, state.items.get(id)?.text ?? "", state.items.get(id)?.props)
@@ -768,3 +777,8 @@ start().catch((error: unknown) => {
   (window as unknown as { __ubersceneError: string }).__ubersceneError =
     error instanceof Error ? (error.stack ?? error.message) : String(error);
 });
+
+/** Whether the file marks an element as a ground: drawn beneath the footage (a card or a scrim). */
+function grounded(item: Placement): boolean {
+  return hasProp(item, "ground") && item.props.ground === true;
+}

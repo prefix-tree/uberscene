@@ -18,7 +18,7 @@ import {
 
 import { round3, sampleAtSeconds, samplesUntil } from "@uberscene/kit/schema";
 import { buildAudioPlan, type MediaResolver, makeNestedResolver } from "@uberscene/player/engine";
-import type { ResolvedState } from "@uberscene/sdk";
+import { hasProp, type ResolvedState } from "@uberscene/sdk";
 
 import { clippingWarning, createLoudnessMeter, type Loudness } from "../../loudness";
 import { mixPlan } from "../../mixer";
@@ -55,7 +55,7 @@ export async function renderSoundtrack(
     makeNestedResolver(() => state),
   );
   if (plan.length === 0) return { bytes: null, codec: null, warnings: [] };
-  const sampleRate = Number(state.items.get(state.composition.id)?.props.sampleRate ?? 48000);
+  const sampleRate = sampleRateOf(state);
   const codec = CODEC[r.container];
   if (!(await canEncodeAudio(codec, { numberOfChannels: 2, sampleRate })))
     return {
@@ -157,7 +157,7 @@ export async function measureSound(
     to,
     makeNestedResolver(() => state),
   );
-  const sampleRate = Number(state.items.get(state.composition.id)?.props.sampleRate ?? 48000);
+  const sampleRate = sampleRateOf(state);
   const total = Math.max(1, samplesUntil(to, sampleRate) - sampleAtSeconds(from, sampleRate));
   const windowFrames = Math.max(1, Math.round(WINDOW_S * sampleRate));
   const windows = new Array<number>(Math.ceil(total / windowFrames)).fill(0);
@@ -214,4 +214,10 @@ export async function measureSound(
     rmsDb: db(seen > 0 ? Math.sqrt(sum / seen) : 0),
     silences,
   };
+}
+
+/** The sample rate the composition asks the audio to run at, 48 kHz when it names none. */
+function sampleRateOf(state: ResolvedState): number {
+  const composition = state.items.get(state.composition.id);
+  return (composition && hasProp(composition, "sampleRate") ? composition.props.sampleRate : undefined) ?? 48000;
 }
