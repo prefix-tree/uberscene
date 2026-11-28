@@ -781,11 +781,14 @@ export function graphOfFile(
       const at = index.place.get(id);
       if (at === undefined) continue;
       const expanded = again.get(id) ?? expandedRoot(node);
-      const writes = writtenOf(expanded).length > 0;
+      const written = writtenOf(expanded);
       const k = lowerBound(index.holding, at);
       const held = index.holding[k] === at;
-      if (!held && !writes) continue;
-      (changed ??= new Map()).set(at, writes ? expanded : null);
+      if (!held && written.length === 0) continue;
+      // An element moved or restyled that names what it named: the graph reads only its id and what it writes, so
+      // the file's node still stands for it.
+      if (held && sameWritten(written, writtenOf(index.nodes[k] as CollectedNode))) continue;
+      (changed ??= new Map()).set(at, written.length > 0 ? expanded : null);
     }
     if (changed) {
       const out: CollectedNode[] = [];
