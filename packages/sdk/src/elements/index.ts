@@ -1,6 +1,6 @@
 // The SDK's part of each kind that has a folder of its own, by kind. Typed over the kit's list of those kinds, so a
 // kind added there does not compile until its folder here exists and is listed.
-import { type Box, isMigratedKind, type Kind, type MigratedKind } from "@uberscene/kit/schema";
+import type { Box, Kind, MigratedKind } from "@uberscene/kit/schema";
 
 import type { Placement } from "../resolve/resolve";
 import { adjustment } from "./adjustment";
@@ -50,10 +50,17 @@ export const SDK_ELEMENTS: { readonly [K in MigratedKind]: SdkElement<K> } = {
   cut,
 };
 
+/**
+ * The registry as a `Map`, which the resolver asks several times for each element on every edit. One type for every
+ * kind's part: a caller narrows the placement itself before it hands it to a part.
+ */
+const BY_KIND: ReadonlyMap<string, SdkElement<Kind>> = new Map(
+  Object.entries(SDK_ELEMENTS) as [string, SdkElement<Kind>][],
+);
+
 /** The SDK's part of `kind`, as one type whatever the kind, or undefined for a kind with no folder of its own yet. */
 export function sdkElement(kind: Kind): SdkElement<Kind> | undefined {
-  // One type for every kind's part: a caller narrows the placement itself before it hands it to a part.
-  return isMigratedKind(kind) ? (SDK_ELEMENTS[kind] as SdkElement<Kind>) : undefined;
+  return BY_KIND.get(kind);
 }
 
 /**
