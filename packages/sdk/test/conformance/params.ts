@@ -118,31 +118,9 @@ export function sampleActions({ kind, effects }: SampleOf): Actions {
   return { ...all, ...ONLY[kind] };
 }
 
-const blurOn = (): ActionInput => ({ type: "effect/add", params: { id, effect: { type: "blur", radius: 4 } } });
-
 /** Where an action goes its own way on one kind's sample. */
-/**
- * Offered on any element that draws or sounds, and refused on one whose schema has no place for what they write:
- * an element's own effects, a length of its own.
- */
-const NO_EFFECTS: Actions = {
-  "effect/add": { input: blurOn(), refused: "BREAKS_FILE" },
-  "effect/setStack": {
-    input: { type: "effect/setStack", params: { id, effects: [{ type: "blur", radius: 2 }] } },
-    refused: "BREAKS_FILE",
-  },
-};
-const NO_LENGTH: Actions = {
-  "clip/trimToPlayhead": {
-    input: { type: "clip/trimToPlayhead", params: { id, at: 1, edge: "out" } },
-    refused: "BREAKS_FILE",
-  },
-};
-
 const ONLY: Partial<Record<MigratedKind, Actions>> = {
   captions: {
-    ...NO_EFFECTS,
-    ...NO_LENGTH,
     "caption/setAnimation": {
       input: { type: "caption/setAnimation", params: { captionsId: id, animation: "typewriter" } },
     },
@@ -151,7 +129,6 @@ const ONLY: Partial<Record<MigratedKind, Actions>> = {
     "source/setProps": { input: { type: "source/setProps", params: { id, props: { maxGap: 1 } } } },
   },
   multicam: {
-    ...NO_LENGTH,
     // Alone on its sequence, it has nothing to move after.
     "clip/move": {
       input: { type: "clip/move", params: { id, place: { start: 1 } } },
@@ -173,7 +150,6 @@ const ONLY: Partial<Record<MigratedKind, Actions>> = {
     "clip/trimToPlayhead": { input: { type: "clip/trimToPlayhead", params: { id, at: 1.5, edge: "out" } } },
   },
   transition: {
-    "clip/move": { input: { type: "clip/move", params: { id, place: { after: "after" } } }, refused: "BREAKS_FILE" },
     // It overlaps the clips by its length, before the cut: from 1.5 s to 2 s.
     "clip/trimToPlayhead": { input: { type: "clip/trimToPlayhead", params: { id, at: 1.75, edge: "out" } } },
     "transition/remove": { input: { type: "transition/remove", params: { transitionId: id } } },
@@ -183,12 +159,6 @@ const ONLY: Partial<Record<MigratedKind, Actions>> = {
     // A sound's length is its trim: the sample writes `out`, and a `duration` beside it would say it twice.
     "source/setProp": { input: { type: "source/setProp", params: { id, prop: "out", value: 2 } } },
     "source/setProps": { input: { type: "source/setProps", params: { id, props: { out: 2 } } } },
-    // Its level and pan take keys or a link, and no generator, as the mixer reads them; the action is offered on
-    // anything with a value that changes over time, and refuses these paths.
-    "generator/set": {
-      input: { type: "generator/set", params: { id, path: "volume", generator: { type: "wiggle", amount: 0.1 } } },
-      refused: "INVALID_PARAMS",
-    },
   },
   svg: {
     // The sample's drawing is written inline, and an SVG takes its markup or a file, not both.

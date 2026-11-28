@@ -281,7 +281,8 @@ function requireIndex(state: ResolvedState, id: string, index: number): Validati
 
 define(makePropHandler({
   type: "effect/add",
-  targets: onElement(),
+  // Only kinds whose schema has effects of their own.
+  props: ["effects"],
   write: (p, state) => {
     const effects = effectsOf(state, p.id);
     effects.splice(Math.min(p.index ?? effects.length, effects.length), 0, { ...p.effect });
@@ -363,7 +364,7 @@ define(makePropHandler({
 
 define(makePropHandler({
   type: "effect/setStack",
-  targets: onElement(),
+  props: ["effects"],
   write: (p) => ({ effects: p.effects.length > 0 ? p.effects.map((e) => ({ ...e })) : undefined }),
 }));
 
@@ -401,9 +402,17 @@ const NOT_GENERATED = new Set([
     .map((k) => k.path),
 ]);
 
+/**
+ * The kinds with a value a generator can be written at: a key path that takes one, or effects, whose params do. A
+ * sound's level and pan take keys and no generator, so a kind with only those is not offered one.
+ */
+const GENERABLE: ReadonlySet<Kind> = new Set(
+  KINDS.filter((kind) => keyPathsOf(kind).some((k) => k.generated) || kindTakes(kind, "effects")),
+);
+
 define(makePropHandler({
   type: "generator/set",
-  targets: keyTargets,
+  targets: onElement({ when: (item) => GENERABLE.has(item.kind) && !item.range.isEmpty() }),
   write: (p, state) => {
     const props = rawNode(state, p.id)?.props;
     const written = readPath(props, p.path);
