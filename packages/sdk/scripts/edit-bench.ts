@@ -5,7 +5,7 @@ import { performance } from "node:perf_hooks";
 
 import { Time, TimeRange } from "@uberscene/kit/schema";
 
-import { buildLarge } from "../fixtures/large";
+import { buildChain, buildLarge } from "../fixtures/large";
 import { type ActionInput, type AssetManifest, collectModule, Executor } from "../src/index";
 
 /**
@@ -19,6 +19,9 @@ import { type ActionInput, type AssetManifest, collectModule, Executor } from ".
  *
  * Beside the time: the `Time`s and ranges one edit makes, and how many of the timeline's placements it made anew
  * (the rest are the objects the state before had). `--clips 1000` shows how the cost grows with the project.
+ *
+ * Two more cases: a prop set in the same project with every title's opacity a prop link (each resolve lowers the
+ * links), and a trim at the head of a chain of titles each anchored to the end of the one before, written in reverse.
  *
  *   --clips <n>     clips in the project (200)
  *   --rounds <n>    batches per kind of edit (15)
@@ -41,6 +44,9 @@ const manifest = {
   assets: { ...sample.assets, bed: { ...sample.assets.bed, duration: 600 } },
 } as AssetManifest;
 const tree = collectModule(buildLarge(CLIPS));
+const linked = collectModule(buildLarge(CLIPS, { links: true }));
+const CHAIN = 40;
+const chain = collectModule(buildChain(CHAIN));
 
 interface Edit {
   readonly name: string;
@@ -48,8 +54,8 @@ interface Edit {
   readonly action: (i: number) => ActionInput;
 }
 
-function edit(name: string, action: (exec: Executor) => (i: number) => ActionInput): Edit {
-  const exec = new Executor({ tree, manifest, now: () => 0 });
+function edit(name: string, action: (exec: Executor) => (i: number) => ActionInput, project: typeof tree = tree): Edit {
+  const exec = new Executor({ tree: project, manifest, now: () => 0 });
   return { name, exec, action: action(exec) };
 }
 
@@ -70,6 +76,16 @@ const EDITS: readonly Edit[] = [
     type: "clip/setFit",
     params: { id: "c3", value: i % 2 === 0 ? "contain" : "cover" },
   })),
+  edit(
+    "set a prop, links in the project",
+    () => (i) => ({ type: "clip/setFit", params: { id: "c3", value: i % 2 === 0 ? "contain" : "cover" } }),
+    linked,
+  ),
+  edit(
+    `trim the head of a ${CHAIN}-title chain`,
+    () => (i) => ({ type: "clip/trim", params: { id: "t0", edge: "out", value: 1 + (i % 50) / 100 } }),
+    chain,
+  ),
 ];
 
 function run(e: Edit, steps: number): void {
