@@ -5,7 +5,7 @@ import { Captions, Clip, Composition, Shape, THEMES, type ThemeInput, Title, Tra
 import { applyTheme, resolveTheme } from "@uberscene/kit/schema";
 import { collect, Executor, foldToSource, lint, resolve } from "@uberscene/sdk";
 
-import { fixtureExecutor, fixtureText, manifest } from "./helpers";
+import { fixtureExecutor, fixtureText, manifest, propsOf } from "./helpers";
 
 const h = createElement;
 
@@ -48,8 +48,8 @@ describe("theme", () => {
     });
     expect(state.items.get("s")?.themed).toEqual({ fill: "$primary", cornerRadius: "$radius" });
     // No declared theme: no default preset, no motion.
-    expect(state.items.get("t")?.props.style).toMatchObject({ font: "Inter", color: "#ffffff" });
-    expect(state.items.get("t")?.props.enter).toBeUndefined();
+    expect(propsOf(state.items.get("t"))?.style).toMatchObject({ font: "Inter", color: "#ffffff" });
+    expect(propsOf(state.items.get("t"))?.enter).toBeUndefined();
     expect(state.items.get("t")?.themed).toBeUndefined();
     expect(state.theme.declared).toBe(false);
   });
@@ -67,12 +67,12 @@ describe("theme", () => {
     );
     expect(state.errors).toEqual([]);
     const paper = THEMES.paper;
-    expect(state.items.get("plain")?.props.style).toMatchObject({
+    expect(propsOf(state.items.get("plain"))?.style).toMatchObject({
       font: paper.fonts.heading,
       color: paper.palette.text,
       size: 48,
     });
-    expect(state.items.get("big")?.props.style).toMatchObject({
+    expect(propsOf(state.items.get("big"))?.style).toMatchObject({
       preset: "h1",
       font: paper.fonts.heading,
       size: 96,
@@ -98,12 +98,12 @@ describe("theme", () => {
       manifest,
     );
     expect(state.errors).toEqual([]);
-    expect(state.items.get("t")?.props.enter).toMatchObject({ type: "pop", duration: 0.5 });
-    expect(state.items.get("t")?.props.exit).toMatchObject({ type: "scale" });
-    expect(state.items.get("own")?.props.enter).toMatchObject({ type: "fade", duration: 0.5, easing: "easeOut" });
-    expect(state.items.get("own")?.props.exit).toMatchObject({ type: "scale" });
-    expect(state.items.get("text")?.props.enter).toBeUndefined();
-    expect(state.items.get("s")?.props.enter).toMatchObject({ type: "pop" });
+    expect(propsOf(state.items.get("t"))?.enter).toMatchObject({ type: "pop", duration: 0.5 });
+    expect(propsOf(state.items.get("t"))?.exit).toMatchObject({ type: "scale" });
+    expect(propsOf(state.items.get("own"))?.enter).toMatchObject({ type: "fade", duration: 0.5, easing: "easeOut" });
+    expect(propsOf(state.items.get("own"))?.exit).toMatchObject({ type: "scale" });
+    expect(propsOf(state.items.get("text"))?.enter).toBeUndefined();
+    expect(propsOf(state.items.get("s"))?.enter).toMatchObject({ type: "pop" });
     expect(state.items.get("x")?.props).toMatchObject({ type: "crossfade", duration: 0.4 });
     expect(state.items.get("x")?.themed).toEqual({ type: "motion", duration: "motion" });
   });
@@ -138,11 +138,11 @@ describe("theme", () => {
     );
     const state = resolve(collect(el), manifest);
     expect(state.errors).toEqual([]);
-    expect(state.items.get("composition")?.props.background).toEqual({
+    expect(propsOf(state.items.get("composition"))?.background).toEqual({
       type: "color",
       color: THEMES.pastel.palette.background,
     });
-    expect(state.items.get("caps")?.props.style).toMatchObject({
+    expect(propsOf(state.items.get("caps"))?.style).toMatchObject({
       background: THEMES.pastel.palette.surface,
       highlight: THEMES.pastel.palette.primary,
     });
@@ -263,7 +263,7 @@ describe("theme", () => {
     expect(styleOf(after, "t").font).toBe(THEMES.paper.fonts.heading);
     exec.execute({ type: "theme/setToken", params: { token: "$text", value: "#010203" } });
     expect(styleOf(exec.state(), "t").color).toBe("#010203");
-    expect(exec.state().items.get("composition")?.props.theme).toEqual({
+    expect(propsOf(exec.state().items.get("composition"))?.theme).toEqual({
       extends: "paper",
       palette: { text: "#010203" },
     });

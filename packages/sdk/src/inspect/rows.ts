@@ -179,7 +179,9 @@ export function timelineRows(state: ResolvedState): TimelineRows {
       });
     } else if (p.kind === "generator") {
       const origin = derivedOrigin(p.id);
-      const { id: _id, property: _p, param: _q, type, ...params } = p.props;
+      // A generator's params are whatever it holds besides these, as written.
+      const written: Readonly<Record<string, unknown>> = p.props;
+      const { id: _id, property: _p, param: _q, type, ...params } = written;
       generators.push({
         id: p.id,
         element: origin?.id ?? p.parent ?? "",
@@ -268,7 +270,8 @@ export function timelineRows(state: ResolvedState): TimelineRows {
 }
 
 function elementRow(p: Placement, frame: (t: number) => number): ElementRow {
-  const props = p.props;
+  // Any kind's row, from whichever of these props it has: read as values of no known type, each checked.
+  const props: Readonly<Record<string, unknown>> = p.props;
   const follow = followOf(p);
   // The words of a kind whose content is words (a title) are on its placement; a caption's are a prop.
   const text = p.text ?? (isCue(p.kind) ? props.text : undefined);
@@ -293,8 +296,8 @@ function elementRow(p: Placement, frame: (t: number) => number): ElementRow {
     ...(isBetween(p.kind) && typeof props.type === "string" ? { type: props.type } : {}),
     ...(isBetween(p.kind) && typeof props.type !== "string" ? { type: shaderName(props.type) } : {}),
     ...(p.between ? { from: p.between[0], to: p.between[1] } : {}),
-    ...(isBetween(p.kind) && typeof p.props.on === "string"
-      ? { on: p.props.on, edge: p.props.edge === "in" ? ("in" as const) : ("out" as const) }
+    ...(isBetween(p.kind) && typeof props.on === "string"
+      ? { on: props.on, edge: props.edge === "in" ? ("in" as const) : ("out" as const) }
       : {}),
     ...(typeof props.label === "string" ? { label: props.label } : {}),
     ...(props.ground === true ? { ground: true as const } : {}),

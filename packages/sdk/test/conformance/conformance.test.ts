@@ -26,7 +26,7 @@ import {
 } from "@uberscene/sdk";
 
 import { executorFor, resolveText } from "../editing/corpus";
-import { serialize } from "../helpers";
+import { propsOf, serialize } from "../helpers";
 import { sampleActions } from "./params";
 import { SAMPLE, SAMPLE_KINDS, sampleFile, tagOf } from "./sample";
 
@@ -42,7 +42,7 @@ type File = ReturnType<typeof sampleFile>;
 const effectsOf = (state: ResolvedState): string[] =>
   [...state.items.values()]
     .filter((item) => item.parent === SAMPLE && item.kind === "effect")
-    .map((item) => String(item.props.type));
+    .map((item) => String(propsOf(item).type));
 
 /** What the editor holds, written into the file and read back, is the same timeline. */
 function expectWrittenBack(file: File, exec: ReturnType<typeof executorFor>): void {
@@ -149,7 +149,7 @@ describe.each(SAMPLE_KINDS.filter((kind) => !STANDS_INSIDE(kind)).map((kind) => 
       const made = [...exec.state().items.values()].filter(
         (item) => item.parent === SAMPLE && item.kind === "keyframe" && item.props.property === key.property,
       );
-      expect(made.map((item) => item.props.value)).toEqual(keys.map((k) => k.value));
+      expect(made.map((item) => propsOf(item).value)).toEqual(keys.map((k) => k.value));
       expectWrittenBack(file, exec);
       expect(exec.undo()?.ok).toBe(true);
       expect(serialize(exec.state())).toEqual(before);

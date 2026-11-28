@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { collectModule, loadModule, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const wrap = (body: string) => `import { Captions, Composition, Title, Track } from "@uberscene/kit";
 export default function V() {
   return (
@@ -78,8 +80,8 @@ describe("one style for text", () => {
       { assets: {} },
     );
     expect(state.errors).toEqual([]);
-    expect(state.items.get("a")?.props.style).toMatchObject({ preset: "h1", size: 96, weight: 700 });
-    expect(state.items.get("b")?.props.style).toMatchObject({ preset: "h1", size: 64, weight: 700, align: "left" });
-    expect(state.items.get("c")?.props.style).toMatchObject({ preset: "boxed", size: 40, align: "left" });
+    expect(propsOf(state.items.get("a"))?.style).toMatchObject({ preset: "h1", size: 96, weight: 700 });
+    expect(propsOf(state.items.get("b"))?.style).toMatchObject({ preset: "h1", size: 64, weight: 700, align: "left" });
+    expect(propsOf(state.items.get("c"))?.style).toMatchObject({ preset: "boxed", size: 40, align: "left" });
   });
 });

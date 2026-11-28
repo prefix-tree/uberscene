@@ -16,6 +16,7 @@ import type { Json } from "../../patches/types";
 import type { Placement, ResolvedState } from "../../resolve/resolve";
 import { resolveScene, type SceneFn } from "../../resolve/scene";
 import { lengthSeconds, S, T } from "../../time";
+import { placed } from "../placement";
 
 /** A microsecond, in ticks: what is closer than this to an edge is on it. */
 const EPS = T(1e-6);
@@ -105,14 +106,15 @@ define({
 });
 
 function sceneOf(state: ResolvedState, item: Placement): ResolvedState {
-  return resolveScene(item.props.of as SceneFn, item.props, state.composition, state.manifest);
+  const nested = placed(item, "nested");
+  return resolveScene(nested?.props.of as SceneFn, item.props, state.composition, state.manifest);
 }
 
 function extractionPlan(state: ResolvedState, id: string): { tracks: NodeSpec[]; gap: NodeSpec | null } {
   const item = state.items.get(id) as Placement;
   const node = rawNode(state, id)!;
   const scene = sceneOf(state, item);
-  const volume = Number(item.props.volume ?? 1);
+  const volume = placed(item, "nested")?.props.volume ?? 1;
   const taken = new Set<string>();
   const fresh = (base: string): string => {
     const v = uniqueId(state, base, taken);

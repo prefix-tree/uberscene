@@ -10,7 +10,7 @@ import {
   resolve,
 } from "@uberscene/sdk";
 
-import { manifest } from "./helpers";
+import { manifest, propsOf } from "./helpers";
 
 // A shape's own values that change: size, colours, outline and points, written as keys (and, for the numbers, as
 // generators) on the shape's props.
@@ -41,7 +41,7 @@ const keys = (state: ResolvedState) =>
     .map((i) =>
       i.kind === "generator"
         ? `${String(i.props.property)} ${String(i.props.type)}`
-        : `${String(i.props.property)} ${String(i.props.at)} ${JSON.stringify(i.props.value)}`,
+        : `${String(propsOf(i).property)} ${String(propsOf(i).at)} ${JSON.stringify(propsOf(i).value)}`,
     );
 
 const errors = (text: string) => load(text).errors.map((e) => `${e.code} ${e.id} ${e.prop ?? ""}`.trim());
@@ -82,7 +82,7 @@ describe("keys on a shape's own values", () => {
     expect(keys(state)[0]).toMatch(/^shape\.points 0 \[/);
     const still = load(file(`points={${tri}}`).replace("ellipse", "polygon"));
     expect(keys(still)).toEqual([]);
-    expect(still.items.get("dot")?.props.points).toEqual([
+    expect(propsOf(still.items.get("dot"))?.points).toEqual([
       { x: 0.5, y: 0 },
       { x: 1, y: 1 },
       { x: 0, y: 1 },
@@ -97,8 +97,8 @@ describe("keys on a shape's own values", () => {
     );
     expect(state.errors).toEqual([]);
     expect(keys(state)).toEqual(["shape.width wiggle", "shape.stroke.thickness wiggle"]);
-    expect(state.items.get("dot")?.props.width).toBe(100);
-    expect(state.items.get("dot")?.props.stroke).toMatchObject({ thickness: 0 });
+    expect(propsOf(state.items.get("dot"))?.width).toBe(100);
+    expect(propsOf(state.items.get("dot"))?.stroke).toMatchObject({ thickness: 0 });
   });
 
   it("resolves theme tokens in a key, and a theme preset's fill does not show through a keyed one", () => {
@@ -106,8 +106,8 @@ describe("keys on a shape's own values", () => {
     const state = load(file(`fill={[{ at: 0, value: "$primary" }, { at: 1, value: "#123456" }]}`, theme));
     expect(state.errors).toEqual([]);
     const first = [...state.items.values()].find((i) => i.id === "dot.fill.0");
-    expect(String(first?.props.value)).toMatch(/^#|^rgb|^oklch|^hsl/);
-    expect(state.items.get("dot")?.props.fill).not.toBe("#00ff00");
+    expect(String(propsOf(first)?.value)).toMatch(/^#|^rgb|^oklch|^hsl/);
+    expect(propsOf(state.items.get("dot"))?.fill).not.toBe("#00ff00");
   });
 });
 
@@ -196,10 +196,10 @@ describe("the key actions on a shape", () => {
     const exec = editor(text);
     const result = exec.execute({ type: "clip/split", params: { id: "dot", at: 2, newId: "dot_b" } });
     expect(result.ok ? [] : result.errors).toEqual([]);
-    const fill = exec.state().items.get("dot_b.fill.0")?.props.value;
+    const fill = propsOf(exec.state().items.get("dot_b.fill.0"))?.value;
     // Half way from red to blue in OKLab: a purple, not the muddy #800080 of the sRGB numbers.
     expect(fill).toBe("#8c53a2");
-    expect(exec.state().items.get("dot_b.points.0")?.props.value).toEqual([
+    expect(propsOf(exec.state().items.get("dot_b.points.0"))?.value).toEqual([
       { x: 0, y: 0 },
       { x: 1.5, y: 0 },
       { x: 1, y: 2 },

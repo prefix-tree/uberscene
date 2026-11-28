@@ -5,6 +5,7 @@
 import { isBetween, kindsWhere, nearestFrame } from "@uberscene/kit/schema";
 
 import { isCue } from "../elements";
+import { hasProp } from "../elements/placement";
 import { lookupAsset } from "../manifest/types";
 import type { Placement, ResolvedState } from "../resolve/resolve";
 import { type MusicRow, musicRows } from "./music";
@@ -189,6 +190,12 @@ const isBeatRef = (at: unknown): boolean => typeof at === "string" && at.startsW
  * it, the ones that miss a beat by a little (`near-beat`), and music that stops between beats with no fade
  * (`music-cut-off`). A film with no music that has beats gives an empty report.
  */
+/** The moment a length written `{ until, at }` or `{ match, at }` ends at, where an element's length is written so. */
+function atOf(p: Placement): unknown {
+  const duration: unknown = hasProp(p, "duration") ? p.props.duration : undefined;
+  return typeof duration === "object" && duration !== null && "at" in duration ? duration.at : undefined;
+}
+
 export function syncReport(state: ResolvedState): SyncReport {
   const { fps } = state.composition;
   const frameMs = 1000 / fps;
@@ -221,7 +228,7 @@ export function syncReport(state: ResolvedState): SyncReport {
       ...(cut ? { from: cut.from } : {}),
       beat,
       status: off <= frameMs + 0.5 ? "on" : off <= (m.beatSeconds * 1000) / 4 ? "near" : "off",
-      anchored: isBeatRef(p.props.at) || isBeatRef((p.props.duration as { at?: unknown } | undefined)?.at),
+      anchored: isBeatRef(hasProp(p, "at") ? p.props.at : undefined) || isBeatRef(atOf(p)),
     });
   }
   points.sort((a, b) => a.time - b.time);
@@ -247,7 +254,7 @@ export function syncReport(state: ResolvedState): SyncReport {
     const p = state.items.get(m.clip);
     const asset = lookupAsset(state.manifest, m.asset);
     if (!p?.source || !asset?.beats) continue;
-    const fade = (p.props.fade as { out?: number } | undefined)?.out ?? 0;
+    const fade = (hasProp(p, "fade") ? p.props.fade?.out : undefined) ?? 0;
     if (fade >= 0.2) continue;
     // The edges of the asset's beats, in its own seconds; the clip's last source second against them.
     const edges = [...asset.beats.map((b) => b.start), asset.beats[asset.beats.length - 1]?.end ?? 0];

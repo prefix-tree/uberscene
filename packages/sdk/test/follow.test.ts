@@ -11,7 +11,7 @@ import {
   timelineRows,
 } from "@uberscene/sdk";
 
-import { manifest } from "./helpers";
+import { manifest, propsOf } from "./helpers";
 
 const file = (body: string) => `import { Camera, Composition, Shape, Svg, Title, Track } from "@uberscene/kit";
 
@@ -114,7 +114,7 @@ describe("follow", () => {
     // The card stands at x 1800..2000 on the board, past the frame's right edge: the view pans right until its edge is
     // inside the 54 px margin (1866), 134 px. Read in the frame, the card would stand at 100..300 and the pan be 34 px.
     const xs = [...state.items.values()].filter((i) => i.kind === "keyframe" && i.props.property === "camera.x");
-    expect(xs.map((k) => k.props.value)).toEqual([0, 134]);
+    expect(xs.map((k) => propsOf(k).value)).toEqual([0, 134]);
   });
 });
 
@@ -127,17 +127,17 @@ describe("removing an element others follow", () => {
     const result = exec.execute({ type: "element/remove", params: { id: "hand" } });
     expect(result.errors ?? []).toEqual([]);
     expect(problems(exec.state())).toEqual([]);
-    expect(exec.state().items.get("nail")?.props.follow).toBe("arm");
+    expect(propsOf(exec.state().items.get("nail"))?.follow).toBe("arm");
     // The nail stood at 300, 300 on the frame: 100, 100 in the hand, which stood at 100, 100 in the arm. In the arm it
     // is at 200, 200.
     expect(box(exec.state(), "nail")).toEqual({ x: 200, y: 200, width: 40, height: 200 });
     const saved = foldToSource(RIG, exec.log(), exec.state());
     expect(saved.skipped).toEqual([]);
     const reread = load(saved.text);
-    expect(reread.items.get("nail")?.props.follow).toBe("arm");
-    expect(reread.items.get("nail")?.props.box).toEqual({ x: 200, y: 200, width: 40, height: 200 });
+    expect(propsOf(reread.items.get("nail"))?.follow).toBe("arm");
+    expect(propsOf(reread.items.get("nail"))?.box).toEqual({ x: 200, y: 200, width: 40, height: 200 });
     exec.undo();
-    expect(exec.state().items.get("nail")?.props.follow).toBe("hand");
+    expect(propsOf(exec.state().items.get("nail"))?.follow).toBe("hand");
     expect(box(exec.state(), "nail")).toEqual({ x: 100, y: 100, width: 40, height: 200 });
     expect(exec.state().items.has("hand")).toBe(true);
   });
@@ -146,9 +146,9 @@ describe("removing an element others follow", () => {
     const exec = editor(RIG);
     exec.execute({ type: "element/remove", params: { id: "arm" } });
     expect(problems(exec.state())).toEqual([]);
-    expect(exec.state().items.get("hand")?.props.follow).toBeUndefined();
+    expect(propsOf(exec.state().items.get("hand"))?.follow).toBeUndefined();
     expect(box(exec.state(), "hand")).toEqual({ x: 200, y: 200, width: 40, height: 200 });
-    expect(exec.state().items.get("nail")?.props.follow).toBe("hand");
+    expect(propsOf(exec.state().items.get("nail"))?.follow).toBe("hand");
   });
 
   it("takes the turn of what it followed into its own", () => {

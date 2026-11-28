@@ -92,3 +92,13 @@ export const seconds = (p: Placement | undefined) =>
   p && { ...p, start: startSeconds(p), end: endSeconds(p), duration: lengthSeconds(p) };
 
 export { resolve };
+
+/**
+ * A placement's props as values of no known type, for a test that reads what the resolver wrote on an element of any
+ * kind. Code narrows the placement instead (`placed`, `hasProp`).
+ */
+export function propsOf(p: Placement): Readonly<Record<string, unknown>>;
+export function propsOf(p: Placement | undefined): Readonly<Record<string, unknown>> | undefined;
+export function propsOf(p: Placement | undefined): Readonly<Record<string, unknown>> | undefined {
+  return p?.props;
+}

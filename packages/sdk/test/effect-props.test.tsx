@@ -8,7 +8,7 @@ import { z } from "zod";
 import { Clip, Composition, effect, Track, Transition, transition } from "@uberscene/kit";
 import { collectModule, resolve } from "@uberscene/sdk";
 
-import { manifest } from "./helpers";
+import { manifest, propsOf } from "./helpers";
 
 const glitch = effect({
   name: "typed-glitch",
@@ -96,8 +96,8 @@ describe("typed effect props", () => {
       manifest,
     );
     expect(state.errors).toEqual([]);
-    expect(state.items.get("a.effects.0")?.props.params).toEqual({ amount: 0.5, tint: "#ffffff" });
-    expect(state.items.get("a.effects.1")?.props.params).toEqual({ radius: 2 });
-    expect(state.items.get("x")?.props.params).toEqual({ softness: 0.1 });
+    expect(propsOf(state.items.get("a.effects.0"))?.params).toEqual({ amount: 0.5, tint: "#ffffff" });
+    expect(propsOf(state.items.get("a.effects.1"))?.params).toEqual({ radius: 2 });
+    expect(propsOf(state.items.get("x"))?.params).toEqual({ softness: 0.1 });
   });
 });

@@ -1,6 +1,14 @@
-import { capabilitiesOf, type DrawRect, type ElementBox, type FitMode, placeBox } from "@uberscene/kit/schema";
+import {
+  capabilitiesOf,
+  type DrawRect,
+  type ElementBox,
+  type FitMode,
+  type KindWith,
+  placeBox,
+} from "@uberscene/kit/schema";
 
 import { restSizeOf } from "../elements";
+import { hasProp, type PlacementMap } from "../elements/placement";
 import { type AssetManifest, lookupAsset } from "../manifest/types";
 import { S, T } from "../time";
 import { followOf } from "./follow";
@@ -10,8 +18,8 @@ import type { Placement, ResolvedTrack } from "./resolve";
 /** A camera's `push` as the schema parses it. */
 export interface PushSpec {
   readonly on: readonly string[];
-  readonly keep?: readonly string[];
-  readonly margin?: number;
+  readonly keep?: readonly string[] | undefined;
+  readonly margin?: number | undefined;
   readonly duration: number;
   readonly easing: string;
 }
@@ -61,7 +69,7 @@ export function restBox(
 }
 
 export function ownRestBox(item: Placement, frame: Frame, manifest: AssetManifest): DrawRect {
-  const box = item.props.box as ElementBox | undefined;
+  const box: ElementBox | undefined = hasProp(item, "box") ? item.props.box : undefined;
   const sized = (width: number, height: number, fit: FitMode): DrawRect =>
     placeBox(frame, { width, height }, fit, box).rect;
   // A kind whose props say its size (a shape) stands at that size, the one it is drawn at.
@@ -69,7 +77,7 @@ export function ownRestBox(item: Placement, frame: Frame, manifest: AssetManifes
   if (rest) return sized(rest.width, rest.height, "none");
   if (item.source) {
     const asset = lookupAsset(manifest, item.source.asset);
-    const fit = (item.props.fit as FitMode | undefined) ?? "contain";
+    const fit: FitMode = (hasProp(item, "fit") ? item.props.fit : undefined) ?? "contain";
     return sized(asset?.width ?? frame.width, asset?.height ?? frame.height, fit);
   }
   if (box?.width !== undefined && box.height !== undefined) return sized(box.width, box.height, "none");
@@ -107,7 +115,7 @@ function leastMove(from: View, held: DrawRect, frame: Frame, margin: number): Vi
  * view as it was to the least move that holds everything so far. A value that never changes gets no keys.
  */
 export function pushKeys(
-  camera: Placement,
+  camera: PlacementMap[KindWith<"push">],
   push: PushSpec,
   items: ReadonlyMap<string, Placement>,
   tracks: readonly ResolvedTrack[],
@@ -124,8 +132,10 @@ export function pushKeys(
   const on = named("push.on").sort((a, b) => a.range.start.compare(b.range.start));
   const keep = named("push.keep");
 
-  const number = (field: "x" | "y" | "zoom", fallback: number): number =>
-    typeof camera.props[field] === "number" ? (camera.props[field] as number) : fallback;
+  const number = (field: "x" | "y" | "zoom", fallback: number): number => {
+    const value: unknown = camera.props[field];
+    return typeof value === "number" ? value : fallback;
+  };
   let view: View = { x: number("x", 0), y: number("y", 0), zoom: number("zoom", 1) };
   const margin = push.margin ?? Math.min(frame.width, frame.height) / 20;
 

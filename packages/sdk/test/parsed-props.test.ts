@@ -7,6 +7,7 @@ import { SCHEMAS_BY_KIND, schemaFor } from "@uberscene/kit/schema";
 import { type AssetManifest, type Placement, resolve } from "@uberscene/sdk";
 
 import { CORPUS, type CorpusFile, treeOf } from "./editing/corpus";
+import { propsOf } from "./helpers";
 
 // A placement typed by its kind says its props are what its schema parses to. This holds the resolver to it, on every
 // example and recipe: each placement that says it parsed holds props its own schema accepts, and accepts again as
@@ -42,7 +43,7 @@ describe("parsed props", () => {
         checked += 1;
         // An item the resolver makes is named after its element (`mc.cut-1`): a name no file may write, so it is
         // checked as an id a file could.
-        const made = p.id.includes(".") && p.props.id === p.id;
+        const made = p.id.includes(".") && propsOf(p).id === p.id;
         const result = schemaOf(p).safeParse(made ? { ...p.props, id: "made" } : p.props);
         if (!result.success) {
           wrong.push(

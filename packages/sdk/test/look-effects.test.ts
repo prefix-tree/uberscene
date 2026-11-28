@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { builtInShader, EFFECT_FAMILIES, effectEntry } from "@uberscene/kit/schema";
 import { collectModule, loadModule, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const stateOf = (effects: string) =>
   resolve(
     collectModule(
@@ -18,7 +20,7 @@ describe("the stylizers and generators", () => {
   it("fill their defaults", () => {
     const state = stateOf(LOOKS.map((t) => `{ type: "${t}" }`).join(", "));
     expect(state.errors).toEqual([]);
-    const params = (type: string) => state.items.get(`h0.effects.${LOOKS.indexOf(type as never)}`)?.props.params;
+    const params = (type: string) => propsOf(state.items.get(`h0.effects.${LOOKS.indexOf(type as never)}`))?.params;
     expect(params("halftone")).toEqual({
       size: 8,
       angle: 45,

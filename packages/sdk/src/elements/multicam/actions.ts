@@ -28,6 +28,7 @@ import { lookupAsset } from "../../manifest/types";
 import type { Json } from "../../patches/types";
 import type { Placement, ResolvedState } from "../../resolve/resolve";
 import { lengthSeconds, startSeconds } from "../../time";
+import { placed } from "../placement";
 
 define({
   type: "multicam/create",
@@ -254,14 +255,20 @@ function flattenedClips(state: ResolvedState, id: string): NodeSpec[] {
     return {
       id: clipId,
       kind: "clip",
-      props: { id: clipId, src: p.props.src as Json, in: p.source?.in ?? 0, duration, start: startSeconds(p) },
+      props: { id: clipId, src: srcOf(p), in: p.source?.in ?? 0, duration, start: startSeconds(p) },
       children: [],
     };
   });
 }
 
+/** The asset a cut's clip plays, as its props parsed it. A clip that did not parse is refused before it is flattened. */
+function srcOf(p: Placement): string | undefined {
+  const clip = placed(p, "clip");
+  return typeof clip?.props.src === "string" ? clip.props.src : undefined;
+}
+
 function sourceLeft(state: ResolvedState, p: Placement): number {
-  const asset = lookupAsset(state.manifest, String(p.props.src));
+  const asset = lookupAsset(state.manifest, srcOf(p) ?? "");
   return asset && asset.kind !== "image" ? asset.duration - (p.source?.in ?? 0) : Number.POSITIVE_INFINITY;
 }
 

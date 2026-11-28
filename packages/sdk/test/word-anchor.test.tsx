@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Clip, Composition, Gap, Title, Track } from "@uberscene/kit";
 import { collect, Executor, resolve } from "@uberscene/sdk";
 
-import { manifest, seconds } from "./helpers";
+import { manifest, propsOf, seconds } from "./helpers";
 
 // The interview's words: 3 starts at 2.0 s, 9 at 4.0 s, 13 ends at 6.0 s; 1 is at 0.8 s.
 const edit = ({
@@ -126,10 +126,10 @@ describe("a graphic timed by a word of its anchor", () => {
     expect(seconds(exec.state().items.get("ten"))).toMatchObject({ start: 3.5, props: { at: "word:9", offset: 0.5 } });
     expect(exec.execute({ type: "clip/setAnchor", params: { id: "ten", anchor: "make-2", offset: 1 } }).ok).toBe(true);
     const ten = exec.state().items.get("ten")!;
-    expect(ten.props.at).toBeUndefined();
+    expect(propsOf(ten).at).toBeUndefined();
     expect(ten.range.start.toSeconds()).toBe(exec.state().items.get("make-2")!.range.start.toSeconds() + 1);
     expect(exec.undo()?.ok).toBe(true);
-    expect(exec.state().items.get("ten")?.props.at).toBe("word:9");
+    expect(propsOf(exec.state().items.get("ten"))?.at).toBe("word:9");
   });
 
   describe("duration until another element ends", () => {

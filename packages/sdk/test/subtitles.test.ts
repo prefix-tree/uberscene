@@ -10,6 +10,8 @@ import {
   type TimelineWord,
 } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const words = ["Small", "software", "deserves", "a", "real", "cloud.", "It", "should", "be", "cheap."];
 const manifest: AssetManifest = {
   assets: {
@@ -83,7 +85,7 @@ describe("breakAfter", () => {
 
   it("is a prop on the captions, as word refs", () => {
     const state = stateOf(`<Captions id="cc" src="asset:talk" breakAfter={["word:2"]} />`);
-    const cues = [...state.items.values()].filter((p) => p.kind === "caption").map((p) => p.props.text);
+    const cues = [...state.items.values()].filter((p) => p.kind === "caption").map((p) => propsOf(p).text);
     expect(cues[0]).toBe("Small software deserves");
     const bad = stateOf(`<Captions id="cc" src="asset:talk" breakAfter={["shot:2"]} />`);
     expect(bad.errors.map((e) => e.message).join(" ")).toContain('a word ref such as "word:12"');

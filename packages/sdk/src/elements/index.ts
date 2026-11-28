@@ -15,7 +15,6 @@ import { layer } from "./layer";
 import { marker } from "./marker";
 import { angle, cut, multicam } from "./multicam";
 import { nested } from "./nested";
-import { typed } from "./placement";
 import { shape } from "./shape";
 import { sticker } from "./sticker";
 import { svg } from "./svg";
@@ -76,8 +75,7 @@ export function completed(kind: Kind, parsed: Record<string, unknown>): Record<s
 /** A placement's size at rest, where its kind's props say one and they parsed: a shape's `width` and `height`. */
 export function restSizeOf(placement: Placement): Box | undefined {
   const size = sdkElement(placement.kind)?.restSize;
-  const p = typed(placement);
-  return size && p.parsed ? size(p) : undefined;
+  return size && placement.parsed ? size(placement) : undefined;
 }
 
 /** Whether a kind makes elements of its own as its track is placed (a multicam's clips), which stand for it there. */

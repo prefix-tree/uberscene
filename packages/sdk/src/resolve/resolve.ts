@@ -26,7 +26,6 @@ import {
   sampleRateProblem,
   schemaFor,
   shaderFor,
-  type TextRun,
   type ThemeOrigin,
   Time,
   TimeRange,
@@ -39,6 +38,7 @@ import {
 
 import { completed, sdkElement } from "../elements";
 import { placeScene, type SceneUse, sceneAssetId, withSceneAssets } from "../elements/clip/scene";
+import { hasProp, type TypedPlacement } from "../elements/placement";
 import { resolveTimeRef } from "../manifest/timeref";
 import { type AssetEntry, type AssetManifest, lookupAsset } from "../manifest/types";
 import type { PatchLog } from "../patches/types";
@@ -46,47 +46,21 @@ import { lengthOr, T } from "../time";
 import { Cache, cachesOff, fresh, shortCuts, uncached } from "./cache";
 import type { ResolveError } from "./errors";
 import { derivedOrigin, expandedRoot, expandKeys, expansionOf } from "./expand";
+import type { PlacementFields } from "./fields";
 import { lowerLinks } from "./link";
 import { layersIn, nodeIn, overlay, sameIdsAsSource } from "./overlay";
-import { type PushSpec, pushKeys } from "./push";
+import { pushKeys } from "./push";
 import { graphOf, graphOfFile, type InFileOrder, REF_KINDS, type RefContext, type RefGraph } from "./refs";
 import { freezeHoldsOf, heldWithin, holdTotal, rampAdvance, rampInverse, reachedHolds, speedKeysOf } from "./speed";
-import type { CollectedNode, CollectedTree, Editable, LayerInterior } from "./tree";
+import type { CollectedNode, CollectedTree } from "./tree";
 
-export interface Placement {
-  readonly id: string;
-  readonly kind: Kind;
-  readonly track: string | null;
-  readonly parent: string | null;
-  readonly children: readonly string[];
-  /** Where it plays on the timeline, as exact `Time`s (decisions 0044, 0045). For seconds, `range.start.toSeconds()`. */
-  readonly range: TimeRange;
-  readonly source?: PlacementSource;
-  /**
-   * Whether `props` are what the kind's schema parsed: every prop of its type, every default filled. A prop the
-   * schema refuses is reported and left out, a refused key inside an object first (`style.size`) and the whole prop
-   * if that is not enough, so this is false only when what is left still does not parse: a prop the element cannot
-   * do without is missing or wrong. Such an element keeps its row and its errors and is not drawn.
-   */
-  readonly parsed: boolean;
-  /** Schema-parsed props with defaults applied, after patches. The props as written when `parsed` is false. */
-  readonly props: Readonly<Record<string, unknown>>;
-  readonly editable: Editable;
-  readonly lockedProps: readonly string[];
-  /** Prop → `schema` key; editable, but the fold writes the value into `defaults` rather than the element. */
-  readonly boundProps: Readonly<Record<string, string>>;
-  readonly errors: readonly ResolveError[];
-  /** For transitions between siblings: the two clips. */
-  readonly between?: readonly [string, string];
-  /** A Layer's handles: the component inside it and its current props. */
-  readonly interior?: LayerInterior;
-  /** Props the theme supplied, by dot path: `$primary`, `style:h1`, `motion` or `theme`. Absent when none did. */
-  readonly themed?: Readonly<Record<string, ThemeOrigin>>;
-  /** The words written inside it, for a kind whose content is words (a title); absent on every other. */
-  readonly text?: string;
-  /** The stretches of `text` its `<Mark>`s draw their own way, where there is `text`. */
-  readonly runs?: readonly TextRun[];
-}
+/**
+ * A placed element: where and when it plays, typed by its kind. `Parsed<K>` (`PlacedTitle`, `PlacedClip`, …) when its
+ * props parsed, so narrowing on `kind` and `parsed` types its props as its kind's; `Unparsed` when they did not, and
+ * then its props are as written. Read props through `placed(p, kind)` or `hasProp(p, prop)`, or after checking
+ * `p.parsed` and `p.kind`.
+ */
+export type Placement = TypedPlacement;
 
 /** The part of an asset a clip or audio plays. `in` and `out` are seconds of the source, `range` the same in ticks. */
 export interface PlacementSource {
@@ -713,7 +687,7 @@ function compute(
     // Only a placement whose source changed works out the source's range.
     const source = sourceKept ? prev.source : withRange(pendingSource);
     const themed = themedByData.get(props);
-    const placement: { -readonly [K in keyof Placement]: Placement[K] } = {
+    const placement: { -readonly [K in keyof PlacementFields]: PlacementFields[K] } = {
       id: node.id,
       kind: node.kind,
       track,
@@ -732,7 +706,7 @@ function compute(
     if (node.interior) placement.interior = node.interior;
     if (themed) placement.themed = themed;
     if (facts) Object.assign(placement, facts);
-    return placement;
+    return asPlacement(placement);
   };
 
   for (const child of root.children) {
@@ -1300,32 +1274,12 @@ function compute(
   const structuralTrack = (child: CollectedNode, parent: string): void => {
     const own: ResolveError[] = [];
     const props = parseProps(child, own, theme);
-    structural.push({
-      id: child.id,
-      kind: "track",
-      track: child.id,
-      parent,
-      children: childIds(child),
-      range: TimeRange.EMPTY,
-      props,
-      editable: child.editable,
-      lockedProps: child.lockedProps,
-      boundProps: child.boundProps,
-      errors: own,
-      ...propsFields(props),
-    });
-  };
-  for (const child of root.children) {
-    if (child.kind === "track") {
-      structuralTrack(child, root.id);
-    } else if (child.kind === "camera") {
-      const own: ResolveError[] = [];
-      const props = parseProps(child, own, theme);
-      structural.push({
+    structural.push(
+      asPlacement({
         id: child.id,
-        kind: "camera",
-        track: null,
-        parent: root.id,
+        kind: "track",
+        track: child.id,
+        parent,
         children: childIds(child),
         range: TimeRange.EMPTY,
         props,
@@ -1334,7 +1288,31 @@ function compute(
         boundProps: child.boundProps,
         errors: own,
         ...propsFields(props),
-      });
+      }),
+    );
+  };
+  for (const child of root.children) {
+    if (child.kind === "track") {
+      structuralTrack(child, root.id);
+    } else if (child.kind === "camera") {
+      const own: ResolveError[] = [];
+      const props = parseProps(child, own, theme);
+      structural.push(
+        asPlacement({
+          id: child.id,
+          kind: "camera",
+          track: null,
+          parent: root.id,
+          children: childIds(child),
+          range: TimeRange.EMPTY,
+          props,
+          editable: child.editable,
+          lockedProps: child.lockedProps,
+          boundProps: child.boundProps,
+          errors: own,
+          ...propsFields(props),
+        }),
+      );
       for (const inner of child.children) {
         if (inner.kind === "track") structuralTrack(inner, child.id);
         else if (inner.kind === "keyframe") {
@@ -1365,20 +1343,22 @@ function compute(
       const own: ResolveError[] = [];
       const props = parseProps(child, own, theme);
       const at = T(markers.get(child.id) ?? 0);
-      structural.push({
-        id: child.id,
-        kind: "marker",
-        track: null,
-        parent: root.id,
-        children: [],
-        range: rangeOf(at, Time.ZERO),
-        props,
-        editable: child.editable,
-        lockedProps: child.lockedProps,
-        boundProps: child.boundProps,
-        errors: own,
-        ...propsFields(props),
-      });
+      structural.push(
+        asPlacement({
+          id: child.id,
+          kind: "marker",
+          track: null,
+          parent: root.id,
+          children: [],
+          range: rangeOf(at, Time.ZERO),
+          props,
+          editable: child.editable,
+          lockedProps: child.lockedProps,
+          boundProps: child.boundProps,
+          errors: own,
+          ...propsFields(props),
+        }),
+      );
     }
   }
   let duration = Time.ZERO;
@@ -1461,8 +1441,9 @@ function compute(
   }
   // A camera's push becomes ordinary camera keys, made once everything it names has a start: the player, the export
   // and the tools then read a pushed camera as they read one keyed by hand.
-  const pushed = camera ? items.get(camera.id) : undefined;
-  const push = pushed?.props.push as PushSpec | undefined;
+  const placedCamera = camera ? items.get(camera.id) : undefined;
+  const pushed = placedCamera && hasProp(placedCamera, "push") ? placedCamera : undefined;
+  const push = pushed?.props.push;
   if (camera && pushed && push) {
     const keyed = (["x", "y", "zoom"] as const).filter((f) =>
       pushed.children.some((c) => {
@@ -1555,20 +1536,22 @@ function compute(
       }),
     );
   }
-  const composition = reuse({
-    id: root.id,
-    kind: "composition",
-    track: null,
-    parent: null,
-    children: childIds(root),
-    range: rangeOf(Time.ZERO, duration),
-    props: compParsed,
-    editable: root.editable,
-    lockedProps: root.lockedProps,
-    boundProps: root.boundProps,
-    errors: [],
-    ...propsFields(compParsed),
-  });
+  const composition = reuse(
+    asPlacement({
+      id: root.id,
+      kind: "composition",
+      track: null,
+      parent: null,
+      children: childIds(root),
+      range: rangeOf(Time.ZERO, duration),
+      props: compParsed,
+      editable: root.editable,
+      lockedProps: root.lockedProps,
+      boundProps: root.boundProps,
+      errors: [],
+      ...propsFields(compParsed),
+    }),
+  );
   items.set(root.id, composition);
   after.push(composition);
   if (!lowered && items.size === fresh + after.length && !cachesOff()) {
@@ -1911,8 +1894,16 @@ function movedKey(kind: Kind, issue: z.core.$ZodIssue, props: Readonly<Record<st
   return undefined;
 }
 
+/**
+ * The placement the resolver built, typed by its kind. Every placement is made here: its props are what its kind's
+ * schema parsed when `parsed` is true (`parseProps`), and as written otherwise, which is what `Placement` says.
+ */
+function asPlacement(fields: PlacementFields): Placement {
+  return fields as Placement;
+}
+
 /** What a placement says about its props besides holding them: whether they parsed, and what the theme supplied. */
-function propsFields(props: Record<string, unknown>): Pick<Placement, "parsed" | "themed"> {
+function propsFields(props: Record<string, unknown>): Pick<PlacementFields, "parsed" | "themed"> {
   const themed = themedByData.get(props);
   return { parsed: !unparsedData.has(props), ...(themed ? { themed } : {}) };
 }
@@ -2132,7 +2123,7 @@ function generatorErrors(generators: readonly Placement[], items: ReadonlyMap<st
     const axis = g.props.property === "box.x" ? "x" : g.props.property === "box.y" ? "y" : null;
     const parent = g.parent ? items.get(g.parent) : undefined;
     if (!axis || !parent) continue;
-    const written = (parent.props.box as Record<string, unknown> | undefined)?.[axis];
+    const written = hasProp(parent, "box") ? parent.props.box?.[axis] : undefined;
     const keyed = parent.children.some((c) => {
       const k = items.get(c);
       return k?.kind === "keyframe" && k.props.property === g.props.property;

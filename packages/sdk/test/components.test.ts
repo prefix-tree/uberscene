@@ -15,6 +15,8 @@ import {
   resolve,
 } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const manifest: AssetManifest = {
   assets: {
     shot: {
@@ -234,8 +236,9 @@ export default function Video() {
 describe("where a component sits when its box leaves an axis out", () => {
   const vertical = (body: string) => file(body).replace("width={1920} height={1080}", "width={1080} height={1920}");
   const boxOf = (text: string, id: string) =>
-    resolve(collectModule(loadModule(text) as never, {}, { index: buildSourceIndex(text) }), manifest).items.get(id)
-      ?.props.box;
+    propsOf(
+      resolve(collectModule(loadModule(text) as never, {}, { index: buildSourceIndex(text) }), manifest).items.get(id),
+    )?.box;
 
   it("is centred on the composition's frame, whatever its size", () => {
     expect(boxOf(file('<Badge id="b" start={0} duration={2} text="New" />'), "b-pill")).toMatchObject({

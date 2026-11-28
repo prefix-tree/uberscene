@@ -11,7 +11,7 @@ import {
   resolve,
 } from "@uberscene/sdk";
 
-import { manifest, seconds } from "./helpers";
+import { manifest, propsOf, seconds } from "./helpers";
 
 const file = (body: string) => `import { Camera, Clip, Composition, Marker, Shape, Title, Track } from "@uberscene/kit";
 
@@ -78,12 +78,12 @@ describe("a camera around tracks", () => {
 
   it("turns its key lists into keys on the video's clock, and keeps constants as props", () => {
     const keys = [...state.items.values()].filter((i) => i.kind === "keyframe" && i.parent === "cam");
-    expect(keys.map((k) => [k.id, k.props.property, k.range.start.toSeconds(), k.props.value, k.props.easing])).toEqual(
-      [
-        ["cam.x.0", "camera.x", 1, 0, "snappy"],
-        ["cam.x.1", "camera.x", 1.3, 180, "linear"],
-      ],
-    );
+    expect(
+      keys.map((k) => [k.id, propsOf(k).property, k.range.start.toSeconds(), propsOf(k).value, propsOf(k).easing]),
+    ).toEqual([
+      ["cam.x.0", "camera.x", 1, 0, "snappy"],
+      ["cam.x.1", "camera.x", 1.3, 180, "linear"],
+    ]);
     expect(state.items.get("cam")?.props).toMatchObject({ x: 0, y: 0, zoom: 1.1, rotation: 0 });
   });
 
@@ -221,7 +221,7 @@ describe("putting a camera in and taking it out", () => {
     expect(load(text).errors).toEqual([]);
     exec.undo();
     expect(order(exec.state())).toEqual(["under", "speaker*", "cards*", "logo"]);
-    expect(exec.state().items.get("cam.x.1")?.props.value).toBe(180);
+    expect(propsOf(exec.state().items.get("cam.x.1"))?.value).toBe(180);
     expect(saved(VIDEO, exec)).toBe(VIDEO);
   });
 });
@@ -244,7 +244,7 @@ describe("the camera's values and keys", () => {
     run(exec, { type: "key/add", params: { id: "cam", path: "zoom", at: 2, value: 1.5 } });
     run(exec, { type: "key/update", params: { id: "cam", path: "x", at: 1.3, value: 240 } });
     const keys = [...exec.state().items.values()].filter((i) => i.parent === "cam" && i.kind === "keyframe");
-    expect(keys.map((k) => [k.props.property, k.range.start.toSeconds(), k.props.value])).toEqual([
+    expect(keys.map((k) => [propsOf(k).property, k.range.start.toSeconds(), propsOf(k).value])).toEqual([
       ["camera.x", 1, 0],
       ["camera.x", 1.3, 240],
       ["camera.zoom", 0, 1],

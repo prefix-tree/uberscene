@@ -13,6 +13,7 @@ import { childrenOfKind, replaceAll, stackPosition } from "../../actions/handler
 import { type ActionError, type ActionInput, invalid, nodeOfSpec, nodeSpecOf, ok } from "../../actions/types";
 import type { Json, PatchLog } from "../../patches/types";
 import type { ResolvedState } from "../../resolve/resolve";
+import type { PlacedCaption, Unparsed } from "../placement";
 
 function requireCaptions(state: ResolvedState, id: string): ActionError | null {
   return rawNode(state, id)?.kind === "captions"
@@ -27,10 +28,10 @@ function requireCaption(state: ResolvedState, id: string): ActionError | null {
 }
 
 /** The cues <Captions src> generated for this element, in time order; empty once literal cues exist. */
-function generatedCues(state: ResolvedState, captionsId: string) {
+function generatedCues(state: ResolvedState, captionsId: string): (PlacedCaption | Unparsed)[] {
   return [...state.items.values()]
     .filter(
-      (p) =>
+      (p): p is PlacedCaption | Unparsed =>
         p.parent === captionsId && p.kind === "caption" && p.editable === "generated" && !state.tree.byId.has(p.id),
     )
     .sort((a, b) => a.range.start.compare(b.range.start));

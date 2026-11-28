@@ -10,7 +10,7 @@ import {
   resolve,
 } from "@uberscene/sdk";
 
-import { manifest } from "./helpers";
+import { manifest, propsOf } from "./helpers";
 
 // A 1000 by 600 frame, so the default margin is 30 px: the view holds x from 30 to 970 and y from 30 to 570.
 const file = (
@@ -50,7 +50,7 @@ const keysOf = (state: ResolvedState) =>
     .filter((i) => i.kind === "keyframe" && i.parent === "cam")
     .map(
       (k) =>
-        `${String(k.props.property).replace("camera.", "")} ${k.range.start.toSeconds()} ${k.props.value} ${k.props.easing}`,
+        `${String(propsOf(k).property).replace("camera.", "")} ${k.range.start.toSeconds()} ${propsOf(k).value} ${propsOf(k).easing}`,
     );
 
 const pushed = (push: string, cards: string, more = "") => load(file(`${more} push={${push}}`, cards));
@@ -137,7 +137,7 @@ describe("a camera that makes room", () => {
     const zooms = keysOf(state).filter((k) => k.startsWith("zoom"));
     expect(zooms[0]).toBe("zoom 1 2 snappy");
     expect(Number(zooms[1]?.split(" ")[2])).toBeLessThan(2);
-    expect(state.items.get("cam")?.props.zoom).toBe(2);
+    expect(propsOf(state.items.get("cam"))?.zoom).toBe(2);
   });
 
   it("follows a card that moves", () => {
@@ -248,7 +248,7 @@ describe("editing a push", () => {
     run(exec, { type: "camera/bakePush", params: { cameraId: "cam" } });
     exec.undo();
     expect(saved(PUSHED, exec)).toBe(PUSHED);
-    expect(exec.state().items.get("cam")?.props.push).toBeDefined();
+    expect(propsOf(exec.state().items.get("cam"))?.push).toBeDefined();
   });
 
   it("refuses keys on what the push sets, and takes them on rotation", () => {

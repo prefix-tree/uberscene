@@ -7,11 +7,12 @@ import {
   Executor,
   foldToSource,
   loadModule,
+  placed,
   type ResolvedState,
   resolve,
 } from "@uberscene/sdk";
 
-import { manifest, seconds } from "./helpers";
+import { manifest, propsOf, seconds } from "./helpers";
 
 const file = (body: string) => `import { Camera, Clip, Composition, Shape, Title, Track } from "@uberscene/kit";
 
@@ -59,20 +60,20 @@ describe("a generator written in place of a value", () => {
       ],
     ]);
     // Nothing is left in the prop: the rotation it is added to is the default.
-    expect(state.items.get("card")?.props.transform).toBeUndefined();
+    expect(propsOf(state.items.get("card"))?.transform).toBeUndefined();
     const g = state.items.get("card.transform.rotation.generator");
     expect(seconds(g)).toMatchObject({ start: 1, end: 5 });
   });
 
   it("keeps the seed a file gives", () => {
     const state = load(file(shape(`transform={{ rotation: { type: "wiggle", amount: 2, seed: 42 } }}`)));
-    expect(state.items.get("card.transform.rotation.generator")?.props.seed).toBe(42);
+    expect(propsOf(state.items.get("card.transform.rotation.generator"))?.seed).toBe(42);
   });
 
   it("leaves a number base as the value, and keys as keys", () => {
     const number = load(file(shape(`transform={{ opacity: { type: "drift", base: 0.5, speed: 0.1 } }}`)));
     expect(number.errors).toEqual([]);
-    expect(number.items.get("card")?.props.transform).toEqual({ opacity: 0.5 });
+    expect(propsOf(number.items.get("card"))?.transform).toEqual({ opacity: 0.5 });
     expect(under(number, "card").map((r) => r[0])).toEqual(["card.transform.opacity.generator"]);
 
     const keys = load(
@@ -110,8 +111,8 @@ describe("a generator written in place of a value", () => {
   it("on scale moves both axes alike", () => {
     const state = load(file(shape(`transform={{ scale: { type: "wiggle", amount: 0.05, base: 1 } }}`)));
     expect(state.errors).toEqual([]);
-    const x = state.items.get("card.transform.scale.x.generator")?.props;
-    const y = state.items.get("card.transform.scale.y.generator")?.props;
+    const x = placed(state.items.get("card.transform.scale.x.generator"), "generator")?.props;
+    const y = placed(state.items.get("card.transform.scale.y.generator"), "generator")?.props;
     expect(x?.property).toBe("transform.scale.x");
     expect(y?.property).toBe("transform.scale.y");
     expect(x?.seed).toBe(y?.seed);
@@ -120,20 +121,20 @@ describe("a generator written in place of a value", () => {
   it("works on one axis of a box that has a place", () => {
     const state = load(file(shape(`box={{ x: { type: "wiggle", amount: 6, base: 300 }, y: 200, origin: "center" }}`)));
     expect(state.errors).toEqual([]);
-    expect(state.items.get("card")?.props.box).toMatchObject({ x: 300, y: 200 });
-    expect(state.items.get("card.box.x.generator")?.props.property).toBe("box.x");
+    expect(propsOf(state.items.get("card"))?.box).toMatchObject({ x: 300, y: 200 });
+    expect(propsOf(state.items.get("card.box.x.generator"))?.property).toBe("box.x");
   });
 
   it("works on an effect's param, inside the effect", () => {
     const state = load(file(shape(`effects={[{ type: "blur", radius: { type: "wiggle", amount: 4, base: 8 } }]}`)));
     expect(state.errors).toEqual([]);
     const fx = state.items.get("card.effects.0");
-    expect(fx?.props.params).toEqual({ radius: 8 });
+    expect(propsOf(fx)?.params).toEqual({ radius: 8 });
     expect(state.items.get("card.effects.0.radius.generator")).toMatchObject({
       kind: "generator",
       parent: "card.effects.0",
     });
-    expect(state.items.get("card.effects.0.radius.generator")?.props.param).toBe("radius");
+    expect(propsOf(state.items.get("card.effects.0.radius.generator"))?.param).toBe("radius");
   });
 
   it("works on a camera's values, and on top of a push", () => {
@@ -218,7 +219,7 @@ describe("editing a generator", () => {
       type: "wiggle",
       amount: 2,
     });
-    expect(exec.state().items.get("card")?.props.transform).toEqual({ rotation: 10 });
+    expect(propsOf(exec.state().items.get("card"))?.transform).toEqual({ rotation: 10 });
     const text = saved(PLAIN, exec);
     expect(text).toContain(`rotation: { type: "wiggle", amount: 2, base: 10 }`);
     expect(load(text).errors).toEqual([]);

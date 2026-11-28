@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { buildSourceIndex, collectModule, Executor, foldToSource, lint, loadModule, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 /** A placement's parsed `style`. */
 const styleOf = (state: { items: ReadonlyMap<string, { props: Record<string, unknown> }> }, id: string) =>
   (state.items.get(id)?.props.style ?? {}) as Record<string, unknown>;
@@ -162,13 +164,13 @@ describe("font/use", () => {
     expect(exec.execute({ type: "font/use", params: { id: "kicker", family: "Playfair Display" } }).ok).toBe(true);
     expect(exec.execute({ type: "font/use", params: { id: "preset", family: "DM Sans" } }).ok).toBe(true);
     const state = exec.state();
-    expect(state.items.get("kicker")?.props.style).toMatchObject({
+    expect(propsOf(state.items.get("kicker"))?.style).toMatchObject({
       preset: "kicker",
       font: "Playfair Display",
       size: 28,
       letterSpacing: 3,
     });
-    expect(state.items.get("preset")?.props.style).toMatchObject({ preset: "boxed", font: "DM Sans" });
+    expect(propsOf(state.items.get("preset"))?.style).toMatchObject({ preset: "boxed", font: "DM Sans" });
     const text = folded(FILE, exec);
     expect(text).toContain(
       '<Title id="kicker" start={0} duration={1} style={{ preset: "kicker", font: "Playfair Display" }}>',
@@ -184,7 +186,7 @@ describe("font/use", () => {
     expect(exec.execute({ type: "element/update", params: { id: "h", props: { style } } }).ok).toBe(true);
     const text = folded(FILE, exec);
     expect(text).toContain('style={{ font: oswald, size: 80, color: "#ff0000" }}');
-    expect(reload(text).items.get("h")?.props.style).toMatchObject(style);
+    expect(propsOf(reload(text).items.get("h"))?.style).toMatchObject(style);
     const refused = exec.execute({
       type: "element/update",
       params: { id: "h", props: { style: { ...style, font: "Inter" } } },
