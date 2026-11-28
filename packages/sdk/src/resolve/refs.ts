@@ -416,10 +416,35 @@ const WRITES_NOTHING: WrittenByKind = [];
  * cost.
  */
 const writtenByNode = new WeakMap<CollectedNode, WrittenByKind>();
+/**
+ * What a node with no item under it writes, kept by its props: all it writes is read from them. The track and the
+ * composition an edit makes again above the element it changed keep their props, so they are found here, and a step
+ * adds no entry for them (adding a key to a `WeakMap` was most of what reading them cost).
+ */
+const writtenByProps = new WeakMap<object, { readonly kind: Kind; readonly written: WrittenByKind }>();
 
 function writtenOf(node: CollectedNode): WrittenByKind {
   const known = writtenByNode.get(node);
   if (known) return known;
+  if (!hasItems(node)) {
+    const by = writtenByProps.get(node.props);
+    if (by !== undefined && by.kind === node.kind) return by.written;
+    const written = readWritten(node);
+    writtenByProps.set(node.props, { kind: node.kind, written });
+    return written;
+  }
+  const written = readWritten(node);
+  writtenByNode.set(node, written);
+  return written;
+}
+
+/** Whether a node has an item under it (a key, an effect), which is where a link is read from. */
+function hasItems(node: CollectedNode): boolean {
+  for (const child of node.children) if (isItem(child.kind)) return true;
+  return false;
+}
+
+function readWritten(node: CollectedNode): WrittenByKind {
   const schema = schemaFor(node.kind, node.props);
   const marked = schema ? markedIn(schema) : NO_SITES;
   let out: { kind: RefKind; written: readonly Written[] }[] | undefined;
@@ -428,9 +453,7 @@ function writtenOf(node: CollectedNode): WrittenByKind {
     const written = kind.read ? kind.read(node) : sites ? readMarked(kind, sites, node) : NOTHING;
     if (written.length > 0) (out ??= []).push({ kind, written });
   }
-  const result = out ?? WRITES_NOTHING;
-  writtenByNode.set(node, result);
-  return result;
+  return out ?? WRITES_NOTHING;
 }
 
 const NO_SITES: ReadonlyMap<string, readonly RefSite[]> = new Map();
@@ -675,8 +698,8 @@ interface Kept {
   /** The nodes that write a reference, and what each writes. */
   readonly nodes: readonly CollectedNode[];
   readonly written: readonly WrittenByKind[];
-  /** The tracks a duck may name and the camera each is under, as one text. */
-  readonly tracks: string;
+  /** The tracks a duck may name and the camera each is under: each track's id, role and camera, in order. */
+  readonly tracks: readonly (string | undefined)[];
   /** What each check of an element named said, which is all the graph reads of an element's props. */
   readonly asked: readonly Unfit[];
   readonly result: Graphed;
@@ -784,10 +807,8 @@ export function graphOfFile(
       nodes = out;
     }
   }
-  let tracks = "";
-  for (const track of ctx.tracks) tracks += `${track.id}\n${track.role ?? ""}\n${ctx.cameraOfTrack(track.id) ?? ""}\n`;
   const kept = index.kept;
-  if (kept && kept.tracks === tracks && kept.nodes.length === nodes.length) {
+  if (kept && sameTracks(kept.tracks, ctx) && kept.nodes.length === nodes.length) {
     let same = true;
     if (kept.nodes !== nodes)
       for (let i = 0; same && i < nodes.length; i++) {
@@ -818,8 +839,26 @@ export function graphOfFile(
     },
     (check) => asked.push(check),
   );
-  index.kept = dotted ? undefined : { nodes, written: nodes.map(writtenOf), tracks, asked, result };
+  index.kept = dotted ? undefined : { nodes, written: nodes.map(writtenOf), tracks: tracksOf(ctx), asked, result };
   return result;
+}
+
+/** Each track's id, role and camera, in order: what the graph reads of the tracks. */
+function tracksOf(ctx: RefContext): (string | undefined)[] {
+  const out: (string | undefined)[] = [];
+  for (const track of ctx.tracks) out.push(track.id, track.role, ctx.cameraOfTrack(track.id));
+  return out;
+}
+
+/** Whether the tracks have the ids, roles and cameras they had, read without building anything. */
+function sameTracks(was: readonly (string | undefined)[], ctx: RefContext): boolean {
+  if (was.length !== ctx.tracks.length * 3) return false;
+  for (let i = 0; i < ctx.tracks.length; i++) {
+    const track = ctx.tracks[i] as RefContext["tracks"][number];
+    if (was[i * 3] !== track.id || was[i * 3 + 1] !== track.role || was[i * 3 + 2] !== ctx.cameraOfTrack(track.id))
+      return false;
+  }
+  return true;
 }
 
 /** The first place in a sorted list that holds `value` or more. */
