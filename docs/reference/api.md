@@ -979,7 +979,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk`
 
-300 exports.
+299 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1180,7 +1180,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `PlacedTitle` | interface | A `title` whose props parsed, with its words. |
 | `PlacedTrack` | interface | A `track` whose props parsed. |
 | `PlacedTransition` | interface | A `transition` whose props parsed. |
-| `Placement` | interface |  |
+| `Placement` | type | A placed element. |
 | `PlacementFacts` | interface | What a placement holds from the file besides its props, by kind. |
 | `PlacementMap` | type | Each kind's parsed placement, by kind. |
 | `PlacementSource` | interface | The part of an asset a clip or audio plays. |
@@ -1273,7 +1273,6 @@ Every name each entry exports, read from the code. The sections above explain th
 | `TransformActions` | interface |  |
 | `TransitionActions` | interface |  |
 | `trimValue` | function | The value `clip/trim` takes for an edge moved to timeline time `at`. |
-| `typed` | function | A placement seen through its kind. |
 | `TypedPlacement` | type | Any placement, by what is known of its props. |
 | `Unparsed` | interface | A placement whose props did not parse. |
 | `ValidationResult` | interface |  |
@@ -1286,7 +1285,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk/resolver`
 
-144 exports.
+143 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1381,7 +1380,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `PlacedTitle` | interface | A `title` whose props parsed, with its words. |
 | `PlacedTrack` | interface | A `track` whose props parsed. |
 | `PlacedTransition` | interface | A `transition` whose props parsed. |
-| `Placement` | interface |  |
+| `Placement` | type | A placed element. |
 | `PlacementFacts` | interface | What a placement holds from the file besides its props, by kind. |
 | `PlacementMap` | type | Each kind's parsed placement, by kind. |
 | `PlacementSource` | interface | The part of an asset a clip or audio plays. |
@@ -1428,7 +1427,6 @@ Every name each entry exports, read from the code. The sections above explain th
 | `TimeRef` | type |  |
 | `TranscriptFormat` | type |  |
 | `TranscriptWord` | interface |  |
-| `typed` | function | A placement seen through its kind. |
 | `TypedPlacement` | type | Any placement, by what is known of its props. |
 | `Unparsed` | interface | A placement whose props did not parse. |
 | `VideoModule` | interface |  |
