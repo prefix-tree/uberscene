@@ -11,7 +11,7 @@ sound placed in code: the film the [sound-breakdown post](../tiktok/breakdown.ts
 | 8–10 (3.9–4.9) | the collage closes into a thin band, then black | |
 | 10–16 (4.9–7.9) | "moving sounds from", then THE WILD in red, its letters settling one a sixteenth | the pad comes in |
 | 16–36 (7.9–17.7) | footage in a band behind the title, a cut every two beats, the band widening | bass and hats |
-| 36–50 (17.7–24.5) | the band opens to full frame on the drop, a cut every two beats, the fire pit last | the 909 kick and clap, ducking the piano and pad; the arpeggio's ending alone |
+| 36–50 (17.7–24.5) | the band opens to full frame on the drop, a cut every two beats, the fire pit last | the 909 kick and clap, ducking the piano and pad, to a hard stop on beat 50: no fade, no ending |
 
 The music leads. The score (`score.ts`, Strudel) is an arpeggio in 5/8 phrases over a 4/4 bar on a synthesised FM
 electric piano, with a filter envelope and a slow sweep, a little detune, delay, a wide room and a slow pan; a supersaw

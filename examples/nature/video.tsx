@@ -9,6 +9,8 @@
 //   beats 16–36  footage in a band behind the title, a cut every two beats, the band widening
 //   beats 36–50  the band opens to full frame on the drop (the kick comes in), a cut every two beats, the fire pit last
 //
+// It ends on a hard stop: picture and sound cut together on beat 50, in the middle of the drop, with no fade.
+//
 // The music leads: the footage plays silent, and its sound is laid as sound elements of its own, far under the score
 // (scripts/mix.ts checks by how much), so each one is a lane in the breakdown and can start before its picture.
 // Media: scripts/prepare.ts, from Pixabay and Freesound (sources.ts, CREDITS.md).
@@ -153,7 +155,7 @@ export default function Video() {
       <Marker id="drop" start={at(DROP)} label="the drop" />
       <Marker id="end" start={at(FIRE)} label="the fire pit" />
       <Track id="music" layout="free" role="music">
-        <Audio id="score" src="asset:score" start={0} duration={at(END)} volume={1} fade={{ out: 0.8 }} />
+        <Audio id="score" src="asset:score" start={0} duration={at(END)} volume={1} />
       </Track>
 
       {/* The full-frame film: the skier under the strips, the band's shots, then the drop. */}
@@ -288,7 +290,7 @@ export default function Video() {
               in={0.5}
               duration={at((DROP_SHOTS[i + 1]?.beat ?? END) - s.beat) + (s.beat === DROP ? 0.2 : LEAD + 0.2)}
               volume={UNDER}
-              fade={{ in: s.beat === DROP ? 0 : 0.15, out: s.id === "fire-pit" ? 1.2 : 0.3 }}
+              fade={{ in: s.beat === DROP ? 0 : 0.15, out: s.id === "fire-pit" ? 0 : 0.3 }}
             />
           ) : null,
         )}
