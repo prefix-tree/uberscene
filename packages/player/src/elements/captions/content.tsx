@@ -4,7 +4,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { fontFamily } from "@uberscene/kit";
-import { lengthSeconds, type Placement, secondsSinceStart, startSeconds } from "@uberscene/sdk/resolver";
+import { lengthSeconds, type Placement, placed, secondsSinceStart, startSeconds } from "@uberscene/sdk/resolver";
 
 import { isVisibleAt } from "../../model/visible";
 import { captionPlace, captionPlacement } from "../../overlays/caption-placement";
@@ -108,8 +108,10 @@ function line(
   animation: string,
   style: { highlight?: string; highlightBox?: string; upcoming?: string },
 ) {
-  const text = String(c.props.text ?? "");
-  const words = c.props.words as { text: string; start: number; end: number }[] | undefined;
+  // Only a cue that parsed is drawn: its words and their times are its schema's.
+  const cue = placed(c, "caption");
+  const text = cue?.props.text ?? "";
+  const words = cue?.props.words;
   if (!words || words.length === 0 || animation === "none") {
     if (animation === "typewriter" && lengthSeconds(c) > 0)
       return text.slice(0, Math.round((text.length * secondsSinceStart(c, time)) / lengthSeconds(c)));

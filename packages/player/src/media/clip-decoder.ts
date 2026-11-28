@@ -9,7 +9,8 @@ import {
   REVERSE_WINDOW_S,
   SEEK_MODE_SPEED,
 } from "../constants";
-import { placementSourceTime } from "../model/time";
+import { looseProps } from "../model/props";
+import { placementSourceTime, playsBackwards } from "../model/time";
 import type { Frame, FrameSource } from "../types";
 
 export type DecodeMode = "forward" | "reverse" | "seek";
@@ -100,7 +101,7 @@ export class ClipDecoder {
   }
 
   get mode(): DecodeMode {
-    if (this.placement.props.reverse === true) return "reverse";
+    if (playsBackwards(this.placement)) return "reverse";
     return Math.abs(this.effectiveSpeed()) > SEEK_MODE_SPEED ? "seek" : "forward";
   }
 
@@ -425,7 +426,7 @@ export class ClipDecoder {
   private freezeFrame(freeze: Placement, wait: boolean): Promise<Frame | null> {
     let p = this.freezes.get(freeze.id);
     if (!p) {
-      p = this.source.frameAt(Number(freeze.props.at ?? 0)).then((f) => {
+      p = this.source.frameAt(Number(looseProps(freeze).at ?? 0)).then((f) => {
         if (!f) return null;
         const held = f.retain();
         if (held !== f) f.close();
@@ -454,5 +455,5 @@ export class ClipDecoder {
 
 function sourceKeyOf(p: Placement, asset?: string): string {
   const s = p.source;
-  return s ? `${asset ?? s.asset}|${p.props.reverse === true ? "r" : "f"}` : p.id;
+  return s ? `${asset ?? s.asset}|${playsBackwards(p) ? "r" : "f"}` : p.id;
 }

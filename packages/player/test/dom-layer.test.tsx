@@ -1,4 +1,4 @@
-import type { Placement } from "@uberscene/sdk";
+import { placed } from "@uberscene/sdk/resolver";
 
 import { mountPlayer } from "./helpers/react";
 import { fixtureState } from "./helpers/state";
@@ -49,11 +49,11 @@ describe("DomLayer", () => {
   it("quotes the font family of a title and of captions, so a name with a digit is valid CSS", async () => {
     const state = fixtureState();
     const items = new Map(state.items);
-    const title = items.get("t1") as Placement;
-    const cap = items.get("cap") as Placement;
+    const title = placed(items.get("t1"), "title")!;
+    const cap = placed(items.get("cap"), "captions")!;
     items.set("t1", {
       ...title,
-      props: { ...title.props, style: { ...(title.props.style as object), font: "Source Sans 3" } },
+      props: { ...title.props, style: { ...title.props.style, font: "Source Sans 3" } },
     });
     items.set("cap", { ...cap, props: { ...cap.props, style: { font: "Exo 2" } } });
     const m = await mountPlayer({ ...state, items });
@@ -69,8 +69,8 @@ describe("DomLayer", () => {
   it("puts a box behind the caption word being said, and only that one", async () => {
     const state = fixtureState();
     const items = new Map(state.items);
-    const cap = items.get("cap") as Placement;
-    const cue = items.get("cp2") as Placement;
+    const cap = placed(items.get("cap"), "captions")!;
+    const cue = placed(items.get("cp2"), "caption")!;
     items.set("cap", {
       ...cap,
       props: { ...cap.props, animation: "wordHighlight", style: { highlight: "#111111", highlightBox: "#4aa3ff" } },
@@ -104,7 +104,7 @@ describe("DomLayer", () => {
     // What each number does is tested on captionPlacement; here, that the element's props reach the page.
     const state = fixtureState();
     const items = new Map(state.items);
-    const cap = items.get("cap") as Placement;
+    const cap = placed(items.get("cap"), "captions")!;
     items.set("cap", {
       ...cap,
       props: { ...cap.props, box: { x: 40, y: 200, width: 300, origin: "center" }, style: { align: "left" } },

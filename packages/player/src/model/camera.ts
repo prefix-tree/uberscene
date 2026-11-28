@@ -1,5 +1,5 @@
 import { CAMERA_FIELDS } from "@uberscene/kit/schema";
-import type { Placement, ResolvedState } from "@uberscene/sdk/resolver";
+import { hasProp, type Placement, type ResolvedState } from "@uberscene/sdk/resolver";
 
 import { keyframedValue } from "./keyframes";
 import { IDENTITY, type Matrix2D, multiply, rotate, scaleM, translate } from "./transform";
@@ -45,7 +45,7 @@ export function cameraValuesAt(state: ResolvedState, t: number): CameraValues | 
   const use = cameraUse(state);
   if (!use) return null;
   const value = (field: keyof CameraValues): number => {
-    const base = use.placement.props[field];
+    const base: unknown = hasProp(use.placement, field) ? use.placement.props[field] : undefined;
     const constant = typeof base === "number" ? base : CAMERA_FIELDS[field];
     return Number(keyframedValue(use.keys, `camera.${field}`, t, constant));
   };

@@ -4,6 +4,7 @@ import {
   endTicks,
   type FreezeHold,
   freezeHoldsOf,
+  hasProp,
   lookupAsset,
   type Placement,
   type RampKey,
@@ -22,6 +23,8 @@ import { AUDIO_CHUNK_S, DUCK_ATTACK_S, DUCK_RELEASE_S, ENVELOPE_STEP_S } from ".
 import { elementSound } from "../elements";
 import type { ResolveNested } from "./frame-plan";
 import { keyframedValue } from "./keyframes";
+import { looseProps } from "./props";
+import { playsBackwards } from "./time";
 
 /** A gain breakpoint in composition seconds. */
 export type GainPoint = readonly [t: number, value: number];
@@ -72,7 +75,7 @@ export function buildAudioPlan(
       if (!src || src.out <= src.in) continue;
       const asset = lookupAsset(state.manifest, src.asset);
       if (!asset || asset.kind === "image" || (asset.kind === "video" && !asset.audio)) continue;
-      const reverse = p.props.reverse === true;
+      const reverse = playsBackwards(p);
       const envelope = buildGainEnvelope(p, track, state, startSeconds(p), endSeconds(p));
       const children = p.children.map((id) => state.items.get(id)).filter((c): c is Placement => c !== undefined);
       const pan = panEnvelope(p, children);
@@ -191,7 +194,8 @@ export function buildGainEnvelope(
   winTo: number,
 ): GainPoint[] {
   const children = p.children.map((id) => state.items.get(id)).filter((c): c is Placement => c !== undefined);
-  const volume = typeof p.props.volume === "number" ? p.props.volume : 1;
+  const written = hasProp(p, "volume") ? p.props.volume : undefined;
+  const volume = typeof written === "number" ? written : 1;
   const factors: Factor[] = [];
   const breaks = new Set<number>([winFrom, winTo]);
   const ramps: [number, number][] = [];
@@ -199,14 +203,14 @@ export function buildGainEnvelope(
   const kfs = children.filter((c) => c.kind === "keyframe" && c.props.property === "audio.volume");
   if (kfs.length > 0) {
     factors.push((t) => Number(keyframedValue(children, "audio.volume", secondsSinceStart(p, t), volume)));
-    const ats = kfs.map((k) => startSeconds(p) + Number(k.props.at ?? 0)).sort((a, b) => a - b);
+    const ats = kfs.map((k) => startSeconds(p) + Number(looseProps(k).at ?? 0)).sort((a, b) => a - b);
     ats.forEach((at) => breaks.add(at));
     for (let i = 0; i < ats.length - 1; i++) ramps.push([ats[i]!, ats[i + 1]!]);
   } else {
     factors.push(() => volume);
   }
 
-  const fade = p.props.fade as { in?: number; out?: number } | undefined;
+  const fade = hasProp(p, "fade") ? p.props.fade : undefined;
   if (fade?.in && fade.in > 0) {
     const a = startSeconds(p),
       b = startSeconds(p) + fade.in;
@@ -222,7 +226,7 @@ export function buildGainEnvelope(
     breaks.add(b);
   }
 
-  const duck = p.props.duck as { under: string; to: number; attack?: number; release?: number } | undefined;
+  const duck = hasProp(p, "duck") ? p.props.duck : undefined;
   if (duck) {
     const attack = duck.attack ?? DUCK_ATTACK_S,
       release = duck.release ?? DUCK_RELEASE_S;
@@ -293,7 +297,7 @@ function hasSound(state: ResolvedState, p: Placement): boolean {
     asset !== null &&
     asset.kind !== "image" &&
     (asset.kind === "audio" || asset.audio !== undefined) &&
-    p.props.volume !== 0
+    !(hasProp(p, "volume") && p.props.volume === 0)
   );
 }
 
@@ -301,7 +305,7 @@ function hasSound(state: ResolvedState, p: Placement): boolean {
 function panEnvelope(p: Placement, children: readonly Placement[]): GainPoint[] | undefined {
   const ats = children
     .filter((c) => c.kind === "keyframe" && c.props.property === "audio.pan")
-    .map((k) => Number(k.props.at ?? 0))
+    .map((k) => Number(looseProps(k).at ?? 0))
     .sort((a, b) => a - b);
   if (ats.length > 0) {
     const rels = new Set(ats);

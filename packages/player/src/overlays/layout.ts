@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
-import type { ElementBox, FitMode, Transform } from "@uberscene/kit/schema";
-import { lengthSeconds, type Placement, type ResolvedState, secondsSinceStart } from "@uberscene/sdk/resolver";
+import type { FitMode } from "@uberscene/kit/schema";
+import { hasProp, lengthSeconds, type Placement, type ResolvedState, secondsSinceStart } from "@uberscene/sdk/resolver";
 
 import { trackCamera } from "../model/camera";
 import { blendOf } from "../model/frame-plan";
@@ -59,15 +59,19 @@ export interface OverlayLayout {
  */
 export function overlayLayout(p: ElementProps, size: Box, fit: FitMode = "none", drawable = false): OverlayLayout {
   const rel = secondsSinceStart(p.placement, p.time);
-  const transform = animatedTransform(p.placement.props.transform as Transform | undefined, p.children, rel);
-  const box = animatedBox(p.placement.props.box as ElementBox | undefined, p.children, rel);
+  const transform = animatedTransform(
+    hasProp(p.placement, "transform") ? p.placement.props.transform : undefined,
+    p.children,
+    rel,
+  );
+  const box = animatedBox(hasProp(p.placement, "box") ? p.placement.props.box : undefined, p.children, rel);
   // With a `follow`, the box is read in the followed element's box and its place carries it (overlays/space.ts).
   const space = p.space ?? spaceOf(p.state, p.placement, p.time);
   const layout = layoutRect(space.frame, size, fit, transform, box);
   // With HTML-in-Canvas and a shader effect, every effect runs through the shader box in file order and the DOM
   // carries none; without it, the effects draw as CSS here (react/DomLayer.tsx).
   const { filter } = effectPipeline(p.state, p.children, p.placement.id, rel, { shaders: htmlInCanvas() });
-  const blend = p.placement.props.blend;
+  const blend = hasProp(p.placement, "blend") ? p.placement.props.blend : undefined;
   const props = p.placement.props as { enter?: GraphicAnimation; exit?: GraphicAnimation };
   const motion = combine(
     motionAt(props.enter, props.exit, rel, lengthSeconds(p.placement), layout.rect.w, layout.rect.h),

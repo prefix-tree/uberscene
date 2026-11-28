@@ -3,6 +3,7 @@ import type { Placement } from "@uberscene/sdk/resolver";
 
 import { placeBox } from "./box";
 import { keyframedValue } from "./keyframes";
+import { looseProps } from "./props";
 
 export type { Box, DrawRect };
 
@@ -137,7 +138,7 @@ export function animatedTransform(base: Transform | undefined, children: readonl
   if (
     base?.crop ||
     ["x", "y", "width", "height"].some((k) =>
-      children.some((c) => animates(c) && c.props.property === `transform.crop.${k}`),
+      children.some((c) => animates(c) && looseProps(c).property === `transform.crop.${k}`),
     )
   ) {
     t.crop = {
@@ -156,7 +157,8 @@ export function animatedBox(
   children: readonly Placement[],
   rel: number,
 ): ElementBox | undefined {
-  const keyed = (axis: "x" | "y"): boolean => children.some((c) => animates(c) && c.props.property === `box.${axis}`);
+  const keyed = (axis: "x" | "y"): boolean =>
+    children.some((c) => animates(c) && looseProps(c).property === `box.${axis}`);
   if (!keyed("x") && !keyed("y")) return base;
   const value = (axis: "x" | "y"): number | undefined => {
     const v = Number(keyframedValue(children, `box.${axis}`, rel, base?.[axis] ?? Number.NaN));

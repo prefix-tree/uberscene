@@ -1,6 +1,7 @@
 import { lengthSeconds } from "@uberscene/sdk/resolver";
 
 import { type ClipRect, effect } from "./motion";
+import { looseProps } from "./props";
 import type { TransitionRole } from "./visible";
 
 /** What a transition does to one side of it at one moment, in a `W`×`H` box. */
@@ -32,8 +33,9 @@ export function transitionLook(t: TransitionRole, W: number, H: number): Transit
     p = t.progress,
     role = t.role,
     between = x.between !== undefined;
-  const type = String(x.props.type ?? "crossfade");
-  const params = (x.props.params ?? {}) as Record<string, unknown>;
+  const props = looseProps(x);
+  const type = String(props.type ?? "crossfade");
+  const params = (props.params ?? {}) as Record<string, unknown>;
   const dir = DIRECTION[String(params.direction)] ?? DIRECTION.left!;
   switch (type) {
     case "dipToBlack":

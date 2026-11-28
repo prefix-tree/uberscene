@@ -11,6 +11,7 @@ import {
 
 import { shownFor } from "../elements";
 import { ease } from "./keyframes";
+import { looseProps } from "./props";
 
 export interface TransitionRole {
   readonly placement: Placement;
@@ -85,7 +86,8 @@ function transitionRoles(state: ResolvedState, track: ResolvedTrack, t: number):
     if (!x || !isBetween(x.kind) || lengthSeconds(x) <= 0) continue;
     const at = secondsToTicks(t);
     if (at < startTicks(x) || at >= endTicks(x)) continue;
-    const params = (x.props.params ?? {}) as Record<string, unknown>;
+    const props = looseProps(x);
+    const params = (props.params ?? {}) as Record<string, unknown>;
     const progress = ease(
       typeof params.curve === "string" ? params.curve : "linear",
       secondsSinceStart(x, t) / lengthSeconds(x),
@@ -93,8 +95,8 @@ function transitionRoles(state: ResolvedState, track: ResolvedTrack, t: number):
     if (x.between) {
       roles.set(x.between[0], { placement: x, role: "out", progress });
       roles.set(x.between[1], { placement: x, role: "in", progress });
-    } else if (typeof x.props.on === "string") {
-      roles.set(x.props.on, { placement: x, role: x.props.edge === "in" ? "in" : "out", progress });
+    } else if (typeof props.on === "string") {
+      roles.set(props.on, { placement: x, role: props.edge === "in" ? "in" : "out", progress });
     }
   }
   return roles;

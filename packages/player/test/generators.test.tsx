@@ -1,10 +1,13 @@
 import { Composition, Shape, Track } from "@uberscene/kit";
 import type { Kind } from "@uberscene/kit/schema";
-import { collectModule, resolve } from "@uberscene/sdk/resolver";
+import { collectModule, type Placement, resolve } from "@uberscene/sdk/resolver";
 
 import { mountPlayer } from "./helpers/react";
 import { fixtureManifest, makeState } from "./helpers/state";
 import { animatedBox, animatedTransform, buildFramePlan, keyframedParam, keyframedValue } from "./internal";
+
+/** A placement's props as values of no known type, which the test reads as the resolver wrote them. */
+const propsOf = (p: Placement | undefined): Readonly<Record<string, unknown>> => p?.props ?? {};
 
 const child = (id: string, kind: Kind, props: Record<string, unknown>) => ({ id, kind, props });
 const stateOf = (children: ReturnType<typeof child>[], kind: Kind = "clip") =>
@@ -188,15 +191,15 @@ describe("a value linked to another element's", () => {
     // time it reads the logo at `rel + 0.25` of the logo's.
     for (let frame = 0; frame < 150; frame++) {
       const rel = frame / 30;
-      const there = animatedTransform(logo.p.props.transform as never, logo.children, rel + 0.25).rotation ?? 0;
-      const here = animatedTransform(hand.p.props.transform as never, hand.children, rel).rotation;
+      const there = animatedTransform(propsOf(logo.p).transform as never, logo.children, rel + 0.25).rotation ?? 0;
+      const here = animatedTransform(propsOf(hand.p).transform as never, hand.children, rel).rotation;
       expect(here).toBeCloseTo(-2 * there + 10, 9);
     }
   });
 
   it("reads a constant as a value that never moves", () => {
     const { hand } = linked();
-    expect(animatedTransform(hand.p.props.transform as never, hand.children, 0).opacity).toBe(0.4);
-    expect(animatedTransform(hand.p.props.transform as never, hand.children, 3).opacity).toBe(0.4);
+    expect(animatedTransform(propsOf(hand.p).transform as never, hand.children, 0).opacity).toBe(0.4);
+    expect(animatedTransform(propsOf(hand.p).transform as never, hand.children, 3).opacity).toBe(0.4);
   });
 });

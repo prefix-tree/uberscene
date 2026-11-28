@@ -1,4 +1,4 @@
-import type { ResolvedState } from "@uberscene/sdk/resolver";
+import { hasProp, type Placement, type ResolvedState } from "@uberscene/sdk/resolver";
 
 import { AudioEngine } from "./audio/audio-engine";
 import { WebAudioOutput } from "./audio/web-audio-output";
@@ -123,7 +123,7 @@ export class PlayerCore {
     // A context the player makes is the player's to close; one passed in belongs to the caller.
     this.ownsAudioContext = !options.audioContext && wantsBrowserAudio && typeof AudioContext !== "undefined";
     this.audioContext = this.ownsAudioContext
-      ? new AudioContext({ sampleRate: Number(options.state.items.get(comp.id)?.props.sampleRate ?? 48000) })
+      ? new AudioContext({ sampleRate: sampleRateOf(options.state.items.get(comp.id)) })
       : (options.audioContext ?? null);
     const audioClock = this.audioContext && !options.clock ? new AudioContextClock(this.audioContext) : null;
     this.clock = options.clock ?? audioClock ?? new PerformanceClock();
@@ -535,4 +535,9 @@ function drawLabel(ctx: Ctx2D, text: string, x: number, y: number, w: number, h:
   ctx.font = `${Math.round(band * 0.7)}px monospace`;
   ctx.textBaseline = "middle";
   ctx.fillText(text, x + Math.round(band / 3), y + h - band / 2);
+}
+
+/** The sample rate the composition asks the audio to run at, 48 kHz when it names none. */
+function sampleRateOf(composition: Placement | undefined): number {
+  return (composition && hasProp(composition, "sampleRate") ? composition.props.sampleRate : undefined) ?? 48000;
 }

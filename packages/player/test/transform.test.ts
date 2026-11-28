@@ -1,5 +1,10 @@
+import type { Placement } from "@uberscene/sdk/resolver";
+
 import { childrenOf, makeState } from "./helpers/state";
 import { animatedBox, animatedTransform, cssTransform, fitRect, layoutRect, matrixToCss, placeBox } from "./internal";
+
+/** A placement's props as values of no known type, which the test reads as the resolver wrote them. */
+const propsOf = (p: Placement | undefined): Readonly<Record<string, unknown>> => p?.props ?? {};
 
 const comp = { width: 1920, height: 1080 };
 
@@ -156,13 +161,13 @@ describe("animatedTransform", () => {
 
   it("evaluates keyframes against the base transform", () => {
     const c1 = state.items.get("c1")!;
-    const t = animatedTransform(c1.props.transform as never, childrenOf(state, "c1"), 1);
+    const t = animatedTransform(propsOf(c1).transform as never, childrenOf(state, "c1"), 1);
     expect(t.scale).toEqual({ x: 1.5, y: 1.5 });
     expect(t.opacity).toBe(0.5);
   });
 
   it("returns the base transform untouched without keyframes", () => {
     const c2 = state.items.get("c2")!;
-    expect(animatedTransform(c2.props.transform as never, [], 1)).toEqual({ rotation: 10 });
+    expect(animatedTransform(propsOf(c2).transform as never, [], 1)).toEqual({ rotation: 10 });
   });
 });

@@ -1,6 +1,6 @@
-import type { ElementBox, Transform } from "@uberscene/kit/schema";
 import {
   followOf,
+  hasProp,
   lengthSeconds,
   type Placement,
   type RefEdge,
@@ -36,15 +36,9 @@ export function rootSpace(state: ResolvedState): Space {
   return { frame: state.composition, matrix: IDENTITY, isRoot: true };
 }
 
-/** The props of an overlay the chain reads. */
-interface OverlayPlacement extends Placement {
-  readonly props: Placement["props"] & {
-    readonly transform?: Transform;
-    readonly box?: ElementBox;
-    readonly enter?: GraphicAnimation;
-    readonly exit?: GraphicAnimation;
-  };
-}
+/** The entrance and exit of an overlay the chain reads, from the kinds that have them. */
+const enterOf = (p: Placement): GraphicAnimation | undefined => (hasProp(p, "enter") ? p.props.enter : undefined);
+const exitOf = (p: Placement): GraphicAnimation | undefined => (hasProp(p, "exit") ? p.props.exit : undefined);
 
 /** What every reference read at a frame gives, at one moment: worked out once, for whatever draws that frame. */
 export interface RefsAt {
@@ -112,12 +106,12 @@ export function spaceOf(state: ResolvedState, p: Placement, t: number): Space {
  * it holds where it stands once its entrance is done (before it starts) or before its exit begins (after it ends), so
  * a follower is not left carried off screen by an entrance not yet played or an exit already over.
  */
-function heldRel(leader: OverlayPlacement, t: number): number {
+function heldRel(leader: Placement, t: number): number {
   const rel = secondsSinceStart(leader, t);
   const length = (a: GraphicAnimation | undefined): number =>
     a && a.type !== "none" ? Math.max(0, a.duration ?? DEFAULT_DURATION) : 0;
-  if (rel < 0) return Math.min(length(leader.props.enter), lengthSeconds(leader));
-  if (rel > lengthSeconds(leader)) return Math.max(0, lengthSeconds(leader) - length(leader.props.exit));
+  if (rel < 0) return Math.min(length(enterOf(leader)), lengthSeconds(leader));
+  if (rel > lengthSeconds(leader)) return Math.max(0, lengthSeconds(leader) - length(exitOf(leader)));
   return rel;
 }
 
@@ -127,23 +121,16 @@ function heldRel(leader: OverlayPlacement, t: number): number {
  * follows does not exist.
  */
 function spaceIn(state: ResolvedState, p: Placement, t: number, spaces: ReadonlyMap<string, Space>): Space | undefined {
-  const leader = state.items.get(followOf(p) ?? "") as OverlayPlacement | undefined;
+  const leader = state.items.get(followOf(p) ?? "");
   if (!leader) return undefined;
   const outer = spaces.get(leader.id) ?? rootSpace(state);
   const children = childrenOf(state, leader);
   const rel = heldRel(leader, t);
-  const transform = animatedTransform(leader.props.transform, children, rel);
-  const box = animatedBox(leader.props.box, children, rel);
+  const transform = animatedTransform(hasProp(leader, "transform") ? leader.props.transform : undefined, children, rel);
+  const box = animatedBox(hasProp(leader, "box") ? leader.props.box : undefined, children, rel);
   const { size, fit } = overlaySize(state, leader, children, rel);
   const layout = layoutRect(outer.frame, size, fit, transform, box);
-  const motion = motionAt(
-    leader.props.enter,
-    leader.props.exit,
-    rel,
-    lengthSeconds(leader),
-    layout.rect.w,
-    layout.rect.h,
-  );
+  const motion = motionAt(enterOf(leader), exitOf(leader), rel, lengthSeconds(leader), layout.rect.w, layout.rect.h);
   return {
     frame: { width: layout.rect.w, height: layout.rect.h },
     matrix: multiply(outer.matrix, multiply(layout.matrix, motion.matrix)),
