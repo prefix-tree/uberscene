@@ -424,18 +424,28 @@ const writtenByNode = new WeakMap<CollectedNode, WrittenByKind>();
 const writtenByProps = new WeakMap<object, { readonly kind: Kind; readonly written: WrittenByKind }>();
 
 function writtenOf(node: CollectedNode): WrittenByKind {
-  const known = writtenByNode.get(node);
+  const plain = !hasItems(node);
+  const known = keptWritten(node, plain);
   if (known) return known;
-  if (!hasItems(node)) {
-    const by = writtenByProps.get(node.props);
-    if (by !== undefined && by.kind === node.kind) return by.written;
-    const written = readWritten(node);
-    writtenByProps.set(node.props, { kind: node.kind, written });
-    return written;
-  }
   const written = readWritten(node);
-  writtenByNode.set(node, written);
+  if (plain) writtenByProps.set(node.props, { kind: node.kind, written });
+  else writtenByNode.set(node, written);
   return written;
+}
+
+/** What a node writes, if it was read before: by the node, or by its props when it has no item under it. */
+function keptWritten(node: CollectedNode, plain: boolean): WrittenByKind | undefined {
+  if (!plain) return writtenByNode.get(node);
+  const by = writtenByProps.get(node.props);
+  return by !== undefined && by.kind === node.kind ? by.written : undefined;
+}
+
+/**
+ * What a node writes, without keeping it: for a node an edit made again that writes no reference the file's node
+ * did, which only says whether it writes one now. The next step makes it again, with props of its own.
+ */
+function writtenNow(node: CollectedNode): WrittenByKind {
+  return keptWritten(node, !hasItems(node)) ?? readWritten(node);
 }
 
 /** Whether a node has an item under it (a key, an effect), which is where a link is read from. */
@@ -781,9 +791,9 @@ export function graphOfFile(
       const at = index.place.get(id);
       if (at === undefined) continue;
       const expanded = again.get(id) ?? expandedRoot(node);
-      const written = writtenOf(expanded);
       const k = lowerBound(index.holding, at);
       const held = index.holding[k] === at;
+      const written = held ? writtenOf(expanded) : writtenNow(expanded);
       if (!held && written.length === 0) continue;
       // An element moved or restyled that names what it named: the graph reads only its id and what it writes, so
       // the file's node still stands for it.
