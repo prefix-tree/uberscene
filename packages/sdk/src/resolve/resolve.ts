@@ -2812,7 +2812,10 @@ export function samePlacement(a: Placement, b: Placement): boolean {
   )
     return false;
   if (!sameSource(a.source, b.source) || !sameBetween(a.between, b.between) || a.interior !== b.interior) return false;
-  if (a.children.length !== b.children.length || a.children.some((id, i) => id !== b.children[i])) return false;
+  if (a.children !== b.children) {
+    if (a.children.length !== b.children.length) return false;
+    for (let i = 0; i < a.children.length; i++) if (a.children[i] !== b.children[i]) return false;
+  }
   return sameErrors(a.errors, b.errors);
 }
 
