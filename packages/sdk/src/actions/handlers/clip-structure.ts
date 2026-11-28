@@ -1,4 +1,4 @@
-import { capabilitiesOf, type Kind } from "@uberscene/kit/schema";
+import { capabilitiesOf, isBetween, type Kind } from "@uberscene/kit/schema";
 
 import { makesOnTrack } from "../../elements";
 import { carry, carryRemoval } from "../carry";
@@ -111,7 +111,12 @@ define({
 /** Reorder within a sequence, change start on a free track, or re-anchor; optionally to another track. */
 define({
   type: "clip/move",
-  targets: onElement({ onOpaque: true, literalOnly: true, when: (item) => item.track !== null }),
+  // Not a kind that stands between two clips: where it is, is theirs to say.
+  targets: onElement({
+    onOpaque: true,
+    literalOnly: true,
+    when: (item) => item.track !== null && !isBetween(item.kind),
+  }),
   validate: (a, state) => {
     const item = requireElement(state, a.params.id);
     if (isError(item)) return invalid(item);

@@ -13,6 +13,8 @@ import {
 } from "@uberscene/sdk";
 
 import { registerHandler } from "../src/actions/registry";
+import { SAMPLE, sampleFile } from "./conformance/sample";
+import { executorFor } from "./editing/corpus";
 import { fixtureExecutor, manifest, serialize } from "./helpers";
 
 describe("Executor.can", () => {
@@ -171,5 +173,27 @@ export default function Video({ closeOut }: z.infer<typeof schema>) {
 
   it("of nothing: undefined", () => {
     expect(affordances(fixtureExecutor().state(), "nope")).toBeUndefined();
+  });
+});
+
+// An edit is offered only where the kind's schema has a place for what it writes. These were offered on kinds that
+// refused them when run, and the conformance suite recorded each as refused instead of failing.
+describe("affordances, on each kind's sample: an edit is offered only where it can change the element", () => {
+  const offered = (kind: Parameters<typeof sampleFile>[0]) =>
+    affordances(executorFor(sampleFile(kind)).state(), SAMPLE)?.actions ?? [];
+
+  it.each([
+    // Effects of its own: a captions element has none.
+    ["effect/add", ["clip", "title"], ["captions"]],
+    ["effect/setStack", ["clip", "title"], ["captions"]],
+    // A length of its own: a captions element and a multicam take theirs from what they hold.
+    ["clip/trimToPlayhead", ["clip", "gap", "transition"], ["captions", "multicam"]],
+    // Where a transition stands is the clips' either side of it to say.
+    ["clip/move", ["clip"], ["transition"]],
+    // A sound's level and pan take keys and no generator.
+    ["generator/set", ["title", "shape"], ["audio"]],
+  ] as const)("%s: on %j, not on %j", (type, on, off) => {
+    for (const kind of on) expect(offered(kind), kind).toContain(type);
+    for (const kind of off) expect(offered(kind), kind).not.toContain(type);
   });
 });

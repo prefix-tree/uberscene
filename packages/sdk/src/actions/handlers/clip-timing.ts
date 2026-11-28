@@ -163,7 +163,9 @@ define(carry(
 
 define({
   type: "clip/trimToPlayhead",
-  targets: onElement(),
+  // A timed element with a length of its own: what it writes (`duration`, or a source's `in` and `out`, which every
+  // kind with a source has beside it). Unlike clip/trim, a transition keeps it: its length is its own.
+  targets: onElement({ props: ["duration"], when: (item) => capabilitiesOf(item.kind).timed }),
   validate: (a, state) => {
     const base = validateTarget(state, a.params.id, ["in", "out", "duration"]);
     if (!base.valid) return base;
