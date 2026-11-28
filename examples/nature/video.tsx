@@ -5,7 +5,7 @@
 //   beats 0–4    a skier, full frame, under the arpeggio alone
 //   beats 4–7    six tall strips slide in, one every half beat, each with a whoosh and its own place's sound
 //   beats 8–10   the collage closes into a thin band, then black
-//   beats 10–16  "moving sounds from", then THE WILD in red, its letters settling one a sixteenth
+//   beats 10–16  THE WILD in red, its letters settling one a sixteenth
 //   beats 16–36  footage in a band behind the title, a cut every two beats, the band widening
 //   beats 36–50  the band opens to full frame on the drop (the kick comes in), a cut every two beats, the fire pit last
 //
@@ -30,7 +30,6 @@ const UNDER = 0.05;
 const CUE = 0.15;
 
 const condensed = googleFont("Barlow Condensed", { weights: [800] });
-const body = googleFont("Barlow", { weights: [500] });
 const RED = "#ff2b1c";
 
 /** The six strips, left to right, landing one every half beat from beat 4, each with its own place's sound. */
@@ -222,17 +221,8 @@ export default function Video() {
         {matteBar("matte-bottom", "bottom")}
       </Track>
 
-      {/* The title: a line, then the word decoding in red; the line leaves on the drop, the word four beats later. */}
+      {/* The title: the word decoding in red; it leaves four beats after the drop. */}
       <Track id="title" layout="free">
-        <Title
-          id="moving-sounds"
-          start={at(WORDS)}
-          duration={at(DROP) - at(WORDS)}
-          style={{ font: body, size: 40, weight: 500, color: "#ffffff", align: "center", letterSpacing: 2 }}
-          box={{ x: W / 2, y: H / 2 - 185, width: 900, height: 60, origin: "center" }}
-        >
-          moving sounds from
-        </Title>
         {scrambleSteps().map((s, i, all) => (
           <Title
             key={`wild-${i}`}

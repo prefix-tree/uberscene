@@ -47,17 +47,18 @@ interface Film {
     | { readonly turns: readonly number[] };
   /**
    * Also render `<name>-breakdown.mp4`: the film above its own timeline, every sound clip with its waveform and the
-   * playhead on the film's clock (breakdown.tsx), under a title.
+   * playhead on the film's clock (breakdown.tsx), under a title when it has one.
    */
-  readonly breakdown?: { readonly title: string; readonly subtitle: string };
+  readonly breakdown?: { readonly title?: string; readonly subtitle?: string };
 }
 
 const FILMS: Record<string, Film> = {
-  // Nature in 16 seconds with every sound laid by hand, shown above its own timeline, as a sound designer's breakdown.
+  // Nature in 24.5 seconds with every sound laid by hand, shown above its own timeline, as a sound designer's breakdown.
   nature: {
     file: "nature/video.tsx",
     needs: "pnpm --filter @uberscene/example-nature prepare-media",
-    breakdown: { title: "SOUND BREAKDOWN", subtitle: "every sound is a line of code" },
+    // No heading: the film's own title (THE WILD) says what it is.
+    breakdown: {},
   },
   reel: { file: "interview/reel.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
   cards: { file: "interview/cards.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
