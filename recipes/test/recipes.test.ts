@@ -26,6 +26,9 @@ import * as talkingHead from "../talking-head";
 import * as variants from "../variants";
 import * as verticalPodcast from "../vertical-podcast";
 
+/** A placement's props as values of no known type, which the test reads as the resolver wrote them. */
+const propsOf = (p: Placement | undefined): Readonly<Record<string, unknown>> => p?.props ?? {};
+
 /** A placement with its times as seconds beside it, to match `start`, `end` and `duration`. */
 const seconds = (p: Placement | undefined) =>
   p && { ...p, start: startSeconds(p), end: endSeconds(p), duration: lengthSeconds(p) };
@@ -45,7 +48,7 @@ const recipes: { name: string; file: string; mod: Module; check: (state: Resolve
       expect(at("answer").source).toMatchObject({ in: manifest.assets.podcast!.transcript!.words[35]!.start });
       expect(at("thanks").range.start.toSeconds()).toBeCloseTo(at("welcome").range.end.toSeconds());
       expect(at("bed").range.end.toSeconds()).toBeCloseTo(s.composition.duration);
-      expect(cues(s).map((c) => c.props.text)).toEqual([
+      expect(cues(s).map((c) => propsOf(c).text)).toEqual([
         "Welcome back to the show.",
         "Thanks for having me.",
         "So what is cold brew, in short?",
@@ -71,7 +74,7 @@ const recipes: { name: string; file: string; mod: Module; check: (state: Resolve
       expect(seconds(s.items.get("ring-roast"))).toMatchObject({ start: 9, end: 10.5 });
       expect(seconds(s.items.get("click-order"))).toMatchObject({ start: 15 });
       expect(seconds(s.items.get("rec.transform.crop.x.1"))).toMatchObject({ start: 3 });
-      expect(cues(s).map((c) => c.props.text)).toEqual([
+      expect(cues(s).map((c) => propsOf(c).text)).toEqual([
         "Open the menu.",
         "Choose a roast.",
         "Pick a grind and a size.",
@@ -93,7 +96,7 @@ const recipes: { name: string; file: string; mod: Module; check: (state: Resolve
       );
       expect(s.items.has("tag-s2")).toBe(true);
       expect(s.items.has("tag-s7")).toBe(true);
-      expect(cues(s).every((c) => String(c.props.text).length <= 28)).toBe(true);
+      expect(cues(s).every((c) => String(propsOf(c).text).length <= 28)).toBe(true);
       expect(cues(s).length).toBeGreaterThan(12);
     },
   },
@@ -131,7 +134,7 @@ const recipes: { name: string; file: string; mod: Module; check: (state: Resolve
     check: (s) => {
       expect(s.tree.byId.get("headline")?.text).toBe("Fresh coffee, slow mornings");
       expect(s.items.get("card")?.props).toMatchObject({ src: "asset:logo" });
-      expect(s.items.get("headline")?.props.style).toMatchObject({
+      expect(propsOf(s.items.get("headline"))?.style).toMatchObject({
         color: "#ff5a1f",
         font: THEMES.midnight.fonts.heading,
         size: 104,
@@ -146,11 +149,11 @@ const recipes: { name: string; file: string; mod: Module; check: (state: Resolve
       );
       expect(es.errors).toEqual([]);
       expect(es.tree.byId.get("headline")?.text).toBe("Café fresco, mañanas lentas");
-      expect(es.items.get("headline")?.props.style).toMatchObject({
+      expect(propsOf(es.items.get("headline"))?.style).toMatchObject({
         color: "#ffcc00",
         font: THEMES.paper.fonts.heading,
       });
-      expect(es.items.get("captions")?.props.style).toMatchObject({
+      expect(propsOf(es.items.get("captions"))?.style).toMatchObject({
         highlight: "#ffcc00",
         font: THEMES.paper.fonts.body,
       });
@@ -181,7 +184,7 @@ const recipes: { name: string; file: string; mod: Module; check: (state: Resolve
       expect(seconds(s.items.get("demo"))).toMatchObject({ start: 4, end: 10 });
       expect(seconds(s.items.get("window"))).toMatchObject({ start: 4, end: 10 });
       expect(s.items.get("step-2")?.range.start.toSeconds()).toBeCloseTo(7);
-      expect(s.items.get("name")?.props.style).toMatchObject({
+      expect(propsOf(s.items.get("name"))?.style).toMatchObject({
         font: THEMES.midnight.fonts.heading,
         color: THEMES.midnight.palette.text,
         size: 180,
@@ -190,17 +193,17 @@ const recipes: { name: string; file: string; mod: Module; check: (state: Resolve
       for (const theme of ["paper", "neon"] as const) {
         const t = resolve(collectModule(brandSpot as Module, { theme }), manifest);
         expect(t.errors).toEqual([]);
-        expect(t.items.get("name")?.props.style).toMatchObject({
+        expect(propsOf(t.items.get("name"))?.style).toMatchObject({
           font: THEMES[theme].fonts.heading,
           color: THEMES[theme].palette.text,
         });
-        expect(t.items.get("kicker")?.props.style).toMatchObject({ color: THEMES[theme].palette.primary });
-        expect(t.items.get("composition")?.props.background).toEqual({
+        expect(propsOf(t.items.get("kicker"))?.style).toMatchObject({ color: THEMES[theme].palette.primary });
+        expect(propsOf(t.items.get("composition"))?.background).toEqual({
           type: "color",
           color: THEMES[theme].palette.background,
         });
         // The drawn parts take the theme's palette: the steps fill in with each theme's own colours.
-        expect(t.items.get("steps")?.props.sequence).not.toEqual(s.items.get("steps")?.props.sequence);
+        expect(propsOf(t.items.get("steps"))?.sequence).not.toEqual(propsOf(s.items.get("steps"))?.sequence);
         expect(seconds(t.items.get("demo"))).toMatchObject({ start: 4, end: 10 });
       }
     },
