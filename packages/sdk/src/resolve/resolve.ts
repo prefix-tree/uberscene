@@ -517,6 +517,75 @@ function makerFor<O extends Omit<Maker, "parse" | "add" | "written">>(over: O): 
   };
 }
 
+/**
+ * What the reference graph asks of one resolve: what each id is, the track it stands on and the camera over that,
+ * its props, and the file's order. One object whose questions are its methods, so a resolve makes no function for
+ * them.
+ */
+class ResolveRefs implements RefContext {
+  constructor(
+    /** The expanded tree, when the resolve has one; a walked tree has none, and its nodes are found from `written`. */
+    private readonly tree: CollectedTree | null,
+    private readonly written: CollectedTree,
+    private readonly again: ReadonlyMap<string, CollectedNode>,
+    /** The file's nodes by id, in its order, for a walked tree. */
+    private readonly base: ReadonlyMap<string, CollectedNode> | undefined,
+    private readonly pending: ReadonlyMap<string, Pending>,
+    readonly tracks: readonly ResolvedTrack[],
+  ) {}
+
+  kindOf(id: string): Kind | undefined {
+    return this.nodeOf(id)?.kind;
+  }
+
+  trackOf(id: string): string | null {
+    return this.pending.get(id)?.track ?? null;
+  }
+
+  cameraOfTrack(track: string | null): string | undefined {
+    return track === null ? undefined : this.tracks.find((t) => t.id === track)?.camera;
+  }
+
+  propsOf(id: string): Readonly<Record<string, unknown>> {
+    return this.pending.get(id)?.props ?? this.nodeOf(id)?.props ?? {};
+  }
+
+  /** The ids `needed` keeps, in the file's order: `place` says where each of the file's ids stands in it. */
+  order(place?: ReadonlyMap<string, number>): InFileOrder {
+    return (needed, ids) => {
+      const all = (): string[] => [...(this.tree ?? expandKeys(this.written)).byId.keys()].filter(needed);
+      if (!place) return all();
+      const at: number[] = [];
+      for (const id of ids) {
+        const found = place.get(id);
+        // An item made from a prop comes after the file's nodes: the whole map says where.
+        if (found === undefined || id.includes(".")) return all();
+        at.push(found);
+      }
+      const nodes = [...(this.base as ReadonlyMap<string, CollectedNode>).keys()];
+      return at.sort((a, b) => a - b).map((found) => nodes[found] as string);
+    };
+  }
+
+  private expansion(node: CollectedNode): CollectedNode {
+    return this.again.get(node.id) ?? expandedRoot(node);
+  }
+
+  /** The node `expandKeys(written).byId` has under an id: an item made from a prop before a node the file writes. */
+  private nodeOf(id: string): CollectedNode | undefined {
+    if (this.tree) return this.tree.byId.get(id);
+    if (id.includes(".")) {
+      for (let dot = id.lastIndexOf("."); dot > 0; dot = id.lastIndexOf(".", dot - 1)) {
+        const owner = nodeIn(this.written, id.slice(0, dot));
+        const item = owner ? derivedUnder(this.expansion(owner), id) : undefined;
+        if (item) return item;
+      }
+    }
+    const node = nodeIn(this.written, id);
+    return node ? this.expansion(node) : undefined;
+  }
+}
+
 /** The item with this id among those made from the props of `node`, or of an item under it. */
 function derivedUnder(node: CollectedNode, id: string): CollectedNode | undefined {
   for (const child of node.children) {
@@ -1086,45 +1155,10 @@ function compute(
   // A walked tree has no id map: its nodes are the file's, a few made again, and those that write a reference are
   // known for the file (`graphOfFile`).
   const base = tree ? undefined : (layersIn(written)?.base ?? written.byId);
-  const expansion = (node: CollectedNode): CollectedNode => again.get(node.id) ?? expandedRoot(node);
-  /** The node `expandKeys(written).byId` has under an id: an item made from a prop before a node the file writes. */
-  const nodeOf = (id: string): CollectedNode | undefined => {
-    if (tree) return tree.byId.get(id);
-    if (id.includes(".")) {
-      for (let dot = id.lastIndexOf("."); dot > 0; dot = id.lastIndexOf(".", dot - 1)) {
-        const owner = nodeIn(written, id.slice(0, dot));
-        const item = owner ? derivedUnder(expansion(owner), id) : undefined;
-        if (item) return item;
-      }
-    }
-    const node = nodeIn(written, id);
-    return node ? expansion(node) : undefined;
-  };
-  const fileOrder =
-    (place?: ReadonlyMap<string, number>): InFileOrder =>
-    (needed, ids) => {
-      const all = (): string[] => [...(tree ?? expandKeys(written)).byId.keys()].filter(needed);
-      if (!place) return all();
-      const at: number[] = [];
-      for (const id of ids) {
-        const found = place.get(id);
-        // An item made from a prop comes after the file's nodes: the whole map says where.
-        if (found === undefined || id.includes(".")) return all();
-        at.push(found);
-      }
-      const nodes = [...(base as ReadonlyMap<string, CollectedNode>).keys()];
-      return at.sort((a, b) => a - b).map((found) => nodes[found] as string);
-    };
-  const refContext: RefContext = {
-    kindOf: (id) => nodeOf(id)?.kind,
-    trackOf: (id) => pending.get(id)?.track ?? null,
-    cameraOfTrack: (track) => (track === null ? undefined : tracks.find((t) => t.id === track)?.camera),
-    propsOf: (id) => pending.get(id)?.props ?? nodeOf(id)?.props ?? {},
-    tracks,
-  };
+  const refContext = new ResolveRefs(tree, written, again, base, pending, tracks);
   const refs = base
-    ? graphOfFile(base, layersIn(written)?.over, again, fileOrder, refContext)
-    : graphOf((tree as CollectedTree).byId.values(), fileOrder(), refContext);
+    ? graphOfFile(base, layersIn(written)?.over, again, (place) => refContext.order(place), refContext)
+    : graphOf((tree as CollectedTree).byId.values(), refContext.order(), refContext);
 
   // A sound that ducks is never a settled track's, so the element these land on is one made in this resolve.
   for (const error of refs.errors.get("duck") ?? []) pending.get(error.id)?.errors.push(error);

@@ -498,12 +498,7 @@ function targetOf(kind: RefKind, text: string): RefTarget | null {
 
 /** The references a node writes at the places its schema marks for one kind of reference, in the schema's order. */
 function readMarked(kind: RefKind, sites: readonly RefSite[], node: CollectedNode): readonly Written[] {
-  let out: Written[] | undefined;
-  const add = (prop: string, text: unknown): void => {
-    if (!str(text)) return;
-    const target = targetOf(kind, text);
-    if (target) (out ??= []).push({ prop: kind.prop ?? prop, text, target });
-  };
+  const out: Written[] = [];
   for (const site of sites) {
     let value: unknown = node.props;
     for (const key of site.path) {
@@ -513,12 +508,20 @@ function readMarked(kind: RefKind, sites: readonly RefSite[], node: CollectedNod
     if (value === undefined || value === null) continue;
     const prop = site.path.join(".");
     if (site.each === "list") {
-      if (Array.isArray(value)) for (const text of value) add(prop, text);
+      if (Array.isArray(value)) for (const text of value) addWritten(out, kind, prop, text);
     } else if (site.each === "record") {
-      if (typeof value === "object") for (const [name, text] of Object.entries(value)) add(`${prop}.${name}`, text);
-    } else add(prop, value);
+      if (typeof value === "object")
+        for (const [name, text] of Object.entries(value)) addWritten(out, kind, `${prop}.${name}`, text);
+    } else addWritten(out, kind, prop, value);
   }
-  return out ?? NOTHING;
+  return out.length > 0 ? out : NOTHING;
+}
+
+/** Adds a reference written at `prop`, when the text there is one of this kind. */
+function addWritten(out: Written[], kind: RefKind, prop: string, text: unknown): void {
+  if (!str(text)) return;
+  const target = targetOf(kind, text);
+  if (target) out.push({ prop: kind.prop ?? prop, text, target });
 }
 
 // The tests read what each node writes, text and all, without the package exporting it.
@@ -845,11 +848,14 @@ export function graphOfFile(
     nodes,
     inOrder(index.place),
     {
-      ...ctx,
       kindOf: (id) => {
         if (id.includes(".")) dotted = true;
         return ctx.kindOf(id);
       },
+      trackOf: (id) => ctx.trackOf(id),
+      cameraOfTrack: (track) => ctx.cameraOfTrack(track),
+      propsOf: (id) => ctx.propsOf(id),
+      tracks: ctx.tracks,
     },
     (check) => asked.push(check),
   );
