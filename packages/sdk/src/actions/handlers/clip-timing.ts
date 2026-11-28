@@ -32,7 +32,16 @@ import {
   validateTarget,
   writePath,
 } from "../handler-kit";
-import { type ActionError, type ActionInput, invalid, type KeyJson, type NodeSpec, nodeSpecOf, ok } from "../types";
+import {
+  type Action,
+  type ActionError,
+  type ActionInput,
+  invalid,
+  type KeyJson,
+  type NodeSpec,
+  nodeSpecOf,
+  ok,
+} from "../types";
 import { canonicalKeys } from "./effect";
 
 const TIMING_PROPS = ["in", "out", "duration", "start", "offset"] as const;
@@ -77,88 +86,137 @@ function movedOffset(state: ResolvedState, item: ResolvedPlacement, at: number):
   return S(T(Number(rawProp(state, item.id, "offset") ?? 0)).plus(T(at).minus(item.range.start)));
 }
 
-define(carry(
-  {
-    type: "clip/trim",
-    targets: onElement({
-      when: (item) => capabilitiesOf(item.kind).timed && capabilitiesOf(item.kind).sequenceRole !== "between",
-    }),
-    validate: (a, state) => {
-      const base = validateTarget(
-        state,
-        a.params.id,
-        a.params.edge === "in" ? ["in", "start", "offset"] : ["out", "duration"],
-      );
-      if (!base.valid) return base;
-      const item = state.items.get(a.params.id)!;
-      const caps = capabilitiesOf(item.kind);
-      const errors: ActionError[] = [];
-      if (!caps.timed || caps.sequenceRole === "between")
-        errors.push({ code: "INVALID_PARAMS", message: `<${item.kind}> cannot be trimmed` });
-      const parsed = parseTimeRef(a.params.value);
-      if (parsed.kind === "invalid") errors.push({ code: "INVALID_PARAMS", message: parsed.reason, path: "value" });
-      if (!caps.trimSource && typeof a.params.value !== "number")
-        errors.push({ code: "INVALID_PARAMS", message: "only source clips take references", path: "value" });
-      if (caps.trimSource && item.source && typeof a.params.value === "number") {
-        const v = a.params.value;
-        if (a.params.edge === "out" && (v <= item.source.in || v > sourceLimit(state, item) + 0.05))
-          errors.push({
-            code: "OUT_OF_BOUNDS",
-            message: `out must be within (${item.source.in}, ${sourceLimit(state, item)}]`,
-          });
-        if (a.params.edge === "in" && (v < 0 || v >= item.source.out))
-          errors.push({ code: "OUT_OF_BOUNDS", message: `in must be within [0, ${item.source.out})` });
-      }
-      if (!caps.trimSource && typeof a.params.value === "number") {
-        const v = a.params.value;
-        if (a.params.edge === "out" && T(v).isAtOrBefore(item.range.start))
-          errors.push({ code: "INVALID_TIME_RANGE", message: "the out edge must stay after the start" });
-        if (a.params.edge === "in" && (T(v).isAtOrAfter(item.range.end) || v < 0))
-          errors.push({ code: "INVALID_TIME_RANGE", message: "the in edge must stay before the end" });
-        if (a.params.edge === "in" && layoutOf(state, item) === "sequence")
-          errors.push({
-            code: "UNSUPPORTED_ON_LAYOUT",
-            message: "an element without a source cannot move its start inside a sequence",
-          });
-      }
-      return invalid(...errors);
-    },
-    apply: (a, log, ctx) => {
-      const state = ctx.before;
-      const item = state.items.get(a.params.id)!;
-      const caps = capabilitiesOf(item.kind);
-      const layout = layoutOf(state, item);
-      if (caps.trimSource && item.source) {
-        if (a.params.edge === "out") {
-          setProps(log, item.id, { out: a.params.value as Json, duration: undefined });
-        } else {
-          const newIn = typeof a.params.value === "number" ? a.params.value : null;
-          const delta = newIn === null ? 0 : (newIn - item.source.in) / item.source.speed;
-          const props: Record<string, Json | undefined> = { in: a.params.value as Json };
-          if (rawProp(state, item.id, "duration") !== undefined) props.out = item.source.out;
-          if (rawProp(state, item.id, "duration") !== undefined) props.duration = undefined;
-          if (layout === "free") props.start = S(item.range.start.plus(T(delta)));
-          if (layout === "anchored") props.offset = tidy(Number(rawProp(state, item.id, "offset") ?? 0) + delta);
-          setProps(log, item.id, props);
+type TrimType = "clip/trim" | "clip/rippleTrim";
+
+function trimProps(
+  a: Action<TrimType>,
+  state: ResolvedState,
+  item: ResolvedPlacement,
+): Record<string, Json | undefined> {
+  const { edge, value } = a.params;
+  const layout = layoutOf(state, item);
+  const moveStart = layout === "free" && a.type === "clip/trim";
+  if (capabilitiesOf(item.kind).trimSource && item.source) {
+    if (edge === "out") return { out: value, duration: undefined };
+
+    const props: Record<string, Json | undefined> = { in: value };
+    if (rawProp(state, item.id, "duration") !== undefined) {
+      props.out = item.source.out;
+      props.duration = undefined;
+    }
+    if (moveStart || layout === "anchored") {
+      const delta = typeof value === "number" ? T(S(T(value).minus(T(item.source.in))) / item.source.speed) : Time.ZERO;
+      if (moveStart) props.start = S(item.range.start.plus(delta));
+      else props.offset = S(T(Number(rawProp(state, item.id, "offset") ?? 0)).plus(delta));
+    }
+    return props;
+  }
+
+  const at = T(value as number);
+  if (edge === "out") return { duration: S(at.minus(item.range.start)) };
+
+  const delta = at.minus(item.range.start);
+  const props: Record<string, Json | undefined> = { duration: S(item.range.duration.minus(delta)) };
+  if (moveStart) props.start = value;
+  if (layout === "anchored") props.offset = S(T(Number(rawProp(state, item.id, "offset") ?? 0)).plus(delta));
+  return props;
+}
+
+function registerTrim(type: TrimType): void {
+  const ripple = type === "clip/rippleTrim";
+  define(carry<TrimType>(
+    {
+      type,
+      targets: onElement({
+        when: (item) => capabilitiesOf(item.kind).timed && capabilitiesOf(item.kind).sequenceRole !== "between",
+      }),
+      validate: (a, state) => {
+        const base = validateTarget(
+          state,
+          a.params.id,
+          ripple ? [] : a.params.edge === "in" ? ["in", "start", "offset"] : ["out", "duration"],
+        );
+        if (!base.valid) return base;
+        const item = state.items.get(a.params.id)!;
+        const caps = capabilitiesOf(item.kind);
+        const errors: ActionError[] = [];
+        if (!caps.timed || caps.sequenceRole === "between")
+          errors.push({ code: "INVALID_PARAMS", message: `<${item.kind}> cannot be trimmed` });
+        const parsed = parseTimeRef(a.params.value);
+        if (parsed.kind === "invalid") errors.push({ code: "INVALID_PARAMS", message: parsed.reason, path: "value" });
+        if ((!caps.trimSource || (ripple && !item.source)) && typeof a.params.value !== "number")
+          errors.push({ code: "INVALID_PARAMS", message: "only source clips take references", path: "value" });
+        if (caps.trimSource && item.source && typeof a.params.value === "number") {
+          const v = a.params.value;
+          if (a.params.edge === "out" && (v <= item.source.in || v > sourceLimit(state, item) + 0.05))
+            errors.push({
+              code: "OUT_OF_BOUNDS",
+              message: `out must be within (${item.source.in}, ${sourceLimit(state, item)}]`,
+            });
+          if (a.params.edge === "in" && (v < 0 || v >= item.source.out))
+            errors.push({ code: "OUT_OF_BOUNDS", message: `in must be within [0, ${item.source.out})` });
         }
-        return;
-      }
-      const v = a.params.value as number;
-      if (a.params.edge === "out") {
-        setProps(log, item.id, { duration: S(T(v).minus(item.range.start)) });
-      } else {
-        const delta = T(v).minus(item.range.start);
-        const props: Record<string, Json | undefined> = { duration: S(item.range.duration.minus(delta)) };
-        if (layout === "free") props.start = v;
-        if (layout === "anchored") props.offset = S(T(Number(rawProp(state, item.id, "offset") ?? 0)).plus(delta));
-        setProps(log, item.id, props);
-      }
+        if (!caps.trimSource && typeof a.params.value === "number") {
+          const v = a.params.value;
+          if (a.params.edge === "out" && T(v).isAtOrBefore(item.range.start))
+            errors.push({ code: "INVALID_TIME_RANGE", message: "the out edge must stay after the start" });
+          if (a.params.edge === "in" && (T(v).isAtOrAfter(item.range.end) || v < 0))
+            errors.push({ code: "INVALID_TIME_RANGE", message: "the in edge must stay before the end" });
+          if (a.params.edge === "in" && layoutOf(state, item) === "sequence")
+            errors.push({
+              code: "UNSUPPORTED_ON_LAYOUT",
+              message: "an element without a source cannot move its start inside a sequence",
+            });
+        }
+        if (errors.length > 0 || !ripple) return invalid(...errors);
+        errors.push(...validateTarget(state, item.id, Object.keys(trimProps(a, state, item))).errors);
+        for (const later of rippleTrimFollowers(state, item)) {
+          errors.push(...validateTarget(state, later.id, ["start"]).errors);
+        }
+        return invalid(...errors);
+      },
+      apply: (a, log, ctx) => {
+        const state = ctx.before;
+        const item = state.items.get(a.params.id)!;
+        setProps(log, item.id, trimProps(a, state, item));
+        if (!ripple) return;
+
+        const later = rippleTrimFollowers(state, item);
+        if (later.length === 0) return;
+        const after = ctx.current().items.get(item.id);
+        if (!after) return;
+        const delta = after.range.duration.minus(item.range.duration);
+        if (delta.equals(Time.ZERO)) return;
+        for (const follower of later) setProps(log, follower.id, { start: S(follower.range.start.plus(delta)) });
+      },
+      invert: (a, before) => {
+        const id = a.params.id;
+        if (!ripple) return restoreTiming(before, id);
+        const item = before.items.get(id)!;
+        const props = Object.fromEntries(
+          Object.keys(trimProps(a, before, item)).map((prop) => [prop, rawProp(before, id, prop)]),
+        );
+        const restore: ActionInput<"source/setProps"> = { type: "source/setProps", params: { id, props } };
+        const later = rippleTrimFollowers(before, item);
+        if (later.length === 0) return restore;
+        return [
+          restore,
+          ...later.map(
+            (item): ActionInput<"source/setProp"> => ({
+              type: "source/setProp",
+              params: { id: item.id, prop: "start", value: rawProp(before, item.id, "start") },
+            }),
+          ),
+        ];
+      },
+      fold: () => [],
     },
-    invert: (a, before) => restoreTiming(before, a.params.id),
-    fold: () => [],
-  },
-  (a, before) => carryTrim(a.params.id, before),
-));
+    (a, before) => carryTrim(a.params.id, before),
+  ));
+}
+
+registerTrim("clip/trim");
+registerTrim("clip/rippleTrim");
 
 define({
   type: "clip/trimToPlayhead",
@@ -635,6 +693,10 @@ function laterOnTrack(state: ResolvedState, item: ResolvedPlacement): ResolvedPl
         i!.range.start.isAtOrAfter(item.range.end.minus(T(1e-6))) &&
         typeof rawProp(state, i!.id, "start") === "number",
     );
+}
+
+function rippleTrimFollowers(state: ResolvedState, item: ResolvedPlacement): ResolvedPlacement[] {
+  return layoutOf(state, item) === "free" ? laterOnTrack(state, item) : [];
 }
 
 /** Free layout: shift this element and every later one left until it meets the previous element. Sequence: remove the Gap before it. */

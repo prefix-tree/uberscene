@@ -55,6 +55,7 @@ export function sampleActions({ kind, effects }: SampleOf): Actions {
     },
     "clip/move": { input: { type: "clip/move", params: { id, place: { start: 1 } } } },
     "clip/rippleDelete": { input: { type: "clip/rippleDelete", params: { id } } },
+    "clip/rippleTrim": { input: { type: "clip/rippleTrim", params: { id, edge: "out", value: 2 } } },
     // An anchored element takes an offset in place of a start, and the action leaves the sample's `start` written, so
     // it is refused: an element takes an anchor where it has no start to begin with.
     "clip/setAnchor": {
