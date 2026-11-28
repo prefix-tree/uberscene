@@ -14,6 +14,7 @@ Written by `scripts/prepare.ts` from what it fetched. The footage is from Pixaba
 | `falls-sound` | [At the Top of a Large Waterfall](https://freesound.org/people/ProductionNow/sounds/352902/), 3–11 s | ProductionNow | CC0 | freesound |
 | `fire` | [flare-up, warmth, chimney](https://pixabay.com/videos/id-15178/), 10–18 s | juphotography | Pixabay Content License | pixabay |
 | `fire-sound` | [fire_near_open_close](https://freesound.org/people/antonXY/sounds/657357/), 30–38 s | antonXY | CC0 | freesound |
+| `forest` | [mountains, fog, clouds](https://pixabay.com/videos/id-59291/), 4–12 s | trilemedia | Pixabay Content License | pixabay |
 | `grass` | [field, meadow, grass](https://pixabay.com/videos/id-89182/), 8–16 s | KIMDAEJEUNG | Pixabay Content License | pixabay |
 | `grass-sound` | [Silencyo_CC_Wind Mistral_Rustling_Gusts_High Grass](https://freesound.org/people/silencyo/sounds/81793/), 10–18 s | silencyo | CC0 | freesound |
 | `poles` | [080326-002 ski poles](https://freesound.org/people/whertigo/sounds/411598/), 2–10 s | whertigo | CC0 | freesound |

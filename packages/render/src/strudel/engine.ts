@@ -15,6 +15,9 @@ export const STRUDEL_PACKAGES = {
   "@strudel/mini": "1.2.6",
   "@strudel/tonal": "1.2.6",
   "@strudel/transpiler": "1.2.6",
+  // The General MIDI soundfonts (`gm_epiano1`…). Its audio import is pointed at superdough when bundled, so its sounds
+  // join the same engine the rest of the score plays through.
+  "@strudel/soundfonts": "1.2.8",
   superdough: "1.3.0",
 } as const;
 /** What bundles them, in the cache. */
@@ -90,7 +93,8 @@ import * as core from "@strudel/core";
 import * as mini from "@strudel/mini";
 import * as tonal from "@strudel/tonal";
 import { evaluate } from "@strudel/transpiler";
-import { initAudio, registerSynthSounds, setAudioContext, superdough } from "superdough";
+import { registerSoundfonts } from "@strudel/soundfonts";
+import { initAudio, registerSynthSounds, samples, setAudioContext, superdough } from "superdough";
 
 const toBase64 = (floats) => {
   const bytes = new Uint8Array(floats.buffer, floats.byteOffset, floats.byteLength);
@@ -100,7 +104,7 @@ const toBase64 = (floats) => {
 };
 
 let ready;
-window.renderScore = async ({ code, cps, seconds, rate, seed }) => {
+window.renderScore = async ({ code, cps, seconds, rate, seed, sampleMaps, soundfonts }) => {
   // A seeded Math.random, so noise voices sound the same on every render.
   let a = seed >>> 0;
   Math.random = () => {
@@ -115,6 +119,9 @@ window.renderScore = async ({ code, cps, seconds, rate, seed }) => {
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
   setAudioContext(ctx);
   registerSynthSounds();
+  if (soundfonts) registerSoundfonts();
+  // Each map is fetched as Strudel would; Node answers from its cache (render.ts).
+  for (const map of sampleMaps) await samples(map);
   await initAudio({});
   const events = [];
   for (const hap of pattern.queryArc(0, seconds * cps).filter((h) => h.hasOnset())) {
@@ -173,7 +180,16 @@ export async function strudelPageScript(options: StrudelEngineOptions = {}): Pro
   mkdirSync(join(dir, "dist"), { recursive: true });
   execFileSync(
     join(dir, "node_modules", ".bin", "esbuild"),
-    ["page.mjs", "--bundle", "--format=esm", "--platform=browser", "--log-level=warning", `--outfile=${built}`],
+    [
+      "page.mjs",
+      "--bundle",
+      "--format=esm",
+      "--platform=browser",
+      "--log-level=warning",
+      // The soundfonts import superdough's functions through @strudel/webaudio; one engine, not two.
+      "--alias:@strudel/webaudio=superdough",
+      `--outfile=${built}`,
+    ],
     { cwd: dir, stdio: "inherit" },
   );
   return readFileSync(built, "utf8");

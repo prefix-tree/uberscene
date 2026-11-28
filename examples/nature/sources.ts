@@ -28,6 +28,7 @@ export const FOOTAGE: readonly Source[] = [
   { id: "skier", ref: "pixabay:13450", from: 2, to: 10, what: "a skier setting off down a slope" },
   { id: "skier-2", ref: "pixabay:8558", from: 10, to: 18, what: "skiing a piste in the Alps" },
   { id: "skier-3", ref: "pixabay:10829", from: 4, to: 12, what: "a skier carving downhill" },
+  { id: "forest", ref: "pixabay:59291", from: 4, to: 12, what: "fog drifting through a forest" },
 ];
 
 /** The recordings: every place's sound (the footage has none), and the cues laid on the cuts. */

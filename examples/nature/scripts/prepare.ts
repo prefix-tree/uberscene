@@ -74,7 +74,7 @@ if (!onlyMusic)
 if (onlyMusic || !have("score")) {
   const render = await renderStrudel(SCORE);
   const file = join(media, "score.wav");
-  writeStrudelWav(file, render, { gain: masterGain(render, -16, -1), ceiling: -1 });
+  writeStrudelWav(file, render, { gain: masterGain(render, -14, -1), ceiling: -1 });
   const added = await addAsset(file, { id: "score", manifest, bpm: SCORE.bpm, firstBeat: 0 });
   process.stdout.write(`score: ${added.entry.duration} s, ${render.events.length} events\n`);
 }

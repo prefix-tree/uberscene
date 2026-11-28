@@ -110,6 +110,7 @@ export {
   type StrudelScore,
   writeStrudelWav,
 } from "./strudel/render";
+export { STRUDEL_SAMPLES } from "./strudel/samples";
 export { checkSync, formatSync, type SyncIssue, type SyncPoint, type SyncReport } from "./sync-check";
 export { browserCacheDir, CHROME_MILESTONE, findChrome, installChrome } from "./web/chrome";
 export {

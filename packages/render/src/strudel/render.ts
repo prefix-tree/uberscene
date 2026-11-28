@@ -4,11 +4,13 @@
 import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 
 import { createLoudnessMeter } from "../loudness";
 import { findChrome } from "../web/chrome";
 import { FLAGS } from "../web/engine";
-import { type StrudelEngineOptions, strudelPageScript } from "./engine";
+import { type StrudelEngineOptions, strudelCacheDir, strudelPageScript } from "./engine";
+import { cachedFetch } from "./samples";
 
 export interface StrudelScore {
   /** The score: Strudel code whose value is a pattern, e.g. `stack(s("white*8"), note("c2*4").s("sine"))`. */
@@ -21,6 +23,14 @@ export interface StrudelScore {
   readonly rate?: number;
   /** Seeds Math.random for noise voices; default 1. */
   readonly seed?: number;
+  /**
+   * Sample maps the score plays from, as Strudel's `samples()` takes them: a URL of a map, or `github:user/repo`.
+   * `STRUDEL_SAMPLES` are the ones strudel.cc loads (the Dirt samples, the drum machines for `.bank()`, a piano).
+   * Their files are fetched once and kept in the Strudel cache. Default: none, synths only.
+   */
+  readonly samples?: readonly string[];
+  /** Load the General MIDI soundfonts, so `s("gm_epiano1")` and the others play. Fetched once and kept, as samples are. */
+  readonly soundfonts?: boolean;
 }
 
 /** One event the pattern played: when, for how long, and what (its sound name and note, when it has them). */
@@ -73,6 +83,25 @@ export async function renderStrudel(score: StrudelScore, options: StrudelEngineO
     // One page per render: superdough keeps module-wide state tied to the first AudioContext it plays on.
     const page = await browser.newPage();
     const errors: string[] = [];
+    // Every request off the page's own server (a sample, a soundfont) is answered by Node, from the cache or fetched
+    // once into it: the page itself never reaches the network.
+    const files = join(strudelCacheDir(options.env), "files");
+    await page.route(
+      (u) => u.origin !== new URL(url).origin,
+      async (route) => {
+        try {
+          const file = await cachedFetch(route.request().url(), files);
+          await route.fulfill({
+            status: 200,
+            body: file.body,
+            headers: { "content-type": file.contentType, "access-control-allow-origin": "*" },
+          });
+        } catch (e) {
+          errors.push((e as Error).message);
+          await route.fulfill({ status: 502, body: (e as Error).message });
+        }
+      },
+    );
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
@@ -86,7 +115,15 @@ export async function renderStrudel(score: StrudelScore, options: StrudelEngineO
       .evaluate(
         // @ts-expect-error: renderScore is the page's.
         (job) => window.renderScore(job),
-        { code: score.code, cps: score.cps, seconds: score.seconds, rate, seed: score.seed ?? 1 },
+        {
+          code: score.code,
+          cps: score.cps,
+          seconds: score.seconds,
+          rate,
+          seed: score.seed ?? 1,
+          sampleMaps: score.samples ?? [],
+          soundfonts: score.soundfonts ?? false,
+        },
       )
       .catch((e: Error) => {
         throw new Error(`the score did not render: ${e.message}${errors.length ? `; ${errors.join("; ")}` : ""}`);
