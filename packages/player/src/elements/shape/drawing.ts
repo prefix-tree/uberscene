@@ -115,6 +115,10 @@ export function shapeDrawing(p: ElementPropsOf<"shape">, tokens?: Readonly<Recor
   const shape = shapeMarkup(props, size);
   const prepared = prepareSvg(shape.markup, {
     box: { width: layout.rect.w, height: layout.rect.h },
+    // The markup's viewBox is the box itself, so this changes nothing but where Chrome paints the root on whole
+    // pixels: a box 290.333 high gets a root 290 high, and `meet` would shrink the shape across as well, leaving
+    // its left and right columns part see-through. The shape fills the root it gets.
+    preserveAspectRatio: "none",
     idPrefix: p.placement.id,
     draw: layout.draw,
     bleed: shape.bleed,

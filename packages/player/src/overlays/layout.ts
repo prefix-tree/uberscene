@@ -117,16 +117,28 @@ export function overlayStyle(p: ElementProps, size: Box, fit: FitMode = "none", 
   return layoutStyle(overlayLayout(p, size, fit, drawable));
 }
 
-/** The CSS that puts an element where its layout says. */
+/**
+ * The CSS that puts an element where its layout says.
+ *
+ * Chrome paints a box's edges on whole pixels of the space its transform is applied to. A box 290.333 high moved by
+ * a transform of 589.667 is painted 290 high and then moved, so its edges land at 589.667 and 879.667: the row it
+ * should end on (879, the frame's last) is a third see-through. So the fraction of the move is laid out instead
+ * (`left`, `top`, which sit outside the transform with an origin of `0 0`), where Chrome snaps both edges in the
+ * frame's pixels, and the transform moves by whole pixels only. The element ends up at the same place.
+ */
 export function layoutStyle(l: OverlayLayout): CSSProperties {
+  const { e, f } = l.matrix;
+  // Whole pixels by the same rounding the CSS matrix is written with, so 914.9999999 counts as 915.
+  const wholeX = Math.floor(Math.round(e * 1e6) / 1e6);
+  const wholeY = Math.floor(Math.round(f * 1e6) / 1e6);
   return {
     position: "absolute",
-    left: 0,
-    top: 0,
+    left: subpixel(e - wholeX),
+    top: subpixel(f - wholeY),
     width: l.rect.w,
     height: l.rect.h,
     transformOrigin: "0 0",
-    transform: matrixToCss(l.matrix),
+    transform: matrixToCss({ ...l.matrix, e: wholeX, f: wholeY }),
     opacity: l.opacity,
     ...(l.filter ? { filter: l.filter } : {}),
     ...(l.blend ? { mixBlendMode: cssBlend(l.blend) } : {}),
@@ -134,6 +146,11 @@ export function layoutStyle(l: OverlayLayout): CSSProperties {
     ...(l.clip ? { clipPath: clipPathCss(l.clip) } : {}),
     boxSizing: "border-box",
   };
+}
+
+/** A fraction of a pixel, with float noise (and the tiny negatives it can leave) taken off. */
+function subpixel(v: number): number {
+  return Math.max(0, Math.round(v * 1e6) / 1e6);
 }
 
 function cssBlend(op: GlobalCompositeOperation): CSSProperties["mixBlendMode"] {
