@@ -441,8 +441,9 @@ function keptWritten(node: CollectedNode, plain: boolean): WrittenByKind | undef
 }
 
 /**
- * What a node writes, without keeping it: for a node an edit made again that writes no reference the file's node
- * did, which only says whether it writes one now. The next step makes it again, with props of its own.
+ * What a node writes, without keeping it: for a node an edit made again, which says whether it writes a reference
+ * now, or the same ones as the file's node. The next step makes it again, with props of its own; the graph keeps it
+ * only when it is built with it.
  */
 function writtenNow(node: CollectedNode): WrittenByKind {
   return keptWritten(node, !hasItems(node)) ?? readWritten(node);
@@ -793,10 +794,10 @@ export function graphOfFile(
       const expanded = again.get(id) ?? expandedRoot(node);
       const k = lowerBound(index.holding, at);
       const held = index.holding[k] === at;
-      const written = held ? writtenOf(expanded) : writtenNow(expanded);
+      const written = writtenNow(expanded);
       if (!held && written.length === 0) continue;
       // An element moved or restyled that names what it named: the graph reads only its id and what it writes, so
-      // the file's node still stands for it.
+      // the file's node still stands for it, and what the new one writes need not be kept.
       if (held && sameWritten(written, writtenOf(index.nodes[k] as CollectedNode))) continue;
       (changed ??= new Map()).set(at, written.length > 0 ? expanded : null);
     }
