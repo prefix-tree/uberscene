@@ -30,27 +30,44 @@ const round = `[2, ${opening}], [2, ${variation}], [4, ${opening}]`;
 
 const notes = `arrange(${round}, ${round}, [2, ${opening}], [1, ${variation}], [1, ${ending}]).slow(5/8)`;
 
-/** The electric piano: the body, a sine with a decaying FM brightness, and the tine's ping on top. */
+/**
+ * The electric piano: the body, a sine with a decaying FM brightness, and the tine's ping on top; a copy a twentieth of
+ * a semitone sharp for thickness. A filter envelope on each note, and the filter's own centre sweeping slowly over the
+ * film; a slow pan. On orbit 2, which the kick ducks.
+ */
 const arpeggio = `stack(
   ${notes}.s("sine").fm(2.2).fmh(1).fmattack(0.001).fmdecay(0.35).fmsustain(0.15)
     .attack(0.003).decay(0.9).sustain(0.25).release(0.35).postgain(0.8),
   ${notes}.s("sine").fm(1.4).fmh(14).fmattack(0.001).fmdecay(0.06).fmsustain(0)
     .attack(0.001).decay(0.12).sustain(0).postgain(0.18)
 )
-  .lpf(4200)
-  .delay(0.28).delaytime(0.1875).delayfeedback(0.35)
-  .room(0.35)
-  .gain(0.85)
+  .lpf(sine.range(900, 2800).slow(8)).lpenv(3).lpa(0.05).lpd(0.3).lpq(5)
+  .delay(0.25).delaytime(0.1875).delayfeedback(0.4)
+  .room(0.4).roomsize(0.8)
+  .pan(sine.range(0.35, 0.65).slow(6))
+  .gain(0.8)
+  .superimpose((x) => x.add(note(0.05)).gain(0.45))
+  .orbit(2)
   .voice("piano")`;
 
-/** Where the drums play, a bar a step: only the drop. The bass, from the band to the drop's end. */
+/** Bars where each part plays, a bar a step. The drums only in the drop. */
+const PAD = `"<0 0 0 1 1 1 1 1 1 1 1 1 1>"`;
+const HATS = `"<0 0 0 0 1 1 1 1 1 1 1 1 0>"`;
 const DRUMS = `"<0 0 0 0 0 0 0 0 0 1 1 1 0>"`;
 const BASS = `"<0 0 0 0 1 1 1 1 1 1 1 1 0>"`;
 
-const kick = `s("bd*4").bank("RolandTR909").gain(0.7).mask(${DRUMS}).voice("kick")`;
-const clap = `s("~ cp ~ cp").gain(0.5).mask(${DRUMS}).voice("clap")`;
+/** The pad: two chords a bar each, slow in and out, detuned saws through a closed filter. Orbit 2, ducked with the piano. */
+const pad = `note("<[a3,c4,e4] [f3,a3,c4]>").s("supersaw").unison(5).spread(0.6).detune(0.15)
+  .attack(1).release(2).lpf(800).room(0.7).roomsize(0.8).gain(0.22).mask(${PAD}).orbit(2).voice("pad")`;
+
+/** The hats: eighths, quiet, high, a few played faster (higher and shorter). From the band on. */
+const hats = `s("hh*8").gain(0.12).hpf(7000).sometimesBy(0.3, (x) => x.speed(1.5)).mask(${HATS}).voice("hats")`;
+
+/** The kick, which ducks orbit 2 (the piano and the pad) on every hit, so they breathe with it. */
+const kick = `s("bd*4").bank("RolandTR909").gain(0.8).duck(2).duckattack(0.2).duckdepth(0.85).mask(${DRUMS}).voice("kick")`;
+const clap = `s("~ cp ~ cp").gain(0.45).mask(${DRUMS}).voice("clap")`;
 const bass = `note("<d2 d2 bb1 f2>").s("triangle")
-  .lpf(280).decay(0.12).sustain(0.4).gain(0.45).mask(${BASS}).voice("bass")`;
+  .lpf(280).decay(0.15).sustain(0.4).gain(0.5).mask(${BASS}).voice("bass")`;
 
 /** Seconds a bar lasts. */
 export const BAR = 1.9632;
@@ -59,7 +76,7 @@ export const BARS = 12.5;
 
 export const SCORE = {
   // Nothing new starts after the last bar; the tail is what still rings.
-  code: `stack(${arpeggio}, ${kick}, ${clap}, ${bass}).mask("<${"1 ".repeat(Math.floor(BARS))}[1 0] 0>")`,
+  code: `stack(${arpeggio}, ${pad}, ${hats}, ${kick}, ${clap}, ${bass}).mask("<${"1 ".repeat(Math.floor(BARS))}[1 0] 0>")`,
   cps: 1 / BAR,
   /** The bars and the delay's and room's tail. */
   seconds: BARS * BAR + 1.5,

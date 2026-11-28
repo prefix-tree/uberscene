@@ -1,21 +1,26 @@
 # Nature, every sound laid by hand
 
-Sixteen seconds of nature, 1080x880, cut to 120 BPM, with every sound placed in code: the film the
-[sound-breakdown post](../tiktok/breakdown.tsx) shows above its own timeline (`pnpm --filter @uberscene/example-tiktok
-render nature`, with `POSTS=breakdown` for that post alone).
+About twenty-five seconds of nature, 1080x880, on the score's grid (a bar is 1.9632 s, about 122 BPM), with every
+sound placed in code: the film the [sound-breakdown post](../tiktok/breakdown.tsx) shows above its own timeline
+(`pnpm --filter @uberscene/example-tiktok render nature`, with `POSTS=breakdown` for that post alone).
 
-| Beats (s) | Picture | Sound |
+| Beats (s) | Picture | Music |
 |---|---|---|
-| 0–1 (0–0.5) | a skier, full frame | the skier passing by |
-| 1–6 (0.5–3) | six tall strips slide in, one every half beat: skiers, a snow ridge, a waterfall, surf, grass | a whoosh on each (`align="onset"`), each strip's own sound a quarter second early, one more layer every half beat |
-| 6–8 (3–4) | the collage closes into a thin band, then black | a riser; a step in the snow on the black |
-| 8–12 (4–6) | "moving sounds from", then THE WILD in red, its letters settling one a tick | a low D, a tick per letter, a stab as it settles |
-| 12–20 (6–10) | footage in a band behind the title, a cut every beat, the band widening | each shot's sound; the kick and bass come back |
-| 20–32 (10–16) | the band opens to full frame on the drop, a cut every two beats, ending on the fire pit | the full score; the skier's spray, thunder, the stork's wings, the fire's crackle |
+| 0–4 (0–2) | a skier, full frame | the electric-piano arpeggio alone |
+| 4–8 (2–3.9) | six tall strips slide in, one every half beat, a whoosh on each (`align="onset"`) | the arpeggio |
+| 8–10 (3.9–4.9) | the collage closes into a thin band, then black | |
+| 10–16 (4.9–7.9) | "moving sounds from", then THE WILD in red, its letters settling one a sixteenth | the pad comes in |
+| 16–36 (7.9–17.7) | footage in a band behind the title, a cut every two beats, the band widening | bass and hats |
+| 36–50 (17.7–24.5) | the band opens to full frame on the drop, a cut every two beats, the fire pit last | the 909 kick and clap, ducking the piano and pad; the arpeggio's ending alone |
 
-The music (`score.ts`, Strudel) is dark synth-pop techno in D minor: four on the floor, a sixteenth bass on the root
-and its octave, a minor pad and stabs, following the film's shape. It is mastered to -16 LUFS so the recorded sounds
-stay on top of it. The matte that closes and opens the band is two black `Shape`s whose heights are keyed.
+The music leads. The score (`score.ts`, Strudel) is an arpeggio in 5/8 phrases over a 4/4 bar on a synthesised FM
+electric piano, with a filter envelope and a slow sweep, a little detune, delay, a wide room and a slow pan; a supersaw
+pad, hats and a triangle bass under it, and the drums only in the drop. The places' own sounds are laid under it, each
+in a quarter second before its picture, and `scripts/mix.ts` holds them there:
+
+```sh
+pnpm --filter @uberscene/example-nature mix   # recordings 25 LU or more under the music, the film at -14 LUFS
+```
 
 ## Make the media
 
@@ -32,6 +37,6 @@ writes `CREDITS.md`. Nothing fetched is committed.
 ## Check and render
 
 ```sh
-npx uberscene examples/nature/video.tsx --check-sync     # every cut on the beat, the spray and wings on their cuts
+npx uberscene examples/nature/video.tsx --check-sync     # every cut on the beat (the title's scramble steps fall between beats on purpose)
 npx uberscene examples/nature/video.tsx --quality very-high --out examples/nature/out/nature.mp4
 ```
