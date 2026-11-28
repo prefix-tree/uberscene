@@ -5,7 +5,18 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { narrate } from "@uberscene/kit";
-import { type AssetManifest, collectModule, gatherLocalFiles, lint, loadModule, resolve } from "@uberscene/sdk";
+import {
+  type AssetManifest,
+  collectModule,
+  gatherLocalFiles,
+  lint,
+  loadModule,
+  type Placement,
+  resolve,
+} from "@uberscene/sdk";
+
+/** A placement's props as values of no known type, which the test reads as the resolver wrote them. */
+const propsOf = (p: Placement | undefined): Readonly<Record<string, unknown>> => p?.props ?? {};
 
 const root = join(import.meta.dirname, "..");
 const manifest = JSON.parse(readFileSync(join(root, "uberscene.json"), "utf8")) as AssetManifest;
@@ -54,7 +65,7 @@ describe("lunar-eclipse.tsx", () => {
     const clips = items.filter((p) => p.kind === "clip");
     expect(clips.length).toBe(5);
     for (const c of clips)
-      expect([c.id, String(c.props.in), String(c.props.out)]).toEqual([
+      expect([c.id, String(propsOf(c).in), String(propsOf(c).out)]).toEqual([
         c.id,
         expect.stringMatching(/^word:\d+$/),
         expect.stringMatching(/^word:\d+\.end$/),
@@ -62,8 +73,8 @@ describe("lunar-eclipse.tsx", () => {
     const graphics = items.filter((p) => ["layer", "shape", "title"].includes(p.kind));
     expect(graphics.length).toBeGreaterThan(15);
     for (const g of graphics) {
-      expect([g.id, g.props.start, typeof g.props.anchor]).toEqual([g.id, undefined, "string"]);
-      expect([g.id, typeof g.props.duration]).toEqual([g.id, "object"]);
+      expect([g.id, propsOf(g).start, typeof propsOf(g).anchor]).toEqual([g.id, undefined, "string"]);
+      expect([g.id, typeof propsOf(g).duration]).toEqual([g.id, "object"]);
     }
   });
 
@@ -135,11 +146,11 @@ describe("one-pixel.tsx", () => {
       .filter((p) => p.kind === "caption")
       .sort((a, b) => a.range.start.toSeconds() - b.range.start.toSeconds());
     expect(cues).toHaveLength(61);
-    expect([cues[0]?.props.text, cues[0]?.range.start.toSeconds()]).toEqual([
+    expect([propsOf(cues[0])?.text, cues[0]?.range.start.toSeconds()]).toEqual([
       "In a video game, light goes straight",
       0.3,
     ]);
-    expect([cues[60]?.props.text, cues[60]?.range.start.toSeconds()]).toEqual(["game you've ever played.", 115.91]);
+    expect([propsOf(cues[60])?.text, cues[60]?.range.start.toSeconds()]).toEqual(["game you've ever played.", 115.91]);
     expect(state.composition.duration).toBe(118.3);
   });
 });
