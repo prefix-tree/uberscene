@@ -67,6 +67,7 @@ export function sampleActions({ kind, effects }: SampleOf): Actions {
     },
     "clip/move": { input: { type: "clip/move", params: { id, place: { start: 1 } } } },
     "clip/rippleDelete": { input: { type: "clip/rippleDelete", params: { id } } },
+    "clip/rippleTrim": { input: { type: "clip/rippleTrim", params: { id, edge: "out", value: 2 } } },
     "clip/setAnchor": { input: { type: "clip/setAnchor", params: { id, anchor: PEER, offset: 0.5 } } },
     "clip/setSource": { input: { type: "clip/setSource", params: { id, src: "asset:other" } } },
     "clip/setBlend": { input: { type: "clip/setBlend", params: { id, mode: "screen" } } },
@@ -147,6 +148,7 @@ const ONLY: Partial<Record<MigratedKind, Actions>> = {
     "clip/slide": { input: { type: "clip/slide", params: { id, delta: 0.25 } } },
     // It stands from 1 s to 2 s.
     "clip/trim": { input: { type: "clip/trim", params: { id, edge: "out", value: 1.5 } } },
+    "clip/rippleTrim": { input: { type: "clip/rippleTrim", params: { id, edge: "out", value: 1.5 } } },
     "clip/trimToPlayhead": { input: { type: "clip/trimToPlayhead", params: { id, at: 1.5, edge: "out" } } },
   },
   transition: {

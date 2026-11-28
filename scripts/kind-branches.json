@@ -9,7 +9,7 @@
     "sdk": {
       "compare": 36,
       "list": 3,
-      "cast": 70,
+      "cast": 69,
       "read": 74
     },
     "player": {
