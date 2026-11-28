@@ -115,6 +115,9 @@ function scrambleSteps(): { from: number; text: string }[] {
   return steps;
 }
 
+/** Pixels each matte bar reaches past the frame's edge. */
+const BLEED = 4;
+
 /** One black bar of the matte, its height over time as [seconds from the close, pixels]. */
 function matteBar(id: string, edge: "top" | "bottom") {
   const gap = (band: number) => (H - band) / 2;
@@ -135,12 +138,13 @@ function matteBar(id: string, edge: "top" | "bottom") {
       width={W}
       height={keys.map(([t, value], i) => ({
         at: t,
-        value,
+        // Each bar reaches past the frame's edge, so no row of the picture behind shows at the edge.
+        value: value + BLEED,
         // The close and the opening on the drop are eased; the band widens evenly.
         easing: i === 0 || i === 4 ? "easeInOutCubic" : "linear",
       }))}
       fill="#000000"
-      box={{ x: 0, y: edge === "top" ? 0 : H, origin: edge === "top" ? "topLeft" : "bottomLeft" }}
+      box={{ x: 0, y: edge === "top" ? -BLEED : H + BLEED, origin: edge === "top" ? "topLeft" : "bottomLeft" }}
     />
   );
 }
