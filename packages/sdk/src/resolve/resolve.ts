@@ -10,7 +10,6 @@ import {
   effectParamProblem,
   type FrameRate,
   isBetween,
-  isEmptyTime,
   type Kind,
   keyPathOfProperty,
   MAX_SECONDS,
@@ -1434,7 +1433,9 @@ function compute(
     const size = items.size;
     items.set(p.node.id, placement);
     if (p.errors.length > 0) errors.push(...p.errors);
-    if (!isBetween(p.node.kind) && !placement.range.isEmpty()) duration = later(duration, placement.range.end);
+    // A transition does not make the video longer; nor does anything of no length.
+    const ends = !placement.range.isEmpty() && !isBetween(p.node.kind) ? placement.range.end : null;
+    if (ends) duration = later(duration, ends);
     const inside: Placement[] = p.node.children.length > 0 ? [] : (NOTHING as unknown as Placement[]);
     duration = placeChildren(p.node, placement, items, errors, place, duration, theme, inside);
     fresh += 1 + inside.length;
@@ -1444,7 +1445,6 @@ function compute(
     if (p.settled && items.size === size + 1 + inside.length) {
       let far = placement.range.end.ticks;
       for (const inner of inside) far = Math.max(far, inner.range.end.ticks);
-      const ends = !isBetween(p.node.kind) && !placement.range.isEmpty() ? placement.range.end : null;
       p.settled.placed = { placement, inside, errors: errors.slice(said), far, ends, found };
     }
   }
@@ -2355,7 +2355,7 @@ class TrackPlacer {
       makes.make(this.maker(), child, p);
       return;
     }
-    if (isBetween(child.kind)) {
+    if (caps.sequenceRole === "between") {
       if (typeof p.props.on === "string") {
         p.anchorDep = { id: p.props.on, offset: Time.ZERO };
         // Edge transitions attach to a clip edge; resolved in iterateDependencies with edge logic.
@@ -2422,7 +2422,7 @@ class TrackPlacer {
       p.duration = Time.ZERO;
       p.durationDep = undefined;
     }
-    if (this.pendingTransition && isEmptyTime(child.kind)) {
+    if (this.pendingTransition && caps.sequenceRole === "empty") {
       this.pendingTransition.errors.push({
         code: "NOT_ADJACENT",
         id: this.pendingTransition.node.id,
@@ -2483,7 +2483,7 @@ class TrackPlacer {
       p.duration = Time.ZERO;
       p.durationDep = undefined;
     }
-    this.prevClip = isEmptyTime(child.kind) ? null : p;
+    this.prevClip = caps.sequenceRole === "empty" ? null : p;
   }
 
   finish(): void {
