@@ -370,9 +370,13 @@ function shifted(old: Pending, ticks: number, by: Time): Pending {
     was && was.far < LIMIT && was.far + ticks < LIMIT
       ? { ...was.placement, range: rangeOf(start, was.placement.range.duration) }
       : undefined;
+  // Where it ends moves with it: `endOf` asks the kind, which a shift does not change, so the answer is carried.
+  const end = old.settled?.end;
+  const kept = end === undefined ? {} : { end: end === null ? null : start.plusClamped(old.duration as Time) };
   (p as { settled: Pending["settled"] }).settled =
     was && placement
       ? {
+          ...kept,
           placed: {
             placement,
             inside: was.inside.length > 0 ? was.inside.map((inner) => moved(inner, by)) : was.inside,
@@ -383,7 +387,7 @@ function shifted(old: Pending, ticks: number, by: Time): Pending {
             ...(was.found === null ? { found: null } : {}),
           },
         }
-      : {};
+      : kept;
   return Object.freeze(p);
 }
 
