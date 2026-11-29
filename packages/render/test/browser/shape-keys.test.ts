@@ -109,4 +109,7 @@ it("draws a curved path where its handles pull it, the same every time mid-morph
   const a = await still("curve-morph-a", morph, 0.5);
   const b = await still("curve-morph-b", morph, 0.5);
   expect(a.bytes.equals(b.bytes)).toBe(true);
+  // Two pixels that tell the midpoint from both ends: neither the circle nor the diamond is drawn this way.
+  expect(near(a.at(198, 52), [0, 0, 0])).toBe(true);
+  expect(near(a.at(193, 57), [255, 255, 255], 40)).toBe(true);
 });
