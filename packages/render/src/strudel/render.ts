@@ -10,7 +10,7 @@ import { createLoudnessMeter } from "../loudness";
 import { findChrome } from "../web/chrome";
 import { FLAGS } from "../web/engine";
 import { type StrudelEngineOptions, strudelCacheDir, strudelPageScript } from "./engine";
-import { cachedFetch } from "./samples";
+import { allowedSampleUrl, cachedFetch, sampleHosts } from "./samples";
 
 export interface StrudelScore {
   /** The score: Strudel code whose value is a pattern, e.g. `stack(s("white*8"), note("c2*4").s("sine"))`. */
@@ -86,11 +86,15 @@ export async function renderStrudel(score: StrudelScore, options: StrudelEngineO
     // Every request off the page's own server (a sample, a soundfont) is answered by Node, from the cache or fetched
     // once into it: the page itself never reaches the network.
     const files = join(strudelCacheDir(options.env), "files");
+    // Only `https:` on the hosts the score's maps and the soundfonts live on: a score cannot reach anything else.
+    const hosts = sampleHosts(score.samples);
     await page.route(
       (u) => u.origin !== new URL(url).origin,
       async (route) => {
         try {
-          const file = await cachedFetch(route.request().url(), files);
+          const allowed = allowedSampleUrl(route.request().url(), hosts);
+          if (!allowed) throw new Error(`${route.request().url()} is not on a sample host (${[...hosts].join(", ")})`);
+          const file = await cachedFetch(allowed, files);
           await route.fulfill({
             status: 200,
             body: file.body,

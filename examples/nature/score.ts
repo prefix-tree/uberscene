@@ -70,7 +70,7 @@ const bass = `note("<d2 d2 bb1 f2>").s("triangle")
 /** Seconds a bar lasts. */
 export const BAR = 1.9632;
 /** Bars the film lasts: twenty phrases of the arpeggio. */
-export const BARS = 12.5;
+const BARS = 12.5;
 
 export const SCORE = {
   // Nothing new starts after the last bar; the tail is what still rings.

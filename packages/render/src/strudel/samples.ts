@@ -13,6 +13,37 @@ export const STRUDEL_SAMPLES: readonly string[] = [
   "https://raw.githubusercontent.com/felixroos/dough-samples/main/piano.json",
 ];
 
+/**
+ * The hosts the render's page may have Node fetch for it: where the default sample maps, their files and the General
+ * MIDI soundfonts live. A score's own maps add their hosts (`sampleHosts`).
+ */
+const SAMPLE_HOSTS: readonly string[] = ["raw.githubusercontent.com", "felixroos.github.io"];
+
+/** The hosts a score may fetch from: the defaults and the host of each map it names by URL. */
+export function sampleHosts(maps: readonly string[] = []): Set<string> {
+  const hosts = new Set(SAMPLE_HOSTS);
+  for (const map of maps) {
+    if (!/^https:\/\//.test(map)) continue;
+    hosts.add(new URL(map).hostname);
+  }
+  return hosts;
+}
+
+/**
+ * The URL the page asked for, when Node may fetch it: `https:` on one of `hosts`, with no credentials in it. Anything
+ * else is refused, so a score cannot have the render reach a local address or another host.
+ */
+export function allowedSampleUrl(raw: string, hosts: ReadonlySet<string>): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || !hosts.has(url.hostname)) return null;
+  return url.href;
+}
+
 /** Fetches a URL; replaced in tests. */
 export type SampleFetcher = (url: string) => Promise<Response>;
 
