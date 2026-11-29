@@ -103,7 +103,8 @@ and change shape.
 
 A point in `points` may have a `handleIn` and a `handleOut`: positions, in the same fractions of the box as the point,
 that the line coming in and going out is pulled toward, as a drawn [`<Mask>`](/reference/elements/mask) writes them.
-A point with no handles is a corner. A `path` is open unless it has `closed`; a `polygon` is always closed.
+A point with no handles is a corner. A `path` is open unless it has `closed`; a `polygon` is closed unless it has
+`closed={false}`.
 
 <Example src="previews/guide/shape-curves" alt="A teal wave drawing itself on, and an orange circle turning into a green leaf and back">
 
