@@ -2,10 +2,10 @@
 // one sorted list, and how far each cut and each start is from its nearest beat. Read from the resolved timeline
 // alone, so anything that cannot hear can still tell whether an edit is on the music.
 
-import { isBetween, kindsWhere, nearestFrame } from "@uberscene/kit/schema";
+import { capabilitiesOf, isBetween, kindsWhere, nearestFrame } from "@uberscene/kit/schema";
 
 import { isCue } from "../elements";
-import { hasProp, placed } from "../elements/placement";
+import { hasProp } from "../elements/placement";
 import { lookupAsset } from "../manifest/types";
 import type { Placement, ResolvedState } from "../resolve/resolve";
 import { endSeconds, startSeconds } from "../time";
@@ -333,8 +333,10 @@ function soundPoints(state: ResolvedState, cuts: readonly CutRow[], frameMs: num
   const effects = new Set(state.tracks.filter((t) => t.role === "effects").map((t) => t.id));
   const out: SoundPoint[] = [];
   for (const p of state.items.values()) {
-    const sound = placed(p, "audio");
-    if (!sound || p.track === null || !effects.has(p.track) || !(endSeconds(p) > startSeconds(p))) continue;
+    // A sound alone: it plays audio and draws nothing.
+    const c = capabilitiesOf(p.kind);
+    if (!c.audio || c.visual || p.track === null || !effects.has(p.track) || !(endSeconds(p) > startSeconds(p)))
+      continue;
     const onset = p.source ? lookupAsset(state.manifest, p.source.asset)?.onset : undefined;
     const lead = p.source && onset !== undefined ? Math.max(0, (onset - p.source.in) / p.source.speed) : 0;
     const time = Math.round((startSeconds(p) + lead) * 1000) / 1000;

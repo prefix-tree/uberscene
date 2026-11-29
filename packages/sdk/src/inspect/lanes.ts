@@ -2,9 +2,11 @@
 // and each sound its level over its seconds, read from the waveform `uberscene add` measured. The picture of an editor's
 // timeline, from the timeline itself: what a breakdown of a film's sound shows under the film.
 
-import { hasProp, placed } from "../elements/placement";
+import { capabilitiesOf } from "@uberscene/kit/schema";
+
+import { hasProp } from "../elements/placement";
 import { lookupAsset } from "../manifest/types";
-import type { ResolvedState } from "../resolve/resolve";
+import type { Placement, ResolvedState } from "../resolve/resolve";
 import { endSeconds, startSeconds } from "../time";
 
 export interface LaneClip {
@@ -84,15 +86,14 @@ export function timelineLanes(state: ResolvedState, { steps = 100 }: { steps?: n
       if (!p || !SHOWN.has(p.kind) || !(endSeconds(p) > startSeconds(p))) continue;
       // What a helper or a loop made inside an element stands with its parent.
       if (p.parent !== null && p.parent !== track.id) continue;
-      const sound = placed(p, "audio");
-      const level = sound ? levelOf(state, sound, steps) : undefined;
+      const level = isSound(p) ? levelOf(state, p, steps) : undefined;
       const asset = p.source ? lookupAsset(state.manifest, p.source.asset) : null;
       const title = asset?.source?.title ?? p.source?.asset;
       const fade = hasProp(p, "fade") ? p.props.fade : undefined;
       clips.push({
         id: p.id,
         kind: p.kind,
-        sound: sound !== undefined,
+        sound: isSound(p),
         from: round3(startSeconds(p)),
         to: round3(endSeconds(p)),
         label: p.id,
@@ -124,28 +125,40 @@ export function timelineLanes(state: ResolvedState, { steps = 100 }: { steps?: n
   lanes.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "picture" ? -1 : 1));
   const markers: LaneMarker[] = [...state.items.values()]
     .flatMap((p) => {
-      const m = placed(p, "marker");
-      return m ? [m] : [];
+      if (!isMarker(p) || !hasProp(p, "label")) return [];
+      // Narrowed to what has a label and a colour, a marker's props read as their types.
+      const color = hasProp(p, "color") ? p.props.color : undefined;
+      return [
+        {
+          time: round3(startSeconds(p)),
+          label: p.props.label || p.id,
+          ...(color ? { color } : {}),
+        },
+      ];
     })
-    .map((m) => ({
-      time: round3(startSeconds(m)),
-      label: m.props.label || m.id,
-      ...(m.props.color ? { color: m.props.color } : {}),
-    }))
     .sort((a, b) => a.time - b.time);
   return { length: round3(state.composition.duration), markers, lanes };
 }
 
-function levelOf(
-  state: ResolvedState,
-  p: NonNullable<ReturnType<typeof placed<"audio">>>,
-  steps: number,
-): number[] | undefined {
+/** A sound alone: it plays audio and draws nothing (what the kind table says, not its name). */
+function isSound(p: Placement): boolean {
+  const c = capabilitiesOf(p.kind);
+  return c.audio && !c.visual;
+}
+
+/** A marker: a labelled moment placed on the composition itself, not on a track. */
+function isMarker(p: Placement): boolean {
+  return (
+    capabilitiesOf(p.kind).placementScope === "composition" && !capabilitiesOf(p.kind).timed && hasProp(p, "label")
+  );
+}
+
+function levelOf(state: ResolvedState, p: Placement, steps: number): number[] | undefined {
   const source = p.source;
   const wave = source ? lookupAsset(state.manifest, source.asset)?.waveform : undefined;
   if (!source || !wave || wave.peaks.length === 0) return undefined;
   // A volume with keys is drawn at full: the level shows what the sound is, not how loud it is at each moment.
-  const set = p.props.volume;
+  const set = hasProp(p, "volume") ? p.props.volume : undefined;
   const volume = typeof set === "number" ? set : 1;
   const length = endSeconds(p) - startSeconds(p);
   const n = Math.max(1, Math.round(length * steps));

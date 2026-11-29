@@ -140,6 +140,11 @@
       "file": "packages/editor/registry/editor/use-rows.ts",
       "kinds": ["camera"],
       "why": "The shape of the file (decision 0046, section 4): the composition's one camera."
+    },
+    {
+      "file": "packages/render/src/stock/freesound.ts",
+      "kinds": ["audio"],
+      "why": "A stock library's kinds of media (StockKind: \"video\" or \"audio\"), what a search asks for, not element kinds: the Freesound provider offers sound files."
     }
   ]
 }
