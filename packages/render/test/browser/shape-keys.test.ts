@@ -92,6 +92,20 @@ it("draws the same still mid-morph every time", async () => {
   expect(near(start.at(100 + 36, 30 + 12), [0, 0, 0])).toBe(true);
 });
 
+it("covers the frame's last row with a bar of fractional height on the bottom edge", async () => {
+  // 60.333 high from the bottom: the box starts at 119.667. Chrome paints a box's edges on whole pixels of its
+  // transformed space, so with the whole move in the transform the bar ended at 179.667 and row 179 showed a third of
+  // the background through it.
+  const bar = `<Shape id="bar" type="rectangle" start={0} duration={1} width={320} height={60.333} fill="#ffffff"
+    box={{ x: 0, y: 180, origin: "bottomLeft" }} />`;
+  const s = await still("bottom-bar", bar, 0.5);
+  for (const x of [0, 160, 319]) {
+    expect(s.at(x, 179)).toEqual([255, 255, 255]);
+    expect(s.at(x, 150)).toEqual([255, 255, 255]);
+  }
+  expect(s.at(160, 100)).toEqual([0, 0, 0]);
+});
+
 it("draws a curved path where its handles pull it, the same every time mid-morph", async () => {
   const k = 0.224;
   const circle = `[{ x: 0.5, y: 0, handleIn: { x: ${k}, y: 0 }, handleOut: { x: ${1 - k}, y: 0 } },
