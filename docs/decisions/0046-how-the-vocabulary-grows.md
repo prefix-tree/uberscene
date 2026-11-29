@@ -306,7 +306,7 @@ track's element read one of its elements.
 
 ## What is next
 
-- `Placement` as the typed union in the public types.
+- Done: `Placement` as the typed union in the public types.
 - The 101 action handlers as a typed table.
 
 Proposed, not planned:

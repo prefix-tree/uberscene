@@ -21,7 +21,7 @@ import {
   resolve,
 } from "@uberscene/sdk";
 
-import { manifest } from "./helpers";
+import { manifest, propsOf } from "./helpers";
 
 const executor = (text: string): Executor =>
   new Executor({
@@ -57,11 +57,15 @@ const load = (text: string): ResolvedState =>
 /** The keys and the generator the resolver left under `parent` for `property` (or an effect's param). */
 function under(state: ResolvedState, parent: string, name: string) {
   const mine = [...state.items.values()].filter(
-    (i) => i.parent === parent && (i.props.property === name || i.props.param === name),
+    (i) => i.parent === parent && (propsOf(i).property === name || propsOf(i).param === name),
   );
   const keys: CurveKey[] = mine
     .filter((i) => i.kind === "keyframe")
-    .map((i) => ({ at: Number(i.props.at), value: i.props.value, easing: i.props.easing as string | undefined }))
+    .map((i) => ({
+      at: Number(propsOf(i).at),
+      value: propsOf(i).value,
+      easing: propsOf(i).easing as string | undefined,
+    }))
     .sort((a, b) => a.at - b.at);
   const generator = mine.find((i) => i.kind === "generator")?.props as unknown as Generator | undefined;
   return { keys, generator, ids: mine.map((i) => i.id) };
@@ -185,7 +189,7 @@ describe("a value linked to another element's", () => {
     expect(key?.range.start.isOnFrame(rate)).toBe(true);
     // And as the player counts it: the hand's start plus the key's time, in ticks.
     const hand = state.items.get("hand");
-    const ticks = (hand?.range.start.ticks ?? 0) + secondsToTicks(Number(key?.props.at));
+    const ticks = (hand?.range.start.ticks ?? 0) + secondsToTicks(Number(propsOf(key)?.at));
     expect(frameAt(ticks, rate)).toBe(22);
   });
 
@@ -396,7 +400,7 @@ describe("a link that cannot be read", () => {
       'CYCLE a transform.rotation: links go round in a circle: "a.transform.rotation" → "b.transform.rotation" → "c.transform.rotation" → "a.transform.rotation"; write a number or keys in place of one of these links',
     ]);
     // No item of a link is left for a player to read as a generator.
-    expect([...state.items.values()].filter((i) => i.props.type === "link")).toEqual([]);
+    expect([...state.items.values()].filter((i) => propsOf(i).type === "link")).toEqual([]);
   });
 
   it("is not a circle when two elements read different values of each other", () => {

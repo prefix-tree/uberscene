@@ -9,6 +9,7 @@ import { trackCamera } from "../../model/camera";
 import type { PlanContext } from "../../model/canvas-ops";
 import { postEffects } from "../../model/effects";
 import type { DrawOp, MaskSpec } from "../../model/frame-plan";
+import { looseProps } from "../../model/props";
 import { effectPipeline, transitionPass } from "../../model/shaders";
 import { frameIndex } from "../../model/time";
 import { animatedBox, animatedTransform, type Matrix2D, multiply, translate } from "../../model/transform";
@@ -76,7 +77,7 @@ function footageOp<K extends FootageKind>(
   const shaded = item.transition ? transitionPass(state, item.transition) : undefined;
   if (item.transition && !shaded) {
     const x = item.transition.placement;
-    const type = String(x.props.type ?? "crossfade");
+    const type = String(looseProps(x).type ?? "crossfade");
     if (!(TRANSITION_TYPES as readonly string[]).includes(type)) {
       const key = `transition:${x.id}:${type}`;
       devWarn(key, `transition "${type}" on "${x.id}" is drawn as a crossfade`);
@@ -124,7 +125,7 @@ function dipOp(x: Placement, amount: number, width: number, height: number): Dra
     fit: "stretch",
     opacity: amount,
     blend: "source-over",
-    filter: x.props.type === "dipToWhite" ? "brightness(0) invert(1)" : "brightness(0)",
+    filter: looseProps(x).type === "dipToWhite" ? "brightness(0) invert(1)" : "brightness(0)",
     borderRadius: 0,
   };
 }
@@ -132,15 +133,16 @@ function dipOp(x: Placement, amount: number, width: number, height: number): Dra
 function maskOf(children: readonly Placement[], warnings: string[]): MaskSpec | undefined {
   const m = children.find((c) => c.kind === "mask");
   if (!m) return undefined;
-  if (!(MASK_TYPES as readonly unknown[]).includes(m.props.type ?? "shape")) {
-    warnings.push(`mask ${m.id}: type ${String(m.props.type)} is not rendered`);
+  const props = looseProps(m);
+  if (!(MASK_TYPES as readonly unknown[]).includes(props.type ?? "shape")) {
+    warnings.push(`mask ${m.id}: type ${String(props.type)} is not rendered`);
     return undefined;
   }
   return {
-    shape: m.props.shape as Record<string, unknown> | undefined,
-    path: m.props.path as MaskSpec["path"],
-    feather: Number(m.props.feather ?? 0),
-    inverted: m.props.inverted === true,
-    opacity: Number(m.props.opacity ?? 1),
+    shape: props.shape as Record<string, unknown> | undefined,
+    path: props.path as MaskSpec["path"],
+    feather: Number(props.feather ?? 0),
+    inverted: props.inverted === true,
+    opacity: Number(props.opacity ?? 1),
   };
 }

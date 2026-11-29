@@ -3,6 +3,7 @@ import type { Placement } from "@uberscene/sdk/resolver";
 
 import { devWarn } from "../warn";
 import { keyframedParam } from "./keyframes";
+import { looseProps } from "./props";
 
 type Params = Readonly<Record<string, unknown>>;
 
@@ -11,15 +12,16 @@ export type Items = ReadonlyMap<string, Placement>;
 
 /** An effect's params, with the ones its keys animate evaluated at element-relative `rel`. */
 export function paramsAt(items: Items, effect: Placement, rel: number): Params {
-  const base = (effect.props.params ?? {}) as Params;
+  const base = (looseProps(effect).params ?? {}) as Params;
   const keys = effect.children
     .map((id) => items.get(id))
     .filter(
-      (k): k is Placement => (k?.kind === "keyframe" || k?.kind === "generator") && typeof k.props.param === "string",
+      (k): k is Placement =>
+        (k?.kind === "keyframe" || k?.kind === "generator") && typeof looseProps(k).param === "string",
     );
   if (keys.length === 0) return base;
   const out: Record<string, unknown> = { ...base };
-  for (const name of new Set(keys.map((k) => k.props.param as string)))
+  for (const name of new Set(keys.map((k) => String(looseProps(k).param))))
     out[name] = keyframedParam(keys, name, rel, base[name]);
   return out;
 }

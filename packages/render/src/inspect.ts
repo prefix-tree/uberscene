@@ -29,12 +29,14 @@ import {
   type EventRow,
   endSeconds,
   followOf,
+  hasProp,
   isCaptions,
   isCue,
   lengthSeconds,
   listenRange,
   lookupAsset,
   type Moment,
+  type Placement,
   parseMoments,
   type ResolvedState,
   resolveMoments,
@@ -105,6 +107,12 @@ export interface MomentView extends Moment {
 const typeName = (type: unknown): string =>
   typeof type === "string" ? type : String((type as { name?: unknown } | null)?.name ?? "custom");
 
+/** An item's props as values of no known type, each read then checked: an effect's, parsed or not. */
+const looseProps = (item: Placement): Readonly<Record<string, unknown>> => item.props;
+
+/** The words of the caption on screen, as its props hold them. */
+const captionText = (caption: Placement): string => (hasProp(caption, "text") ? String(caption.props.text) : "");
+
 /** Where the point an element's `box.x`, `box.y` name lands once what it follows carries it. */
 function placedAt(
   state: ResolvedState,
@@ -113,7 +121,7 @@ function placedAt(
   t: number,
 ): { x: number; y: number } {
   const space = spaceOf(state, p, t);
-  const box = animatedBox(p.props.box as never, children, secondsSinceStart(p, t)) as
+  const box = animatedBox(hasProp(p, "box") ? p.props.box : undefined, children, secondsSinceStart(p, t)) as
     | { x?: unknown; y?: unknown }
     | undefined;
   const x = typeof box?.x === "number" ? box.x : space.frame.width / 2;
@@ -133,8 +141,13 @@ export function describeAt(state: ResolvedState, moment: Moment): MomentView {
     // A clip at the very end of the transition it leaves through draws nothing.
     if (transition?.role === "out" && transition.progress >= 1) continue;
     const rel = secondsSinceStart(p, t);
-    const transform = restless(animatedTransform(p.props.transform as never, children, rel) as Record<string, unknown>);
-    const box = placed(animatedBox(p.props.box as never, children, rel));
+    const transform = restless(
+      animatedTransform(hasProp(p, "transform") ? p.props.transform : undefined, children, rel) as Record<
+        string,
+        unknown
+      >,
+    );
+    const box = placed(animatedBox(hasProp(p, "box") ? p.props.box : undefined, children, rel));
     const text = p.text;
     const follow = followOf(p);
     seen.push({
@@ -149,8 +162,8 @@ export function describeAt(state: ResolvedState, moment: Moment): MomentView {
       ...(box ? { box } : {}),
       ...(transform ? { transform } : {}),
       effects: children
-        .filter((c) => c.kind === "effect" && c.props.enabled !== false)
-        .map((c) => ({ id: c.id, type: typeName(c.props.type), params: paramsAt(state.items, c, rel) })),
+        .filter((c) => c.kind === "effect" && looseProps(c).enabled !== false)
+        .map((c) => ({ id: c.id, type: typeName(looseProps(c).type), params: paramsAt(state.items, c, rel) })),
       ...(transition
         ? { transition: { id: transition.placement.id, role: transition.role, progress: round3(transition.progress) } }
         : {}),
@@ -190,7 +203,7 @@ export function describeAt(state: ResolvedState, moment: Moment): MomentView {
     seen,
     heard,
     ...(word ? { word: { i: word.i, text: word.text, clip: word.play } } : {}),
-    ...(caption ? { caption: String(caption.props.text ?? "") } : {}),
+    ...(caption ? { caption: captionText(caption) } : {}),
   };
 }
 

@@ -1,14 +1,13 @@
-// Placements typed by their kind. The resolved state holds every placement as the loose `Placement` (a kind, and
-// props as unknown values). These are the same objects seen through their kind: `PlacedTitle` has a title's props as
-// the title schema parses them, so code that has narrowed a placement reads `p.props.style.size` as a number, with no
-// cast and no default written a second time.
+// Placements typed by their kind. The resolved state holds every placement as a `Placement`: `PlacedTitle` has a
+// title's props as the title schema parses them, so code that has narrowed a placement reads `p.props.style.size` as a
+// number, with no cast and no default written a second time.
 //
 // Narrowing is sound only for props that parsed, so a placement is one of two things: `Parsed<K>` (its props are its
 // kind's), or `Unparsed` (its props are as written, of no known type; it has errors and is not drawn). What works on
 // an element takes a `Placed`, which an unparsed one is not.
 //
 //   const title = placed(state.items.get(id), "title");      // PlacedTitle | undefined
-//   const p = typed(item);                                   // then `p.parsed` and its kind narrow it
+//   if (p.parsed && p.kind === …) p.props                     // `kind` and `parsed` narrow it
 //   if (hasProp(item, "transform")) item.props.transform     // any kind that has one
 
 import type { z } from "zod";
@@ -22,10 +21,11 @@ import {
   type TextRun,
 } from "@uberscene/kit/schema";
 
+import type { PlacementFields } from "../resolve/fields";
 import type { Placement } from "../resolve/resolve";
 
 /** What every placement has, whatever its kind: its place, its time, its errors. The time fields stay the resolver's. */
-type Base = Omit<Placement, "kind" | "props" | "parsed">;
+type Base = Omit<PlacementFields, "kind" | "props" | "parsed">;
 
 /** A placement of kind `K` whose props parsed: they are that kind's props, each of its type, every default filled. */
 export interface Parsed<K extends Kind> extends Base {
@@ -152,14 +152,6 @@ export type Placed = PlacementMap[Kind];
 /** Any placement, by what is known of its props: parsed and of its kind, or not parsed. */
 export type TypedPlacement = Placed | Unparsed;
 
-/**
- * A placement seen through its kind: the same object, typed as parsed-of-its-kind or unparsed, so `kind` and
- * `parsed` narrow it. It costs nothing at run time.
- */
-export function typed(placement: Placement): TypedPlacement {
-  return placement as unknown as TypedPlacement;
-}
-
 /** `placement` as a parsed placement of `kind`, or undefined when it is missing, of another kind, or did not parse. */
 export function placed<K extends Kind>(placement: Placement | undefined, kind: K): PlacementMap[K] | undefined {
   return placement !== undefined && placement.kind === kind && placement.parsed
@@ -171,10 +163,7 @@ export function placed<K extends Kind>(placement: Placement | undefined, kind: K
  * Whether a placement parsed and is of a kind whose props have `prop` (`transform`, `volume`, `follow`): then it is
  * typed as those kinds' placement. It asks the schema, so a prop a kind gains needs nothing here.
  */
-export function hasProp<P extends string>(
-  placement: Placement,
-  prop: P,
-): placement is Placement & PlacementMap[KindWith<P>] {
+export function hasProp<P extends string>(placement: Placement, prop: P): placement is PlacementMap[KindWith<P>] {
   return placement.parsed && prop in shapeOf(placement);
 }
 

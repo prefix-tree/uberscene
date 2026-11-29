@@ -14,6 +14,7 @@ import {
 } from "@uberscene/kit/schema";
 
 import { type AssetPlay, onTimeline } from "../elements/captions/cues";
+import { hasProp } from "../elements/placement";
 import { entriesOf, parseTimeRef } from "../manifest/timeref";
 import { type AssetEntry, lookupAsset } from "../manifest/types";
 import type { Placement, ResolvedState } from "../resolve/resolve";
@@ -281,9 +282,11 @@ export function aroundMoments(
     const seconds = Number((own as { duration?: unknown } | undefined)?.duration ?? animated ?? 0.3);
     return Math.min(Number.isFinite(seconds) && seconds > 0 ? seconds : 0.3, (endSeconds(p) - startSeconds(p)) / 4);
   };
-  const animation = p.props.animation as { in?: unknown; out?: unknown } | undefined;
-  const enter = length(p.props.enter, animation?.in),
-    exit = length(p.props.exit, animation?.out);
+  const written = hasProp(p, "animation") ? p.props.animation : undefined;
+  // A preset named alone (`"typewriter"`) has no lengths of its own.
+  const animation = typeof written === "object" ? written : undefined;
+  const enter = length(hasProp(p, "enter") ? p.props.enter : undefined, animation?.in),
+    exit = length(hasProp(p, "exit") ? p.props.exit : undefined, animation?.out);
   return {
     errors: [],
     moments: [

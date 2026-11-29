@@ -12,14 +12,14 @@ import {
   placed,
   type ResolvedState,
   resolve,
-  typed,
   type Unparsed,
 } from "@uberscene/sdk";
 
+import { onElement, type TargetSpec } from "../src/actions/handler-kit";
 import { manifest } from "./helpers";
 
-// A placement typed by its kind is the loose placement seen through its kind: `placed`, `typed` and `hasProp` narrow
-// it, and then its props are its kind's, read with no cast. Most of what is checked here is checked by the compiler.
+// A placement is typed by its kind: `placed`, `hasProp` and checking `kind` and `parsed` narrow it, and then its props
+// are its kind's, read with no cast. Most of what is checked here is checked by the compiler.
 
 const text = `import { Audio, Clip, Composition, Shape, Sticker, Three, Title, Track } from "@uberscene/kit";
 
@@ -65,14 +65,14 @@ describe("a placement typed by its kind", () => {
   });
 
   it("narrows by its kind once it is known to have parsed", () => {
-    const p = typed(item("s"));
+    const p = item("s");
     expectTypeOf(p).toEqualTypeOf<Placed | Unparsed>();
     if (p.kind === "shape" && p.parsed) {
       expectTypeOf(p).toEqualTypeOf<PlacedShape>();
       expectTypeOf(p.props.width).toEqualTypeOf<number | undefined>();
       expect(p.props.type).toBe("rectangle");
     } else throw new Error("the shape parsed");
-    const broken = typed(item("broken"));
+    const broken = item("broken");
     // The kind alone says nothing of props that did not parse: they stay unknown.
     if (!broken.parsed) expectTypeOf(broken.props).toEqualTypeOf<Readonly<Record<string, unknown>>>();
     expect(broken.parsed).toBe(false);
@@ -92,13 +92,42 @@ describe("a placement typed by its kind", () => {
     expect(hasProp(item("broken"), "transform")).toBe(false);
   });
 
+  it("is what the resolved state holds, so a prop is read only once the placement is narrowed", () => {
+    expectTypeOf<ResolvedState["items"]>().toEqualTypeOf<ReadonlyMap<string, Placed | Unparsed>>();
+    const title = placed(state.items.get("t"), "title");
+    expectTypeOf(title?.text).toEqualTypeOf<string | undefined>();
+    expect(title?.text).toBe("Hi");
+    expectTypeOf(title?.props.style.font).toEqualTypeOf<string | undefined>();
+    // @ts-expect-error a prop read off a placement of any kind is a mistake the compiler names
+    expect(item("t").props.style).toBeDefined();
+    const p = item("t");
+    if (p.parsed && p.kind === "title") expectTypeOf(p.props.style.size).toEqualTypeOf<number>();
+  });
+
   it("goes wherever a placement does", () => {
     const loose = (p: Placement): string => p.id;
     const title = placed(item("t"), "title");
     if (!title) throw new Error("the title parsed");
-    // Code that has not been typed by kind yet takes a typed placement as it is.
     expect(loose(title)).toBe("t");
     expectTypeOf<PlacedTitle>().toMatchTypeOf<Placement>();
     expectTypeOf<Placed>().toMatchTypeOf<Placement>();
+  });
+});
+
+describe("an action's further check on its target", () => {
+  it("is given the element typed by the props the action names, parsed or not", () => {
+    type When = NonNullable<TargetSpec<"fit">["when"]>;
+    type Given = Parameters<When>[0];
+    // Every kind it is given has the prop: once it is known to have parsed, the prop is read as its type.
+    const check: When = (item) => !item.parsed || item.props.fit !== "stretch";
+    const target = onElement({ props: ["fit"], when: check });
+    expect(target.accepts(item("c"), state)).toBe(true);
+    // A kind with no `fit` is not given to it at all.
+    expect(target.accepts(item("t"), state)).toBe(false);
+    expectTypeOf<Extract<Given, { parsed: true }>["props"]["fit"]>().toEqualTypeOf<
+      "contain" | "cover" | "stretch" | "none" | undefined
+    >();
+    // One that did not parse is given too, so an edit can still fix it; its props are as written.
+    expectTypeOf<Extract<Given, { parsed: false }>["props"]>().toEqualTypeOf<Readonly<Record<string, unknown>>>();
   });
 });

@@ -6,6 +6,8 @@ import { Clip, Composition, Title, Track, Transition } from "@uberscene/kit";
 import { frameStartSeconds, framesUntil, parseRate } from "@uberscene/kit/schema";
 import { collectModule, Executor, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const asset = (duration: number) => ({ id: "a", kind: "video", duration, fps: 30, width: 640, height: 360 });
 const manifest = (duration = 60) => ({ assets: { a: asset(duration) } }) as never;
 
@@ -49,7 +51,7 @@ describe("an edit at a frame", () => {
     expect(exec.execute({ type: "clip/split", params: { id: "t", at: 0.6, newId: "t_b" } }).ok).toBe(true);
     const keys = [...exec.state().items.values()].filter((p) => p.parent === "t_b" && p.kind === "keyframe");
     // One key at 0, the one that was at 0.1 s; not a second one at 0 with the value before it.
-    expect(keys.map((k) => k.props.at)).toEqual([0]);
+    expect(keys.map((k) => propsOf(k).at)).toEqual([0]);
   });
 });
 

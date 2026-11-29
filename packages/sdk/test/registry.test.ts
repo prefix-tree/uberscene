@@ -12,6 +12,8 @@ import {
 } from "@uberscene/kit/schema";
 import { collectModule, loadModule, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const manifest = { assets: { city: { id: "city", kind: "video" as const, duration: 10 } } };
 const errorsOf = (effects: string) =>
   resolve(
@@ -48,7 +50,7 @@ export default function V() { return <Composition fps={30} width={640} height={3
       ),
       manifest,
     );
-    expect(state.items.get("c.effects.0")?.props.params).toEqual({
+    expect(propsOf(state.items.get("c.effects.0"))?.params).toEqual({
       x: 0,
       y: 4,
       blur: 8,

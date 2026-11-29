@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { builtInShader } from "@uberscene/kit/schema";
 import { collectModule, loadModule, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const stateOf = (effects: string) =>
   resolve(
     collectModule(
@@ -19,7 +21,7 @@ describe("the title effects", () => {
       { type: "longShadow", fade: true },
       { type: "bevel" }`);
     expect(state.errors).toEqual([]);
-    const params = (n: number) => state.items.get(`h.effects.${n}`)?.props.params;
+    const params = (n: number) => propsOf(state.items.get(`h.effects.${n}`))?.params;
     expect(params(0)).toEqual({ radius: 7, intensity: 1, threshold: 0, color: "#ffffff", tint: 1 });
     expect(params(1)).toEqual({ thickness: 4, color: "#ffffff", opacity: 1, outlineOnly: false });
     expect(params(2)).toEqual({ length: 240, angle: 135, color: "#777777", opacity: 1, fade: true });

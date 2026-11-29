@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fixtureExecutor } from "../helpers";
+import { fixtureExecutor, propsOf } from "../helpers";
 
 describe("transitions", () => {
   it("requires adjacent siblings on a sequence track", () => {
@@ -46,7 +46,7 @@ describe("transitions", () => {
     });
     expect(good.ok).toBe(true);
     const x9 = exec.state().items.get("x9")!;
-    expect(x9.props.params).toEqual({ direction: "left" });
+    expect(propsOf(x9).params).toEqual({ direction: "left" });
     expect(x9.between).toEqual(["c3", "n1"]);
     expect(x9.range.start.toSeconds()).toBeCloseTo(10 + 5 / 1.2 - 0.5);
     expect(exec.state().items.get("n1")?.range.start.toSeconds()).toBeCloseTo(x9.range.start.toSeconds());

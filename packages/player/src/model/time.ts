@@ -10,6 +10,7 @@ import {
 import {
   freezeHoldsOf,
   freezeShift,
+  hasProp,
   lengthSeconds,
   type Placement,
   rampAdvance,
@@ -66,7 +67,7 @@ export function placementSourceTime(p: Placement, children: readonly Placement[]
   if ("held" in shifted) return clampSource(shifted.held, src);
   const keys = speedKeysOf(children);
   const advance = keys.length > 0 ? rampAdvance(keys, shifted.rel) : shifted.rel * src.speed;
-  const reverse = p.props.reverse === true;
+  const reverse = playsBackwards(p);
   return clampSource(reverse ? src.out - advance : src.in + advance, src);
 }
 
@@ -80,4 +81,9 @@ export function nestedSourceTime(p: Placement, t: number): number {
 function clampSource(v: number, src: { in: number; out: number }): number {
   const end = src.out > src.in ? src.out : src.in;
   return v < src.in ? src.in : v > end ? end : v;
+}
+
+/** Whether an element plays its source backwards: a clip or a sound written with `reverse`. */
+export function playsBackwards(p: Placement): boolean {
+  return hasProp(p, "reverse") && p.props.reverse === true;
 }

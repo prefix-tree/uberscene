@@ -10,6 +10,18 @@ import type { ResolveError } from "./errors";
 import type { RefEdge, RefGraph } from "./refs";
 import type { Placement } from "./resolve";
 
+/**
+ * An item's props as values of no known type: lowering a link reads the keys, generators and placeholders of any kind
+ * alike, and checks each value it reads.
+ */
+const propsOf = (item: Placement): Readonly<Record<string, unknown>> => item.props;
+
+/** When a key sits, in seconds of its element. */
+const atOf = (key: Placement): number => {
+  const props = propsOf(key);
+  return Number(props.at);
+};
+
 /** An effect's param, as a link names it: `effects.0.radius`. */
 export const EFFECT_PARAM_PATH = /^effects\.(\d+)\.([A-Za-z_]\w*)$/;
 
@@ -89,7 +101,7 @@ function slotOf(items: ReadonlyMap<string, Placement>, element: Placement, path:
       how: { param: name },
       origin: element.range.start,
       constant: () => {
-        const written = (effect.props.params as Readonly<Record<string, unknown>> | undefined)?.[name];
+        const written = (propsOf(effect).params as Readonly<Record<string, unknown>> | undefined)?.[name];
         return number(written)
           ? written
           : `"${element.id}" writes no number for ${name} in its effect ${fx[1]}: write one to link to it`;
@@ -104,7 +116,7 @@ function slotOf(items: ReadonlyMap<string, Placement>, element: Placement, path:
     how: { property: entry.property },
     origin: entry.clock === "video" ? Time.ZERO : element.range.start,
     constant: () => {
-      const written = at(element.props, path);
+      const written = at(propsOf(element), path);
       if (number(written)) return written;
       const unwritten = entry.missing ?? UNWRITTEN[entry.property];
       return unwritten ?? `"${element.id}" writes no ${path}: write one to link to it`;
@@ -119,17 +131,18 @@ function itemsOf(items: ReadonlyMap<string, Placement>, slot: Slot): { keys: Pla
   let generator: Placement | undefined;
   for (const id of slot.parent.children) {
     const item = items.get(id);
-    if (!item || item.props[field] !== name) continue;
+    const props = item ? propsOf(item) : undefined;
+    if (!item || !props || props[field] !== name) continue;
     // A key has a time and a value; a generator has a type.
-    if ("at" in item.props && "value" in item.props) keys.push(item);
-    else if (typeof item.props.type === "string") generator = item;
+    if ("at" in props && "value" in props) keys.push(item);
+    else if (typeof props.type === "string") generator = item;
   }
-  keys.sort((a, b) => Number(a.props.at) - Number(b.props.at));
+  keys.sort((a, b) => atOf(a) - atOf(b));
   return generator ? { keys, generator } : { keys };
 }
 
 const placeholderId = (holder: string, path: string): string => `${holder}.${path}.link`;
-const isPlaceholder = (item: Placement): boolean => item.props.type === "link" && item.id.endsWith(".link");
+const isPlaceholder = (item: Placement): boolean => propsOf(item).type === "link" && item.id.endsWith(".link");
 
 /**
  * Writes every link as the keys and the generator of the value it names, in place of the item `expandKeys` left
@@ -186,7 +199,7 @@ export function lowerLinks(graph: RefGraph, host: LinkHost): ResolveError[] {
     const target = edge ? items.get(edge.to) : undefined;
     // An unknown or unfit target is the graph's to report.
     if (!edge || edge.broken || !owner || !target || edge.target.type !== "prop") return fail();
-    if (owner.props.push && path !== "rotation" && keyPathOf(owner.kind, path)?.clock === "video")
+    if (propsOf(owner).push && path !== "rotation" && keyPathOf(owner.kind, path)?.clock === "video")
       return fail(
         `the camera's push sets its ${path}, so it cannot be linked as well: take the push off, or link another value`,
       );
@@ -200,9 +213,10 @@ export function lowerLinks(graph: RefGraph, host: LinkHost): ResolveError[] {
     if (typeof from === "string") return fail(`${path} links to "${edge.target.id}.${edge.target.path}": ${from}`);
     if (typeof into === "string") return fail(into);
 
-    const scale = number(placeholder.props.scale) ? placeholder.props.scale : 1;
-    const offset = number(placeholder.props.offset) ? placeholder.props.offset : 0;
-    const delay = number(placeholder.props.delay) ? placeholder.props.delay : 0;
+    const props = propsOf(placeholder);
+    const scale = number(props.scale) ? props.scale : 1;
+    const offset = number(props.offset) ? props.offset : 0;
+    const delay = number(props.delay) ? props.delay : 0;
     // The same moment of the video, `delay` later: a time of the linked value's clock on this value's clock. Exact,
     // as `Time`s, so a key that sits on a frame there sits on a frame here.
     const shift = from.origin.minus(into.origin).plus(T(delay));
@@ -213,7 +227,8 @@ export function lowerLinks(graph: RefGraph, host: LinkHost): ResolveError[] {
     if (read.keys.length > 0) {
       read.keys.forEach((k, i) => {
         const id = `${base}.${i}`;
-        const when = moved(Number(k.props.at));
+        const props = propsOf(k);
+        const when = moved(atOf(k));
         host.add(
           owner,
           into.parent.id,
@@ -222,8 +237,8 @@ export function lowerLinks(graph: RefGraph, host: LinkHost): ResolveError[] {
           {
             ...into.how,
             at: when,
-            value: Number(k.props.value) * scale + offset,
-            easing: k.props.easing ?? "linear",
+            value: Number(props.value) * scale + offset,
+            easing: props.easing ?? "linear",
           },
           when,
         );
@@ -243,7 +258,7 @@ export function lowerLinks(graph: RefGraph, host: LinkHost): ResolveError[] {
       );
       made.push(id);
     }
-    const g = read.generator?.props;
+    const g = read.generator ? propsOf(read.generator) : undefined;
     if (g) {
       const id = `${base}.generator`;
       // A wobble and a drift run on the linked value's clock: `shift` is where this value's start stands on it.

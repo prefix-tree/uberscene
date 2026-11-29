@@ -12,6 +12,7 @@ import {
 import type { Placement } from "@uberscene/sdk/resolver";
 
 import { devWarn } from "../warn";
+import { looseProps } from "./props";
 
 export { EASING_FN };
 
@@ -65,12 +66,12 @@ function animated<T>(
  * colours move through OKLab and its points point by point (`blendFor`); other values that are not numbers step.
  */
 export function keyframedValue<T>(children: readonly Placement[], property: string, rel: number, fallback: T): T {
-  return animated(children, (k) => k.props.property === property, rel, fallback, blendFor(property));
+  return animated(children, (k) => looseProps(k).property === property, rel, fallback, blendFor(property));
 }
 
 /** The value of an effect's `param` at element-relative `rel`, from the keys and the generator inside the effect. */
 export function keyframedParam<T>(keys: readonly Placement[], param: string, rel: number, fallback: T): T {
-  return animated(keys, (k) => k.props.param === param, rel, fallback);
+  return animated(keys, (k) => looseProps(k).param === param, rel, fallback);
 }
 
 /** The kit's curve (`curveAt`), with this player's easing, which warns once on a name it does not know. */

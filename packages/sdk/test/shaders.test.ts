@@ -4,6 +4,8 @@ import { z } from "zod";
 import { effect, transition } from "@uberscene/kit";
 import { collectModule, Executor, foldToSource, lint, loadModule, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const INVERT = "vec4 effect(vec2 uv) { vec4 c = texture(image, uv); return vec4(1.0 - c.rgb, c.a); }";
 
 const file = (body: string, declarations = "") => `import { z } from "zod";
@@ -57,7 +59,7 @@ describe("effect() and transition()", () => {
   it("check a built-in shader effect's params and fill its defaults", () => {
     const ok = stateOf(file(`<Clip id="c" src="asset:city" effects={[{ type: "levels", gamma: 1.5 }]} />`));
     expect(ok.errors).toEqual([]);
-    expect(ok.items.get("c.effects.0")?.props.params).toEqual({ black: 0, white: 1, gamma: 1.5 });
+    expect(propsOf(ok.items.get("c.effects.0"))?.params).toEqual({ black: 0, white: 1, gamma: 1.5 });
     const bad = stateOf(file(`<Clip id="c" src="asset:city" effects={[{ type: "levels", white: 2 }]} />`));
     expect(bad.errors.map((e) => e.prop)).toEqual(["effects.0.white"]);
   });
@@ -71,8 +73,8 @@ describe("effect() and transition()", () => {
     );
     expect(state.errors).toEqual([]);
     expect(state.shaders.map((s) => `${s.kind}:${s.name}`)).toEqual(["effect:glitch"]);
-    expect(state.items.get("c.effects.0")?.props.params).toEqual({ amount: 0.5 });
-    expect(state.items.get("c.effects.1")?.props.params).toEqual({ amount: 0.3 });
+    expect(propsOf(state.items.get("c.effects.0"))?.params).toEqual({ amount: 0.5 });
+    expect(propsOf(state.items.get("c.effects.1"))?.params).toEqual({ amount: 0.3 });
 
     const bad = stateOf(
       file(
@@ -104,7 +106,7 @@ export const sweep = transition({ name: "sweep", shader: "vec4 transition(vec2 u
     const exec = new Executor({ tree: collectModule(loadModule(source) as never), manifest });
     expect(exec.execute({ type: "effect/add", params: { id: "a", effect: { type: "inv" } } }).ok).toBe(true);
     expect(exec.execute({ type: "transition/update", params: { transitionId: "x", type: "sweep" } }).ok).toBe(true);
-    expect(exec.state().items.get("x")?.props.type).toBe("sweep");
+    expect(propsOf(exec.state().items.get("x"))?.type).toBe("sweep");
     expect(exec.execute({ type: "effect/add", params: { id: "a", effect: { type: "nope" } } }).ok).toBe(false);
   });
 
@@ -160,7 +162,7 @@ const hidden = effect({ name: "hidden", shader: \`${INVERT}\` });`,
     );
     expect(state.errors).toEqual([]);
     expect(state.shaders.map((s) => s.name).sort()).toEqual(["offered", "used"]);
-    expect(state.items.get("a.effects.0")?.props.type).toBe("used");
+    expect(propsOf(state.items.get("a.effects.0"))?.type).toBe("used");
   });
 
   it("refuse two different definitions under one name", () => {
@@ -204,8 +206,8 @@ export const sweep = transition({ name: "sweep", shader: "vec4 transition(vec2 u
     expect(folded.text).toContain('<Transition id="x" type={sweep}');
     const again = stateOf(folded.text);
     expect(again.errors).toEqual([]);
-    expect(again.items.get("a.effects.0")?.props.type).toBe("inv");
-    expect(again.items.get("x")?.props.type).toBe("sweep");
+    expect(propsOf(again.items.get("a.effects.0"))?.type).toBe("inv");
+    expect(propsOf(again.items.get("x"))?.type).toBe("sweep");
   });
 });
 

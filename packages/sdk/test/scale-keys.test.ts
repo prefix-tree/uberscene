@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { collectModule, loadModule, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const stateOf = (scale: string) =>
   resolve(
     collectModule(
@@ -13,7 +15,7 @@ export default function V() { return <Composition fps={30} width={640} height={3
 const keyValues = (state: ReturnType<typeof stateOf>, axis: "x" | "y") =>
   [...state.items.values()]
     .filter((p) => p.kind === "keyframe" && p.props.property === `transform.scale.${axis}`)
-    .map((p) => p.props.value);
+    .map((p) => propsOf(p).value);
 
 describe("keys on a scale", () => {
   it("move both axes from one list of numbers", () => {

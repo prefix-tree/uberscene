@@ -15,7 +15,7 @@ import {
 import { registerHandler } from "../src/actions/registry";
 import { SAMPLE, sampleFile } from "./conformance/sample";
 import { executorFor } from "./editing/corpus";
-import { fixtureExecutor, manifest, serialize } from "./helpers";
+import { fixtureExecutor, manifest, propsOf, serialize } from "./helpers";
 
 describe("Executor.can", () => {
   it("answers yes for an edit execute would take, and changes nothing", () => {
@@ -63,11 +63,11 @@ describe("Executor.can", () => {
     exec.can({ type: "audio/setVolume", params: { id: "a1", volume: 0.9 } });
     const r = exec.execute({ type: "audio/setVolume", params: { id: "a1", volume: 0.5 } });
     expect(r.ok).toBe(true);
-    expect(exec.state().items.get("a1")?.props.volume).toBe(0.5);
+    expect(propsOf(exec.state().items.get("a1"))?.volume).toBe(0.5);
     // The trim asked about was never made.
     expect(exec.state().items.get("c2")?.range.end.toSeconds()).toBe(9);
     expect(exec.undo()?.ok).toBe(true);
-    expect(exec.state().items.get("a1")?.props.volume).toBe(0.2);
+    expect(propsOf(exec.state().items.get("a1"))?.volume).toBe(0.2);
   });
 
   it("asked after an edit, it answers against that edit's state", () => {
@@ -76,7 +76,7 @@ describe("Executor.can", () => {
     const after = exec.state();
     expect(exec.can({ type: "audio/setVolume", params: { id: "a1", volume: 9 } }).ok).toBe(false);
     expect(exec.state()).toBe(after);
-    expect(exec.state().items.get("a1")?.props.volume).toBe(0.5);
+    expect(propsOf(exec.state().items.get("a1"))?.volume).toBe(0.5);
   });
 });
 

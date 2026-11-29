@@ -2,6 +2,8 @@
 // room to trim, the first title, the first transition. An edit that finds nothing in a file is not run on it.
 import type { ActionInput, Placement, ResolvedState } from "@uberscene/sdk";
 
+import { propsOf } from "../helpers";
+
 export interface Edit {
   /** What the edit is, as a person would say it. */
   readonly name: string;
@@ -151,7 +153,7 @@ export const EDITS: readonly Edit[] = [
       if (!t) return undefined;
       const raw = s.tree.byId.get(t.id)?.props.style;
       const own = typeof raw === "string" ? { preset: raw } : typeof raw === "object" && raw !== null ? raw : {};
-      const size = (t.props.style as { size?: number }).size === 64 ? 72 : 64;
+      const size = (propsOf(t).style as { size?: number }).size === 64 ? 72 : 64;
       return { type: "element/update", params: { id: t.id, props: { style: { ...own, size } } } };
     },
   },
@@ -228,7 +230,7 @@ export const EDITS: readonly Edit[] = [
       return (
         c && {
           type: "caption/setAnimation",
-          params: { captionsId: c.id, animation: c.props.animation === "karaoke" ? "wordHighlight" : "karaoke" },
+          params: { captionsId: c.id, animation: propsOf(c).animation === "karaoke" ? "wordHighlight" : "karaoke" },
         }
       );
     },
@@ -397,5 +399,5 @@ function keyOf(s: ResolvedState): { element: string; path: string; at: number } 
       p.id.split(".").length === key.id.split(".").length,
   );
   const last = siblings[siblings.length - 1] ?? key;
-  return { element, path, at: Number(last.props.at) };
+  return { element, path, at: Number(propsOf(last).at) };
 }

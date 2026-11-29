@@ -24,6 +24,13 @@ import {
 
 import * as sample from "../../../sdk/fixtures/sample";
 
+/** A placement built by hand: its props are whatever the test wrote, of no known type. */
+type HandPlacement = Omit<Placement, "kind" | "props" | "parsed"> & {
+  readonly kind: Kind;
+  readonly parsed: boolean;
+  readonly props: Readonly<Record<string, unknown>>;
+};
+
 /** A range in ticks from seconds, as the resolver makes it. */
 function rangeOf(start: number, duration: number): TimeRange {
   return TimeRange.of(Time.seconds(start), Time.seconds(Math.max(0, duration)));
@@ -121,7 +128,7 @@ export function makeState(spec: StateSpec): ResolvedState {
     width = spec.width ?? 640,
     height = spec.height ?? 360;
   const manifest = spec.manifest ?? DEFAULT_MANIFEST;
-  const items = new Map<string, Placement>();
+  const items = new Map<string, HandPlacement>();
   const byId = new Map<string, CollectedNode>();
   const tracks: ResolvedTrack[] = [];
   const trackNodes: CollectedNode[] = [];
@@ -149,7 +156,7 @@ export function makeState(spec: StateSpec): ResolvedState {
     return n;
   };
 
-  const place = (it: ItemSpec, track: string, parent: string, start: number): Placement => {
+  const place = (it: ItemSpec, track: string, parent: string, start: number): HandPlacement => {
     const speed = it.source?.speed ?? 1;
     const source = it.source
       ? {
@@ -184,7 +191,7 @@ export function makeState(spec: StateSpec): ResolvedState {
         }) as Record<string, unknown>)
       : raw;
     const childNodes: CollectedNode[] = [];
-    const childPlacements: Placement[] = [];
+    const childPlacements: HandPlacement[] = [];
     for (const c of it.children ?? []) {
       let cs = start,
         cd = duration;
@@ -197,9 +204,9 @@ export function makeState(spec: StateSpec): ResolvedState {
         cd = Number(c.props?.duration ?? 0);
       }
       // Keyframes inside a child (an effect's own), placed at the element's start plus their `at`.
-      const grand: Placement[] = (c.children ?? []).map((g) => {
+      const grand: HandPlacement[] = (c.children ?? []).map((g) => {
         const at = start + Number(g.props?.at ?? 0);
-        const gp: Placement = {
+        const gp: HandPlacement = {
           id: g.id,
           kind: g.kind,
           track,
@@ -216,7 +223,7 @@ export function makeState(spec: StateSpec): ResolvedState {
         items.set(g.id, gp);
         return gp;
       });
-      const cp: Placement = {
+      const cp: HandPlacement = {
         id: c.id,
         kind: c.kind,
         track,
@@ -243,7 +250,7 @@ export function makeState(spec: StateSpec): ResolvedState {
       );
     }
     node(it.id, it.kind, parent, props, childNodes, text);
-    const p: Placement = {
+    const p: HandPlacement = {
       id: it.id,
       kind: it.kind,
       track,
@@ -268,8 +275,8 @@ export function makeState(spec: StateSpec): ResolvedState {
     const layout = t.layout ?? "sequence";
     let cursor = 0;
     let pendingTransition: ItemSpec | null = null;
-    let prev: Placement | null = null;
-    const placed: Placement[] = [];
+    let prev: HandPlacement | null = null;
+    const placed: HandPlacement[] = [];
     for (const it of t.items) {
       if (layout === "sequence") {
         if (it.kind === "transition") {
@@ -390,7 +397,8 @@ export function makeState(spec: StateSpec): ResolvedState {
       length: Time.seconds(duration),
     },
     tracks,
-    items,
+    // Built by hand, with whatever props each test wrote, all taken as parsed.
+    items: items as unknown as Map<string, Placement>,
     errors: [],
     tree: { root, byId, errors: [] },
     manifest,

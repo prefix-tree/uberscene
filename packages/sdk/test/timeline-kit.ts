@@ -11,6 +11,8 @@ import {
   resolve,
 } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const words = Array.from({ length: 40 }, (_, i) => ({ i, text: `w${i}`, start: i * 0.5, end: i * 0.5 + 0.4 }));
 
 /** talk: 20 s of speech, a word every half second. broll: 12 s with two shots. music: 60 s. logo: a still. */
@@ -133,7 +135,7 @@ export function expectSane(state: ResolvedState): void {
         (p): p is Placement =>
           p !== undefined &&
           (p.kind === "clip" || p.kind === "gap" || p.kind === "audio") &&
-          p.props.anchor === undefined,
+          propsOf(p).anchor === undefined,
       );
     for (let i = 0; i + 1 < timed.length; i++) {
       const a = timed[i] as Placement,

@@ -11,6 +11,7 @@ import { capabilitiesOf, frameStartSeconds, motionBlurOf, shutterTimes } from "@
 import type { MediaResolver } from "@uberscene/player/engine";
 import {
   endSeconds,
+  hasProp,
   isCaptions,
   lengthTicks,
   lookupAsset,
@@ -325,6 +326,7 @@ export function trimCache(dir: string, cap = CACHE_CAP_BYTES): void {
 
 /** The matte a clip with `cutout` draws with, by asset id, from the manifest; none for anything else. */
 function matteAsset(state: ResolvedState, p: Placement): string | undefined {
-  if (!p.source || p.props.cutout === undefined || p.props.cutout === false) return undefined;
+  const cutout = hasProp(p, "cutout") ? p.props.cutout : undefined;
+  if (!p.source || cutout === undefined || cutout === false) return undefined;
   return lookupAsset(state.manifest, p.source.asset)?.matte;
 }

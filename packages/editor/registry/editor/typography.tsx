@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 
 import { useEdit, useEditor } from "@uberscene/editor";
 import { FONT_CATALOG, findFont } from "@uberscene/kit/schema";
+import { hasProp } from "@uberscene/sdk";
 
 import { lookPanelOf } from "./elements";
 import { type Access, ColorField, fail, Group, LockMark, NumberField, Row } from "./fields";
@@ -52,7 +53,8 @@ export function Typography({ id, onError }: { id: string; onError: (message: str
   // What the file writes (a preset name alone, an object, or nothing) and what the text looks like now.
   const rawStyle = state.tree.byId.get(id)?.props.style;
   const own: Look = typeof rawStyle === "string" ? { preset: rawStyle } : isLook(rawStyle) ? rawStyle : {};
-  const now: Look = isLook(item.props.style) ? item.props.style : {};
+  const style: unknown = hasProp(item, "style") ? item.props.style : undefined;
+  const now: Look = isLook(style) ? style : {};
   const access = (key: string): Access => {
     for (const path of ["style", `style.${key}`]) {
       if (item.lockedProps.includes(path)) return "locked";

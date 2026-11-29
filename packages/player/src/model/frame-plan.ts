@@ -5,6 +5,7 @@ import { backdropTracks, trackBands } from "./backdrop";
 import { CANVAS_OPS } from "./canvas-ops";
 import type { PostEffect } from "./effects";
 import type { ClipRect } from "./motion";
+import { looseProps } from "./props";
 import type { ShaderPass, TransitionPass } from "./shaders";
 import { frameIndex } from "./time";
 import type { DrawRect, Matrix2D } from "./transform";
@@ -165,7 +166,8 @@ export function compositionBackground(state: ResolvedState): {
   backgroundGradient?: BackgroundGradient;
   blur: boolean;
 } {
-  const bg = state.items.get(state.composition.id)?.props.background as
+  const comp = state.items.get(state.composition.id);
+  const bg = (comp ? looseProps(comp).background : undefined) as
     | { type?: string; color?: string; gradient?: BackgroundGradient }
     | undefined;
   const gradient = bg?.type === "gradient" && bg.gradient && bg.gradient.stops.length >= 2 ? bg.gradient : undefined;

@@ -1,9 +1,9 @@
 import { performance } from "node:perf_hooks";
 
-import { collectModule, createPatchLog, Executor, resolve, samePlacement } from "@uberscene/sdk";
+import { collectModule, createPatchLog, Executor, placed, resolve, samePlacement } from "@uberscene/sdk";
 
 import { buildLarge } from "../fixtures/large";
-import { manifest as sampleManifest } from "./helpers";
+import { propsOf, manifest as sampleManifest } from "./helpers";
 
 // The large fixture runs for minutes; its music bed has to be as long, or the resolver says the bed runs out.
 const manifest = {
@@ -51,7 +51,7 @@ describe("drag-loop cost", () => {
     expect(after.tree.byId.get("c4")!.props).toBe(before.tree.byId.get("c4")!.props);
     expect(after.items.get("c4")!.props).toBe(before.items.get("c4")!.props);
     expect(after.tree.byId.get("c3")).not.toBe(before.tree.byId.get("c3"));
-    expect(after.items.get("c3")!.props.fit).toBe("contain");
+    expect(propsOf(after.items.get("c3")!).fit).toBe("contain");
     expect(after.items.get("c3")!.props).not.toBe(before.items.get("c3")!.props);
     expect(after.tree.byId.get("v1")).not.toBe(before.tree.byId.get("v1"));
     expect(after.tree.byId.get("v2")).toBe(before.tree.byId.get("v2"));
@@ -119,6 +119,7 @@ describe("placement identity", () => {
     expect(samePlacement(c4, { ...c4 })).toBe(true);
     expect(samePlacement(c4, { ...c4, errors: [{ code: "SCHEMA", id: "c4", message: "x" }] })).toBe(false);
     expect(samePlacement(c4, { ...c4, children: [...c4.children].reverse() })).toBe(c4.children.length < 2);
-    expect(samePlacement(c4, { ...c4, props: { ...c4.props } })).toBe(false);
+    const clip = placed(c4, "clip")!;
+    expect(samePlacement(clip, { ...clip, props: { ...clip.props } })).toBe(false);
   });
 });

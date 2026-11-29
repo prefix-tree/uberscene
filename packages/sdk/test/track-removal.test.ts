@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { foldToSource } from "@uberscene/sdk";
 
 import { executorFor, resolveText } from "./editing/corpus";
+import { propsOf } from "./helpers";
 
 // Removing a track takes its elements with it. What another track's elements read of them (where they start, how
 // long they last, what they follow) is written as what it was, so nothing points at an element that is gone.
@@ -42,11 +43,11 @@ describe("removing a track", () => {
       expect(after.items.get(id)?.range.start.equals(before.items.get(id)!.range.start)).toBe(true);
       expect(after.items.get(id)?.range.duration.equals(before.items.get(id)!.range.duration)).toBe(true);
     }
-    expect(after.items.get("dot")?.props.follow).toBeUndefined();
+    expect(propsOf(after.items.get("dot"))?.follow).toBeUndefined();
     // Written back, the file says the same.
     const folded = foldToSource(file.text, exec.log(), after);
     expect(resolveText(folded.text, file.manifest, file.files).errors).toEqual([]);
     expect(exec.undo()?.ok).toBe(true);
-    expect(exec.state().items.get("label")?.props.anchor).toBe("card");
+    expect(propsOf(exec.state().items.get("label"))?.anchor).toBe("card");
   });
 });

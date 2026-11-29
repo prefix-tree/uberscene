@@ -10,7 +10,14 @@ import {
   spaceOf,
   trackCamera,
 } from "@uberscene/player/engine";
-import { buildSourceIndex, lookupAsset, type ResolvedState, type SourceIndex, type SubjectBox } from "@uberscene/sdk";
+import {
+  buildSourceIndex,
+  hasProp,
+  lookupAsset,
+  type ResolvedState,
+  type SourceIndex,
+  type SubjectBox,
+} from "@uberscene/sdk";
 
 import { wordsOf } from "./elements";
 import { checkReadTime } from "./elements/title/read-check";
@@ -437,7 +444,7 @@ function placedOf(state: ResolvedState, id: string, t: number): Placed | undefin
     [...state.items.values()].some(
       (c) => c.parent === id && c.kind === "keyframe" && c.props.property === `box.${axis}`,
     );
-  const written = item.props.box as Placed["box"];
+  const written: Placed["box"] = hasProp(item, "box") ? item.props.box : undefined;
   // The captions' box is the lower safe area, each field written replacing that one.
   const box = item.kind === "captions" ? { ...captionBox(state.composition), ...written } : written;
   const camera = trackCamera(state, item.track, t);

@@ -15,7 +15,7 @@ import {
 } from "@uberscene/sdk";
 
 import * as sample from "../fixtures/sample";
-import { fixtureExecutor, fixtureText, manifest, seconds, serialize } from "./helpers";
+import { fixtureExecutor, fixtureText, manifest, propsOf, seconds, serialize } from "./helpers";
 
 const interview = manifest.assets.interview as AssetEntry;
 const w = (i: number, text: string, start: number, end: number, play = "c"): TimelineWord => ({
@@ -193,25 +193,25 @@ describe("captions from the transcript", () => {
     const cues = [...s.items.values()].filter((p) => p.parent === "cap" && p.kind === "caption");
     // c1 plays word 3 to word 18 from 0; "it" (7.5–7.7) ends past the trim and is left out.
     expect(
-      cues.map((c) => [c.id, c.editable, c.props.text, c.range.start.toSeconds(), c.range.end.toSeconds()]),
+      cues.map((c) => [c.id, c.editable, propsOf(c).text, c.range.start.toSeconds(), c.range.end.toSeconds()]),
     ).toEqual([
       ["cap-1", "generated", "Hello and welcome back to the show today", 0, 3],
       ["cap-2", "generated", "we are talking about why we built", 3.2, 5.4],
     ]);
-    expect((s.items.get("cap-1")!.props.words as unknown[])[0]).toEqual({ text: "Hello", start: 0, end: 0.4 });
+    expect((propsOf(s.items.get("cap-1")!).words as unknown[])[0]).toEqual({ text: "Hello", start: 0, end: 0.4 });
     const again = exec.state();
     expect(again.items.get("cap-1")).toBe(s.items.get("cap-1"));
     exec.execute({ type: "caption/setStyle", params: { captionsId: "cap", style: { size: 30 } } });
-    expect(exec.state().items.get("cap-1")?.props.text).toBe("Hello and welcome back to the show today");
+    expect(propsOf(exec.state().items.get("cap-1"))?.text).toBe("Hello and welcome back to the show today");
   });
 
   it("follows the clip when it moves and respects the generation limits", () => {
     const exec = fixtureExecutor();
     exec.execute({ type: "caption/setAll", params: { captionsId: "cap", nodes: [] } });
     exec.execute({ type: "clip/trim", params: { id: "c1", edge: "in", value: "word:5" } });
-    expect(exec.state().items.get("cap-1")?.props.text).toBe("Welcome back to the show today we are");
+    expect(propsOf(exec.state().items.get("cap-1"))?.text).toBe("Welcome back to the show today we are");
     exec.execute({ type: "source/setProps", params: { id: "cap", props: { maxChars: 12 } } });
-    const texts = [...exec.state().items.values()].filter((p) => p.parent === "cap").map((p) => p.props.text);
+    const texts = [...exec.state().items.values()].filter((p) => p.parent === "cap").map((p) => propsOf(p).text);
     // "talking" and "built" alone would flash by: each shares a line with the words before it, within the limit.
     expect(texts).toEqual(["Welcome back", "to the show", "today we", "are talking", "about why", "we built"]);
   });
@@ -231,12 +231,12 @@ describe("captions from the transcript", () => {
       ["cap-1", "literal"],
       ["cap-2", "literal"],
     ]);
-    expect(s.items.get("cap-2")?.props.text).toBe("we are talking about why we built it!");
+    expect(propsOf(s.items.get("cap-2"))?.text).toBe("we are talking about why we built it!");
     expect(seconds(s.items.get("cap-1"))).toMatchObject({ start: 0, editable: "literal" });
     exec.undo();
     expect(serialize(exec.state())).toEqual(generated);
     exec.redo();
-    expect(exec.state().items.get("cap-2")?.props.text).toBe("we are talking about why we built it!");
+    expect(propsOf(exec.state().items.get("cap-2"))?.text).toBe("we are talking about why we built it!");
     expect(exec.execute({ type: "caption/remove", params: { captionId: "cap-1" } }).ok).toBe(true);
     expect(exec.state().items.has("cap-1")).toBe(false);
   });
