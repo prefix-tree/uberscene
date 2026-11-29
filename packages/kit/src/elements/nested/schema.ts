@@ -14,6 +14,11 @@ export const nestedSchema = z.strictObject({
   in: timeRefSchema.optional(),
   /** Where in the nested sequence it ends, as `in`. */
   out: timeRefSchema.optional(),
+  /**
+   * Plays the scene again for as long as the element lasts: `true` starts it over each time, `{ mode: "pingpong" }`
+   * plays it forward then backward. One pass is the whole scene; set `duration` to say how long it repeats.
+   */
+  loop: z.union([z.literal(true), z.strictObject({ mode: z.enum(["repeat", "pingpong"]) })]).optional(),
   /** A gain on all its sound: 1 as it is, 0 muted; keys change it over time. */
   volume: volumeSchema.default(1),
 });
