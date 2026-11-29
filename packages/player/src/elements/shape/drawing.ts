@@ -181,6 +181,9 @@ function geometry(
     }
     case "polygon": {
       const list = props.points ?? [];
+      // With a handle anywhere it is a closed curved path; with none, the polygon it always was.
+      if (props.closed === false || list.some(curved))
+        return el("path", { d: bezierD(list, w, h, props.closed ?? true) });
       return el("polygon", { points: pts(list.map((q) => [q.x * w, q.y * h] as const)) });
     }
     case "star": {
@@ -195,10 +198,8 @@ function geometry(
       }
       return el("polygon", { points: pts(list) });
     }
-    case "path": {
-      const list = props.points ?? [];
-      return el("path", { d: list.map((q, i) => `${i === 0 ? "M" : "L"}${num(q.x * w)} ${num(q.y * h)}`).join(" ") });
-    }
+    case "path":
+      return el("path", { d: bezierD(props.points ?? [], w, h, props.closed ?? false) });
     default: {
       const radii = props.cornerRadii;
       if (radii) return el("path", { d: roundedRect(w, h, radii) });
@@ -206,6 +207,34 @@ function geometry(
       return el("rect", { x: 0, y: 0, width: w, height: h, ...(r > 0 ? { rx: r, ry: r } : {}) });
     }
   }
+}
+
+type PathPoint = NonNullable<ShapeProps["points"]>[number];
+
+function curved(q: PathPoint): boolean {
+  return q.handleIn !== undefined || q.handleOut !== undefined;
+}
+
+/**
+ * A path through `points` (fractions of a `w` by `h` box): a straight line into a point where neither end has a
+ * handle, a cubic curve where either has one (a missing handle is its point, as a drawn mask reads it), and back to
+ * the first point when `closed`.
+ */
+function bezierD(points: readonly PathPoint[], w: number, h: number, closed: boolean): string {
+  const first = points[0];
+  if (!first) return "";
+  const xy = (v: { x: number; y: number }): string => `${num(v.x * w)} ${num(v.y * h)}`;
+  const parts = [`M${xy(first)}`];
+  const segment = (a: PathPoint, b: PathPoint): string =>
+    a.handleOut || b.handleIn ? `C${xy(a.handleOut ?? a)} ${xy(b.handleIn ?? b)} ${xy(b)}` : `L${xy(b)}`;
+  for (let i = 1; i < points.length; i++) parts.push(segment(points[i - 1]!, points[i]!));
+  if (closed && points.length > 1) {
+    const last = points[points.length - 1]!;
+    // A straight closing side is the `Z` alone; a curved one is drawn, then closed.
+    if (last.handleOut || first.handleIn) parts.push(segment(last, first));
+    parts.push("Z");
+  }
+  return parts.join(" ");
 }
 
 /** A rectangle with its own radius at each corner, each clamped to half the shorter side. */
