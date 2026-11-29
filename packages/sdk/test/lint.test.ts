@@ -18,6 +18,26 @@ describe("lint", () => {
     expect(d.map((x) => `${x.severity}:${x.rule}:${x.id}`)).toEqual(["warning:sequence-gap:g1"]);
   });
 
+  it("warns when keys of a shape's points have different counts", () => {
+    const shape = (points: string) =>
+      lint(
+        wrap(
+          `<Track id="t" layout="free"><Shape id="s" type="path" start={0} duration={2} points={${points}} /></Track>`,
+          'import { Shape } from "@uberscene/kit";',
+        ),
+      ).filter((x) => x.rule === "morph-point-count");
+    const three = "[{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }]";
+    const four = "[{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]";
+    const found = shape(`[{ at: 0, value: ${three} }, { at: 1, value: ${four} }]`);
+    expect(found.map((x) => `${x.severity}:${x.id}:${x.prop}`)).toEqual(["warning:s:points"]);
+    expect(found[0]!.message).toBe(
+      "points: the keys at 0s and 1s have 3 and 4 points, so the shape jumps at 1s instead of morphing; " +
+        "give both keys the same number of points (repeat a point where one has fewer)",
+    );
+    expect(shape(`[{ at: 0, value: ${three} }, { at: 1, value: ${three} }]`)).toEqual([]);
+    expect(shape(three)).toEqual([]);
+  });
+
   it("flags missing and non-literal ids", () => {
     const d = lint(wrap('<Track id="t"><Clip src="asset:city" /><Clip id={"c" + 1} src="asset:city" /></Track>'));
     expect(d.filter((x) => x.rule === "literal-ids")).toHaveLength(2);

@@ -205,4 +205,16 @@ describe("the key actions on a shape", () => {
       { x: 1, y: 2 },
     ]);
   });
+  it("split a curved morph keeps its handles where it is cut", () => {
+    const a = "[{ x: 0, y: 0, handleOut: { x: 0, y: 1 } }, { x: 1, y: 0 }]";
+    const b = "[{ x: 0, y: 0, handleOut: { x: 1, y: 1 } }, { x: 1, y: 0 }]";
+    const text = file(`points={[{ at: 0, value: ${a} }, { at: 2, value: ${b} }]}`).replace("ellipse", "path");
+    const exec = editor(text);
+    const result = exec.execute({ type: "clip/split", params: { id: "dot", at: 2, newId: "dot_b" } });
+    expect(result.ok ? [] : result.errors).toEqual([]);
+    expect(propsOf(exec.state().items.get("dot_b.points.0"))?.value).toEqual([
+      { x: 0, y: 0, handleOut: { x: 0.5, y: 1 } },
+      { x: 1, y: 0 },
+    ]);
+  });
 });
