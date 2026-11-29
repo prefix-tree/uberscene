@@ -20,7 +20,7 @@ export interface LaneClip {
   readonly to: number;
   /** What to write on it: the element's id. */
   readonly label: string;
-  /** What it plays, as a person would name the file: a fetched asset's title, else the asset's id. */
+  /** What it plays: the asset's id. */
   readonly title?: string;
   /** Seconds it fades in and out over, from its `fade`. */
   readonly fade?: { readonly in: number; readonly out: number };
@@ -87,8 +87,7 @@ export function timelineLanes(state: ResolvedState, { steps = 100 }: { steps?: n
       // What a helper or a loop made inside an element stands with its parent.
       if (p.parent !== null && p.parent !== track.id) continue;
       const level = isSound(p) ? levelOf(state, p, steps) : undefined;
-      const asset = p.source ? lookupAsset(state.manifest, p.source.asset) : null;
-      const title = asset?.source?.title ?? p.source?.asset;
+      const title = p.source?.asset;
       const fade = hasProp(p, "fade") ? p.props.fade : undefined;
       clips.push({
         id: p.id,

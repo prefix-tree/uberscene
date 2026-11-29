@@ -33,14 +33,6 @@ const manifest = {
       kind: "audio" as const,
       duration: 1,
       audio: { sampleRate: 48000, channels: 1, streams: 1 },
-      source: {
-        provider: "freesound",
-        id: "1",
-        title: "Big Hit",
-        page: "https://freesound.org/",
-        author: "a",
-        licence: "CC0",
-      },
       // Silent for half a second, then loud.
       waveform: {
         binSeconds: 0.1,
@@ -77,7 +69,7 @@ describe("timelineLanes", () => {
 
   it("names what each clip plays, keeps its fades, and lists the markers", () => {
     const hit = lanes.lanes[2]?.clips[0];
-    expect(hit).toMatchObject({ title: "Big Hit", fade: { in: 0.2, out: 0 } });
+    expect(hit).toMatchObject({ title: "hit", fade: { in: 0.2, out: 0 } });
     expect(lanes.lanes[0]?.clips[0]?.title).toBe("shot");
     expect(lanes.markers).toEqual([{ time: 2, label: "the drop" }]);
   });

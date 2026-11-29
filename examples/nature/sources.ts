@@ -1,11 +1,11 @@
 // What the nature film is made of: stretches of Pixabay footage (the Pixabay Content License) and Freesound recordings
-// (CC0), each fetched into media/ by scripts/prepare.ts with `fetchStock`. Nothing here is committed media: the ids
+// (CC0), each fetched into media/ by scripts/prepare.ts with scripts/fetch.ts. Nothing here is committed media: the ids
 // and seconds are enough to fetch the same stretch again. CREDITS.md is written from what was fetched.
 
 export interface Source {
   /** The asset id the film uses. */
   readonly id: string;
-  /** `library:id`, what `uberscene fetch` takes. */
+  /** `pixabay:<id>` or `freesound:<id>`. */
   readonly ref: string;
   /** The seconds of the original to keep. */
   readonly from: number;

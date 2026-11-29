@@ -1,20 +1,21 @@
-// The nature film's media: the footage and recordings in sources.ts fetched into media/ (each stretch only, with where
-// it came from on its manifest entry), the score rendered with Strudel and added on its grid, then CREDITS.md.
+// The nature film's media: the footage and recordings in sources.ts fetched into media/ by scripts/fetch.ts (each
+// stretch only, with who made it kept in media/credits.json), the score rendered with Strudel and added on its grid, then CREDITS.md.
 //
 //   pnpm --filter @uberscene/example-nature prepare-media           everything that is missing
 //   pnpm --filter @uberscene/example-nature prepare-media --music   the score again
 //
-// Needs PIXABAY_API_KEY and FREESOUND_API_KEY (free keys; see `uberscene find --help`) and ffmpeg with libvpx-vp9.
+// Needs PIXABAY_API_KEY and FREESOUND_API_KEY (free keys; see scripts/fetch.ts) and ffmpeg with libvpx-vp9.
 // Strudel is fetched on first use after its licence (AGPL-3.0-or-later); UBERSCENE_ACCEPT_LICENCE=strudel accepts it.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { addAsset, fetchStock, masterGain, renderStrudel, stockCredits, writeStrudelWav } from "@uberscene/render";
+import { addAsset, masterGain, renderStrudel, writeStrudelWav } from "@uberscene/render";
 import type { AssetManifest } from "@uberscene/sdk";
 
 import { SCORE } from "../score";
 import { FOOTAGE, SOUNDS } from "../sources";
+import { type Credit, creditsTable, fetchSource } from "./fetch";
 
 const here = join(import.meta.dirname, "..");
 const media = join(here, "media");
@@ -38,20 +39,21 @@ function measure(file: string): { lufs: number; peak: number } {
 
 const have = (id: string): boolean => id in (JSON.parse(readFileSync(manifest, "utf8")) as AssetManifest).assets;
 
+/** Who made each fetched file, by asset id: kept beside the media, which is not committed either. */
+const creditsFile = join(media, "credits.json");
+const credits: Record<string, Credit> = existsSync(creditsFile) ? JSON.parse(readFileSync(creditsFile, "utf8")) : {};
+
 if (!onlyMusic)
   for (const s of [...FOOTAGE, ...SOUNDS]) {
-    if (have(s.id)) continue;
-    const r = await fetchStock(s.ref, {
-      id: s.id,
-      manifest,
-      dir: media,
-      from: s.from,
-      to: s.to,
-      height: 1080,
-      log: (m) => process.stdout.write(`${m}\n`),
-    });
+    if (have(s.id) && credits[s.id]) continue;
+    process.stdout.write(`${s.id}: ${s.ref}, ${s.from}–${s.to} s\n`);
+    const { file, credit } = await fetchSource(s, media);
+    const added = await addAsset(file, { id: s.id, manifest, beats: false });
+    credits[s.id] = credit;
+    writeFileSync(creditsFile, `${JSON.stringify(credits, null, 2)}\n`);
+    const { entry } = added;
     process.stdout.write(
-      `${s.id}: ${r.entry.duration} s${r.entry.onset !== undefined ? `, onset ${r.entry.onset} s` : ""}\n`,
+      `${s.id}: ${entry.duration} s${entry.onset !== undefined ? `, onset ${entry.onset} s` : ""}\n`,
     );
   }
 
@@ -79,8 +81,12 @@ if (onlyMusic || !have("score")) {
   process.stdout.write(`score: ${added.entry.duration} s, ${render.events.length} events\n`);
 }
 
-writeFileSync(
-  join(here, "CREDITS.md"),
-  `# Credits\n\nWritten by \`scripts/prepare.ts\` from what it fetched. The footage is from Pixabay (the Pixabay Content License) and the recordings from Freesound (CC0); none of it is committed. The score is \`score.ts\`, under the repository's licence; Strudel, which renders it, is fetched on first use.\n\n${stockCredits(JSON.parse(readFileSync(manifest, "utf8")) as AssetManifest)}\n`,
-);
-process.stdout.write("CREDITS.md\n");
+// CREDITS.md only when every source's credit is known; otherwise the one committed stays.
+const sources = [...FOOTAGE, ...SOUNDS];
+if (sources.every((s) => credits[s.id])) {
+  writeFileSync(
+    join(here, "CREDITS.md"),
+    `# Credits\n\nWritten by \`scripts/prepare.ts\` from what it fetched. The footage is from Pixabay (the Pixabay Content License) and the recordings from Freesound (CC0); none of it is committed. The score is \`score.ts\`, under the repository's licence; Strudel, which renders it, is fetched on first use.\n\n${creditsTable(sources.map((s) => credits[s.id] as Credit))}\n`,
+  );
+  process.stdout.write("CREDITS.md\n");
+}

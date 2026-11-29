@@ -62,16 +62,6 @@
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ]
-      },
-      "source": {
-        "provider": "pixabay",
-        "id": "15178",
-        "title": "flare-up, warmth, chimney",
-        "page": "https://pixabay.com/videos/id-15178/",
-        "author": "juphotography",
-        "licence": "Pixabay Content License",
-        "from": 10,
-        "to": 18
       }
     },
     "falls": {
@@ -80,17 +70,7 @@
       "fps": 29.97,
       "width": 1920,
       "height": 1080,
-      "id": "falls",
-      "source": {
-        "provider": "pixabay",
-        "id": "358693",
-        "title": "water, falls, waterfall",
-        "page": "https://pixabay.com/videos/id-358693/",
-        "author": "McPix22",
-        "licence": "Pixabay Content License",
-        "from": 4,
-        "to": 12
-      }
+      "id": "falls"
     },
     "surf": {
       "kind": "video",
@@ -98,17 +78,7 @@
       "fps": 29.97,
       "width": 1920,
       "height": 1080,
-      "id": "surf",
-      "source": {
-        "provider": "pixabay",
-        "id": "217115",
-        "title": "ocean, sea, waves",
-        "page": "https://pixabay.com/videos/id-217115/",
-        "author": "McPix22",
-        "licence": "Pixabay Content License",
-        "from": 6,
-        "to": 14
-      }
+      "id": "surf"
     },
     "drops": {
       "kind": "video",
@@ -172,16 +142,6 @@
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ]
-      },
-      "source": {
-        "provider": "pixabay",
-        "id": "92994",
-        "title": "plant, leaves, foliage",
-        "page": "https://pixabay.com/videos/id-92994/",
-        "author": "TRAPHITHO",
-        "licence": "Pixabay Content License",
-        "from": 4,
-        "to": 12
       }
     },
     "rain": {
@@ -246,16 +206,6 @@
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ]
-      },
-      "source": {
-        "provider": "pixabay",
-        "id": "204307",
-        "title": "trees, leaves, foliage",
-        "page": "https://pixabay.com/videos/id-204307/",
-        "author": "Mohamedksm",
-        "licence": "Pixabay Content License",
-        "from": 2,
-        "to": 10
       }
     },
     "storm": {
@@ -264,17 +214,7 @@
       "fps": 29.97,
       "width": 1920,
       "height": 1080,
-      "id": "storm",
-      "source": {
-        "provider": "pixabay",
-        "id": "283426",
-        "title": "thunderclouds, thunderstorm, clouds",
-        "page": "https://pixabay.com/videos/id-283426/",
-        "author": "adege",
-        "licence": "Pixabay Content License",
-        "from": 2,
-        "to": 10
-      }
+      "id": "storm"
     },
     "ridge": {
       "kind": "video",
@@ -338,16 +278,6 @@
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ]
-      },
-      "source": {
-        "provider": "pixabay",
-        "id": "145447",
-        "title": "mountain, snow, winter",
-        "page": "https://pixabay.com/videos/id-145447/",
-        "author": "derondel",
-        "licence": "Pixabay Content License",
-        "from": 4,
-        "to": 12
       }
     },
     "grass": {
@@ -412,16 +342,6 @@
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ]
-      },
-      "source": {
-        "provider": "pixabay",
-        "id": "89182",
-        "title": "field, meadow, grass",
-        "page": "https://pixabay.com/videos/id-89182/",
-        "author": "KIMDAEJEUNG",
-        "licence": "Pixabay Content License",
-        "from": 8,
-        "to": 16
       }
     },
     "stork": {
@@ -430,17 +350,7 @@
       "fps": 29.97,
       "width": 1920,
       "height": 1080,
-      "id": "stork",
-      "source": {
-        "provider": "pixabay",
-        "id": "85715",
-        "title": "stork, bird, flight",
-        "page": "https://pixabay.com/videos/id-85715/",
-        "author": "RoyBuri",
-        "licence": "Pixabay Content License",
-        "from": 4,
-        "to": 12
-      }
+      "id": "stork"
     },
     "embers": {
       "kind": "video",
@@ -448,17 +358,7 @@
       "fps": 29.97,
       "width": 1920,
       "height": 1080,
-      "id": "embers",
-      "source": {
-        "provider": "pixabay",
-        "id": "286679",
-        "title": "night, darkness, fire",
-        "page": "https://pixabay.com/videos/id-286679/",
-        "author": "Matias_Luge",
-        "licence": "Pixabay Content License",
-        "from": 4,
-        "to": 12
-      }
+      "id": "embers"
     },
     "falls-sound": {
       "kind": "audio",
@@ -578,17 +478,7 @@
           0.051, 0.056, 0.051, 0.049, 0.048, 0.045, 0.051
         ]
       },
-      "onset": 0.005,
-      "source": {
-        "provider": "freesound",
-        "id": "352902",
-        "title": "At the Top of a Large Waterfall",
-        "page": "https://freesound.org/people/ProductionNow/sounds/352902/",
-        "author": "ProductionNow",
-        "licence": "CC0",
-        "from": 3,
-        "to": 11
-      }
+      "onset": 0.005
     },
     "surf-sound": {
       "kind": "audio",
@@ -708,17 +598,7 @@
           0.027, 0.039, 0.035, 0.031, 0.062, 0.05, 0.047, 0.038, 0.048, 0.055, 0.044
         ]
       },
-      "onset": 0.025,
-      "source": {
-        "provider": "freesound",
-        "id": "376799",
-        "title": "Crashing Waves into Rocks 1",
-        "page": "https://freesound.org/people/amholma/sounds/376799/",
-        "author": "amholma",
-        "licence": "CC0",
-        "from": 4,
-        "to": 12
-      }
+      "onset": 0.025
     },
     "thunder": {
       "kind": "audio",
@@ -838,17 +718,7 @@
           0.033, 0.055, 0.056, 0.041, 0.093, 0.062, 0.048
         ]
       },
-      "onset": 0.01,
-      "source": {
-        "provider": "freesound",
-        "id": "778369",
-        "title": "Rolling_Distant_Thunder_In_Heavy_Rain_01",
-        "page": "https://freesound.org/people/BlondPanda/sounds/778369/",
-        "author": "BlondPanda",
-        "licence": "CC0",
-        "from": 3,
-        "to": 11
-      }
+      "onset": 0.01
     },
     "wings": {
       "kind": "audio",
@@ -918,17 +788,7 @@
           0.004, 0.002, 0.003, 0.008, 0.003, 0.008, 0.016
         ]
       },
-      "onset": 0.265,
-      "source": {
-        "provider": "freesound",
-        "id": "655322",
-        "title": "bird wings flapping",
-        "page": "https://freesound.org/people/21100495/sounds/655322/",
-        "author": "21100495",
-        "licence": "CC0",
-        "from": 0,
-        "to": 4
-      }
+      "onset": 0.265
     },
     "crackle": {
       "kind": "audio",
@@ -1048,17 +908,7 @@
           0.019, 0.017, 0.019, 0.011
         ]
       },
-      "onset": 1.77,
-      "source": {
-        "provider": "freesound",
-        "id": "657357",
-        "title": "fire_near_open_close",
-        "page": "https://freesound.org/people/antonXY/sounds/657357/",
-        "author": "antonXY",
-        "licence": "CC0",
-        "from": 20,
-        "to": 28
-      }
+      "onset": 1.77
     },
     "whoosh": {
       "kind": "audio",
@@ -1090,17 +940,7 @@
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ]
       },
-      "onset": 0.245,
-      "source": {
-        "provider": "freesound",
-        "id": "877978",
-        "title": "Whoosh Fast Pass-By",
-        "page": "https://freesound.org/people/Qvantor/sounds/877978/",
-        "author": "Qvantor",
-        "licence": "CC0",
-        "from": 0,
-        "to": 1.3
-      }
+      "onset": 0.245
     },
     "braam": {
       "kind": "audio",
@@ -1172,17 +1012,7 @@
           0, 0
         ]
       },
-      "onset": 0.07,
-      "source": {
-        "provider": "freesound",
-        "id": "427803",
-        "title": "Cinematic Hit With Horns",
-        "page": "https://freesound.org/people/DeVern/sounds/427803/",
-        "author": "DeVern",
-        "licence": "CC0",
-        "from": 0,
-        "to": 4.4
-      }
+      "onset": 0.07
     },
     "score": {
       "kind": "audio",
@@ -1922,17 +1752,7 @@
           0.006, 0.008, 0.009, 0.01, 0.011, 0.012, 0.032, 0.019
         ]
       },
-      "onset": 2.145,
-      "source": {
-        "provider": "freesound",
-        "id": "657357",
-        "title": "fire_near_open_close",
-        "page": "https://freesound.org/people/antonXY/sounds/657357/",
-        "author": "antonXY",
-        "licence": "CC0",
-        "from": 30,
-        "to": 38
-      }
+      "onset": 2.145
     },
     "drops-sound": {
       "kind": "audio",
@@ -2052,17 +1872,7 @@
           0.029, 0.038, 0.021, 0.023, 0.032, 0.044, 0.024, 0.029
         ]
       },
-      "onset": 1.165,
-      "source": {
-        "provider": "freesound",
-        "id": "874301",
-        "title": "Rain close up on leaves",
-        "page": "https://freesound.org/people/gyzhor/sounds/874301/",
-        "author": "gyzhor",
-        "licence": "CC0",
-        "from": 30,
-        "to": 38
-      }
+      "onset": 1.165
     },
     "rain-sound": {
       "kind": "audio",
@@ -2183,17 +1993,7 @@
           0.014
         ]
       },
-      "onset": 0.555,
-      "source": {
-        "provider": "freesound",
-        "id": "874301",
-        "title": "Rain close up on leaves",
-        "page": "https://freesound.org/people/gyzhor/sounds/874301/",
-        "author": "gyzhor",
-        "licence": "CC0",
-        "from": 60,
-        "to": 68
-      }
+      "onset": 0.555
     },
     "ridge-sound": {
       "kind": "audio",
@@ -2313,17 +2113,7 @@
           0.055, 0.052, 0.053, 0.06, 0.062, 0.061, 0.046, 0.042
         ]
       },
-      "onset": 1.79,
-      "source": {
-        "provider": "freesound",
-        "id": "156414",
-        "title": "Wind blowing into some cactus spine, on the top of the mountain, in the desert of Atacama (Chile).",
-        "page": "https://freesound.org/people/felix.blume/sounds/156414/",
-        "author": "felix.blume",
-        "licence": "CC0",
-        "from": 10,
-        "to": 18
-      }
+      "onset": 1.79
     },
     "grass-sound": {
       "kind": "audio",
@@ -2443,17 +2233,7 @@
           0.043, 0.035, 0.033, 0.028, 0.045, 0.035, 0.03, 0.041, 0.036, 0.041
         ]
       },
-      "onset": 0.005,
-      "source": {
-        "provider": "freesound",
-        "id": "81793",
-        "title": "Silencyo_CC_Wind Mistral_Rustling_Gusts_High Grass",
-        "page": "https://freesound.org/people/silencyo/sounds/81793/",
-        "author": "silencyo",
-        "licence": "CC0",
-        "from": 10,
-        "to": 18
-      }
+      "onset": 0.005
     },
     "skier": {
       "kind": "video",
@@ -2517,16 +2297,6 @@
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ]
-      },
-      "source": {
-        "provider": "pixabay",
-        "id": "13450",
-        "title": "skier, ski slope, to ski",
-        "page": "https://pixabay.com/videos/id-13450/",
-        "author": "Hans",
-        "licence": "Pixabay Content License",
-        "from": 2,
-        "to": 10
       }
     },
     "skier-2": {
@@ -2535,17 +2305,7 @@
       "fps": 30,
       "width": 1920,
       "height": 1080,
-      "id": "skier-2",
-      "source": {
-        "provider": "pixabay",
-        "id": "8558",
-        "title": "ski, winter, snow",
-        "page": "https://pixabay.com/videos/id-8558/",
-        "author": "heimseiten_WebdesignKoeln",
-        "licence": "Pixabay Content License",
-        "from": 10,
-        "to": 18
-      }
+      "id": "skier-2"
     },
     "skier-3": {
       "kind": "video",
@@ -2553,17 +2313,7 @@
       "fps": 25,
       "width": 1920,
       "height": 1080,
-      "id": "skier-3",
-      "source": {
-        "provider": "pixabay",
-        "id": "10829",
-        "title": "skiing, slope, downhill",
-        "page": "https://pixabay.com/videos/id-10829/",
-        "author": "Coverr-Free-Footage",
-        "licence": "Pixabay Content License",
-        "from": 4,
-        "to": 12
-      }
+      "id": "skier-3"
     },
     "ski-passby": {
       "kind": "audio",
@@ -2662,17 +2412,7 @@
           0.002, 0.002, 0.002, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0, 0
         ]
       },
-      "onset": 0.58,
-      "source": {
-        "provider": "freesound",
-        "id": "592379",
-        "title": "Ski passby",
-        "page": "https://freesound.org/people/cribbler/sounds/592379/",
-        "author": "cribbler",
-        "licence": "CC0",
-        "from": 0,
-        "to": 6.3
-      }
+      "onset": 0.58
     },
     "ski-run": {
       "kind": "audio",
@@ -2818,17 +2558,7 @@
           0.037, 0.035, 0.046, 0.042, 0.036, 0.034, 0.031
         ]
       },
-      "onset": 0.375,
-      "source": {
-        "provider": "freesound",
-        "id": "788587",
-        "title": "lofer_ski_001",
-        "page": "https://freesound.org/people/monosfera/sounds/788587/",
-        "author": "monosfera",
-        "licence": "CC0",
-        "from": 4,
-        "to": 14
-      }
+      "onset": 0.375
     },
     "snow-slide": {
       "kind": "audio",
@@ -2948,17 +2678,7 @@
           0.045, 0.047, 0.037, 0.044, 0.035, 0.031, 0.03, 0.035
         ]
       },
-      "onset": 0.515,
-      "source": {
-        "provider": "freesound",
-        "id": "612665",
-        "title": "Snowboard_Slide_Loop_Mono_01",
-        "page": "https://freesound.org/people/Nox_Sound/sounds/612665/",
-        "author": "Nox_Sound",
-        "licence": "CC0",
-        "from": 0,
-        "to": 8
-      }
+      "onset": 0.515
     },
     "poles": {
       "kind": "audio",
@@ -3082,17 +2802,7 @@
           0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001
         ]
       },
-      "onset": 0.18,
-      "source": {
-        "provider": "freesound",
-        "id": "411598",
-        "title": "080326-002 ski poles",
-        "page": "https://freesound.org/people/whertigo/sounds/411598/",
-        "author": "whertigo",
-        "licence": "CC0",
-        "from": 2,
-        "to": 10
-      }
+      "onset": 0.18
     },
     "crunch": {
       "kind": "audio",
@@ -3122,17 +2832,7 @@
           0, 0, 0, 0, 0, 0, 0, 0
         ]
       },
-      "onset": 0.105,
-      "source": {
-        "provider": "freesound",
-        "id": "234784",
-        "title": "Crunch : Bone break, walking on snow",
-        "page": "https://freesound.org/people/wubitog/sounds/234784/",
-        "author": "wubitog",
-        "licence": "CC0",
-        "from": 0,
-        "to": 1
-      }
+      "onset": 0.105
     },
     "forest": {
       "kind": "video",
@@ -3140,17 +2840,7 @@
       "fps": 29.97,
       "width": 1920,
       "height": 1080,
-      "id": "forest",
-      "source": {
-        "provider": "pixabay",
-        "id": "59291",
-        "title": "mountains, fog, clouds",
-        "page": "https://pixabay.com/videos/id-59291/",
-        "author": "trilemedia",
-        "licence": "Pixabay Content License",
-        "from": 4,
-        "to": 12
-      }
+      "id": "forest"
     }
   }
 }

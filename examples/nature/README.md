@@ -28,7 +28,7 @@ pnpm --filter @uberscene/example-nature mix   # recordings 25 LU or more under t
 pnpm --filter @uberscene/example-nature prepare-media
 ```
 
-It fetches the stretches named in `sources.ts` with `uberscene fetch`: footage from Pixabay (needs `PIXABAY_API_KEY`;
+It fetches the stretches named in `sources.ts` with `scripts/fetch.ts`: footage from Pixabay (needs `PIXABAY_API_KEY`;
 Pixabay's own sound tracks are silent, so none is used) and recordings from Freesound, CC0 (needs
 `FREESOUND_API_KEY`). It levels every recording to one loudness, renders the score with Strudel (fetched on first use,
 AGPL-3.0-or-later; `UBERSCENE_ACCEPT_LICENCE=strudel` accepts it), adds everything with its waveform and onset, and

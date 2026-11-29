@@ -981,7 +981,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk`
 
-306 exports.
+305 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1006,7 +1006,6 @@ Every name each entry exports, read from the code. The sections above explain th
 | `AssetManifest` | interface | What the ingest service knows about an asset. |
 | `assetPlay` | function | The play of one clip or audio placement. |
 | `AssetPlay` | interface | Where an asset plays on the timeline. |
-| `AssetSource` | interface | A fetched asset's origin. |
 | `attributeOf` | function | The tag's attribute of that name. |
 | `AudioActions` | interface |  |
 | `AUTO_GROUP_TYPES` | const | Rapid repeats of these on the same target collapse into one undo step (OpenReel's rule). |
@@ -1294,7 +1293,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk/resolver`
 
-144 exports.
+143 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1303,7 +1302,6 @@ Every name each entry exports, read from the code. The sections above explain th
 | `AssetManifest` | interface | What the ingest service knows about an asset. |
 | `assetPlay` | function | The play of one clip or audio placement. |
 | `AssetPlay` | interface | Where an asset plays on the timeline. |
-| `AssetSource` | interface | A fetched asset's origin. |
 | `Beat` | interface | A beat of music. |
 | `buildRefGraph` | function | Reads every reference of the tree into a graph, and reports what the kinds with a `report` find wrong. |
 | `collect` | function | Walk the element tree the file's default export returned and index every vocabulary element by id. |
@@ -1558,7 +1556,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/render`
 
-128 exports.
+119 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1585,12 +1583,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `directoryResolver` | function | Finds each asset's file in a directory, or the first of several that has it. |
 | `draftPath` | function | Where a draft of `out` is written. |
 | `ExportSource` | interface | The file an export loads in its page. |
-| `fetchStock` | function | Fetches a candidate into the project and adds it to the manifest with where it came from. |
-| `FetchStockOptions` | interface |  |
-| `FetchStockResult` | interface |  |
 | `findChrome` | function | The binary the export launches. |
 | `findManifest` | function | The nearest `uberscene.json` from `from` upward; failing that, a `manifest.json` in `from` itself. |
-| `findStock` | function | Searches a library. |
 | `FontFilter` | interface |  |
 | `fontSheet` | function | Draws the families as one image, each setting the same words. |
 | `FontSheetOptions` | interface |  |
@@ -1638,7 +1632,6 @@ Every name each entry exports, read from the code. The sections above explain th
 | `MomentView` | interface |  |
 | `MotionCheckOptions` | interface |  |
 | `MotionCheckResult` | interface |  |
-| `parseStockRef` | function | `pixabay:287510` or `commons:Some file.webm`, as its library and its id there. |
 | `PlacedDiagnostic` | interface | A diagnostic with its place as an editor shows it. |
 | `QUALITIES` | const | Mediabunny's quality presets by name; the name travels to the export page. |
 | `QualityName` | type |  |
@@ -1664,10 +1657,6 @@ Every name each entry exports, read from the code. The sections above explain th
 | `StillOptions` | interface |  |
 | `StillResult` | interface |  |
 | `StillStretch` | interface | A stretch where the picture does not change. |
-| `StockCandidate` | interface | A search result. |
-| `stockCredits` | function | The credits for every fetched asset in a manifest, as a Markdown table. |
-| `StockFile` | interface | One rendition of a candidate. |
-| `StockSearch` | interface |  |
 | `STRUDEL_LICENCE` | const |  |
 | `STRUDEL_PACKAGES` | const | The versions used, pinned, and checked by the spike's measures (scripts/strudel-spike.ts) when they change. |
 | `STRUDEL_SAMPLES` | const | The sample maps strudel.cc loads before a score. |
