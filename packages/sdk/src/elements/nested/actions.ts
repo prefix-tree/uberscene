@@ -21,7 +21,7 @@ import { placed } from "../placement";
 /** A microsecond, in ticks: what is closer than this to an edge is on it. */
 const EPS = T(1e-6);
 /** Nested props that re-time or re-draw the scene as a whole; the extracted elements could not carry them. */
-const EXTRACT_BLOCKERS = ["in", "out", "transform", "fit", "blend", "blendOpacity", "emphasis"] as const;
+const EXTRACT_BLOCKERS = ["in", "out", "loop", "transform", "fit", "blend", "blendOpacity", "emphasis"] as const;
 
 /**
  * Write the scene's tracks into the file: one free track per inner track,

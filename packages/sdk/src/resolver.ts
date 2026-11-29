@@ -16,6 +16,7 @@ export * from "./resolve/collect";
 export * from "./resolve/dependents";
 export * from "./resolve/errors";
 export * from "./resolve/follow";
+export * from "./resolve/loop";
 export * from "./resolve/refs";
 export * from "./resolve/resolve";
 export * from "./resolve/scene";
