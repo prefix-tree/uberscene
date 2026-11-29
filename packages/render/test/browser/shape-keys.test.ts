@@ -91,3 +91,22 @@ it("draws the same still mid-morph every time", async () => {
   const start = await still("morph-start", morph, 0);
   expect(near(start.at(100 + 36, 30 + 12), [0, 0, 0])).toBe(true);
 });
+
+it("draws a curved path where its handles pull it, the same every time mid-morph", async () => {
+  const k = 0.224;
+  const circle = `[{ x: 0.5, y: 0, handleIn: { x: ${k}, y: 0 }, handleOut: { x: ${1 - k}, y: 0 } },
+    { x: 1, y: 0.5, handleIn: { x: 1, y: ${k} }, handleOut: { x: 1, y: ${1 - k} } },
+    { x: 0.5, y: 1, handleIn: { x: ${1 - k}, y: 1 }, handleOut: { x: ${k}, y: 1 } },
+    { x: 0, y: 0.5, handleIn: { x: 0, y: ${1 - k} }, handleOut: { x: 0, y: ${k} } }]`;
+  const diamond = "[{ x: 0.5, y: 0 }, { x: 1, y: 0.5 }, { x: 0.5, y: 1 }, { x: 0, y: 0.5 }]";
+  const shape = (points: string) => `<Shape id="c" type="path" closed start={0} duration={2} width={120} height={120}
+    fill="#ffffff" box={{ x: 160, y: 90, origin: "center" }} points={${points}} />`;
+  // (0.82, 0.18) of the box is inside the circle and outside the diamond with the same four points.
+  const spot = [100 + Math.round(0.82 * 120), 30 + Math.round(0.18 * 120)] as const;
+  expect(near((await still("curve", shape(circle), 0)).at(...spot), [255, 255, 255], 40)).toBe(true);
+  expect(near((await still("straight", shape(diamond), 0)).at(...spot), [0, 0, 0])).toBe(true);
+  const morph = shape(`[{ at: 0, value: ${circle} }, { at: 1, value: ${diamond} }]`);
+  const a = await still("curve-morph-a", morph, 0.5);
+  const b = await still("curve-morph-b", morph, 0.5);
+  expect(a.bytes.equals(b.bytes)).toBe(true);
+});
