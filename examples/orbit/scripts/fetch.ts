@@ -124,11 +124,15 @@ if (!existsSync(credits)) {
     if (r.ok) pages = ((await r.json()) as { query: { pages: typeof pages } }).query.pages;
     else await new Promise((done) => setTimeout(done, 15_000 * (attempt + 1)));
   }
-  const plain = (html = ""): string =>
-    html
-      .replace(/<[^>]+>/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
+  // Tags out until none is left (one pass leaves `<script>` from `<<b>script>`), then any stray angle bracket.
+  const plain = (html = ""): string => {
+    let text = html;
+    for (let before = ""; before !== text; ) {
+      before = text;
+      text = text.replace(/<[^<>]*>/g, "");
+    }
+    return text.replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
+  };
   const rows = SOURCES.map((s) => {
     const page = Object.values(pages).find((p) => p.title === `File:${s.file}`);
     const info = page?.imageinfo?.[0];
