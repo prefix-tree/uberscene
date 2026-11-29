@@ -5,6 +5,7 @@ import { zShapeType } from "../../jsx/enums";
 import type { KeyHow } from "../../jsx/key-path";
 import {
   animatable,
+  bezierPointSchema,
   colorSchema,
   entranceProps,
   gradientSchema,
@@ -15,7 +16,6 @@ import {
   shadowSchema,
   themedLengthSchema,
   timedProps,
-  vec2Schema,
 } from "../../jsx/schemas/common";
 
 // A shape's own values that change are named `shape.<path>`, and the first key stays written as the constant, so a
@@ -76,14 +76,17 @@ export const shapeSchema = z.strictObject({
   /** A colour, or keys of colours (moved in OKLab), or `{ type, color, gradient, opacity }` for a gradient or no fill. */
   fill: fillSchema.optional(),
   /**
-   * A polygon's or path's corners, as fractions of the box from its top left, or keys of such lists: two keys with
-   * as many points move point by point (a morph); otherwise the shape changes at the key.
+   * A polygon's or path's points, as fractions of the box from its top left, or keys of such lists. A point may
+   * have `handleIn` and `handleOut`, positions in the same units, to curve the line through it. Two keys with as
+   * many points move point by point, handles too (a morph); otherwise the shape changes at the key.
    */
-  points: keyed(z.array(vec2Schema), {
+  points: keyed(z.array(bezierPointSchema), {
     ...OWN,
     blend: "points",
-    says: "a list of points, each { x, y } as fractions of the box",
+    says: "a list of points, each { x, y } as fractions of the box, with optional handleIn and handleOut",
   }).optional(),
+  /** Joins a path's last point back to its first. Left out, a path is open and a polygon closed. */
+  closed: z.boolean().optional(),
   /** The outline: colour, thickness in pixels, opacity, dashes, caps and joins. */
   stroke: strokeSchema.optional(),
   /** A drop shadow: colour, blur and offset in pixels. */

@@ -4,7 +4,7 @@ import { isKeyframeProperty } from "../capabilities";
 import { zEasing, zVideoEffectType } from "../enums";
 import { GENERATOR_TYPES } from "../generators";
 import { refPattern } from "../ref";
-import { idSchema, paramValue, vec2Schema } from "./common";
+import { bezierPointSchema, idSchema, paramValue, vec2Schema } from "./common";
 import { zMaskType } from "./enums-local";
 
 const paramsSchema = z.record(z.string(), paramValue);
@@ -86,16 +86,7 @@ export const freezeSchema = z.strictObject({
 });
 
 const bezierPathSchema = z.strictObject({
-  points: z
-    .array(
-      z.strictObject({
-        x: z.number(),
-        y: z.number(),
-        handleIn: vec2Schema.optional(),
-        handleOut: vec2Schema.optional(),
-      }),
-    )
-    .min(2),
+  points: z.array(bezierPointSchema).min(2),
   closed: z.boolean().default(true),
 });
 
