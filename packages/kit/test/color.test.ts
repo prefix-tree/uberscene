@@ -85,6 +85,26 @@ describe("curveAt with a blend", () => {
     expect(curveAt(keys(a, [{ x: 5, y: 5 }]), 1, undefined, "points")).toBe(a);
   });
 
+  it("moves bezier handles with their points, a one-sided handle from its point", () => {
+    const a = [
+      { x: 0, y: 0, handleOut: { x: 2, y: 0 } },
+      { x: 4, y: 0 },
+    ];
+    const b = [
+      { x: 0, y: 2, handleOut: { x: 4, y: 2 } },
+      { x: 4, y: 2, handleIn: { x: 2, y: 4 } },
+    ];
+    expect(curveAt(keys(a, b), 1, undefined, "points")).toEqual([
+      { x: 0, y: 1, handleOut: { x: 3, y: 1 } },
+      // No handleIn at the first key: it moves from the point itself, (4, 0).
+      { x: 4, y: 1, handleIn: { x: 3, y: 2 } },
+    ]);
+    // A handle that is not a point steps the whole value.
+    expect(curveAt(keys([{ x: 0, y: 0, handleIn: 3 }], [{ x: 1, y: 1 }]), 1, undefined, "points")).toEqual([
+      { x: 0, y: 0, handleIn: 3 },
+    ]);
+  });
+
   it("is chosen by property", () => {
     expect(blendFor("shape.fill")).toBe("color");
     expect(blendFor("shape.stroke.color")).toBe("color");

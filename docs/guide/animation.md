@@ -99,6 +99,23 @@ and change shape.
   fill={[{ at: 0, value: "$primary" }, { at: 1.6, value: "#7b5cff" }]} />
 ```
 
+#### Curves
+
+A point in `points` may have a `handleIn` and a `handleOut`: positions, in the same fractions of the box as the point,
+that the line coming in and going out is pulled toward, as a drawn [`<Mask>`](/reference/elements/mask) writes them.
+A point with no handles is a corner. A `path` is open unless it has `closed`; a `polygon` is closed unless it has
+`closed={false}`.
+
+<Example src="previews/guide/shape-curves" alt="A teal wave drawing itself on, and an orange circle turning into a green leaf and back">
+
+<<< @/../examples/showcase/guide/shape-curves.tsx
+
+</Example>
+
+Keys on a curve move its handles with its points, so a circle written as four curved points can become any other
+four-point shape. Give every key the same number of points: `uberscene lint` warns when two keys differ, since the
+shape then jumps at the key instead of morphing.
+
 ### Easing
 
 The easing names are CSS's, in camelCase (`linear`, `ease`, `easeIn`, `easeOut`, `easeInOut`), the usual curves by name

@@ -86,6 +86,19 @@ export const timedProps = {
 export const vec2Schema = z.strictObject({ x: z.number(), y: z.number() });
 
 /**
+ * A point of a bezier path, with optional handles. A handle is a position in the point's own units (not an offset
+ * from it); a missing handle is the point itself, so a point with neither is a corner.
+ */
+export const bezierPointSchema = z.strictObject({
+  x: z.number(),
+  y: z.number(),
+  /** Where the curve coming into this point is pulled toward. */
+  handleIn: vec2Schema.optional(),
+  /** Where the curve leaving this point is pulled toward. */
+  handleOut: vec2Schema.optional(),
+});
+
+/**
  * One key of a value that changes over time: `value` at `at` seconds into the element. `easing` says how the value
  * moves from this key to the next one; the last key's is not used.
  */
