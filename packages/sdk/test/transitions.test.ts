@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { transition } from "@uberscene/kit";
 import { collectModule, loadModule, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const manifest = { assets: { city: { id: "city", kind: "video" as const, duration: 10 } } };
 const stateOf = (transition: string) =>
   resolve(
@@ -18,7 +20,7 @@ describe("the shader transitions", () => {
     const params = (t: string) => {
       const state = stateOf(t);
       expect(state.errors).toEqual([]);
-      return state.items.get("x")?.props.params;
+      return propsOf(state.items.get("x"))?.params;
     };
     expect(params(`<Transition id="x" type="iris" params={{ sides: 6 }} />`)).toEqual({
       sides: 6,

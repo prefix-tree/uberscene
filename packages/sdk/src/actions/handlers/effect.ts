@@ -116,7 +116,12 @@ function effectsOf(state: ResolvedState, id: string): Record<string, Json>[] {
   return Array.isArray(v) ? (v as Record<string, Json>[]).map((e) => ({ ...e })) : [];
 }
 
-const keyTargets = onElement({ when: (item) => !item.range.isEmpty() });
+/** The kinds with a value that can change over time: a path keys may sit at, or effects whose params take keys. */
+const KEYABLE: ReadonlySet<Kind> = new Set(
+  KINDS.filter((kind) => keyPathsOf(kind).length > 0 || kindTakes(kind, "effects")),
+);
+
+const keyTargets = onElement({ when: (item) => KEYABLE.has(item.kind) && !item.range.isEmpty() });
 
 function insideElement(state: ResolvedState, id: string, at: number): ValidationResult {
   const item = state.items.get(id);
@@ -185,7 +190,7 @@ function requireKey(state: ResolvedState, id: string, path: string, at: number):
 
 define(makePropHandler({
   type: "key/update",
-  targets: onElement({ when: (item, state) => hasKeys(state, item.id) }),
+  targets: onElement({ when: (item, state) => KEYABLE.has(item.kind) && hasKeys(state, item.id) }),
   write: (p, state) =>
     writeKeys(
       state,
@@ -210,7 +215,11 @@ define(makePropHandler({
 
 define(makePropHandler({
   type: "key/move",
-  targets: onElement({ onLocked: true, onOpaque: true, when: (item, state) => hasKeys(state, item.id) }),
+  targets: onElement({
+    onLocked: true,
+    onOpaque: true,
+    when: (item, state) => KEYABLE.has(item.kind) && hasKeys(state, item.id),
+  }),
   write: (p, state) =>
     writeKeys(
       state,
@@ -226,7 +235,7 @@ define(makePropHandler({
 
 define(makePropHandler({
   type: "key/remove",
-  targets: onElement({ when: (item, state) => hasKeys(state, item.id) }),
+  targets: onElement({ when: (item, state) => KEYABLE.has(item.kind) && hasKeys(state, item.id) }),
   write: (p, state) =>
     writeKeys(
       state,
@@ -272,7 +281,8 @@ function requireIndex(state: ResolvedState, id: string, index: number): Validati
 
 define(makePropHandler({
   type: "effect/add",
-  targets: onElement(),
+  // Only kinds whose schema has effects of their own.
+  props: ["effects"],
   write: (p, state) => {
     const effects = effectsOf(state, p.id);
     effects.splice(Math.min(p.index ?? effects.length, effects.length), 0, { ...p.effect });
@@ -354,7 +364,7 @@ define(makePropHandler({
 
 define(makePropHandler({
   type: "effect/setStack",
-  targets: onElement(),
+  props: ["effects"],
   write: (p) => ({ effects: p.effects.length > 0 ? p.effects.map((e) => ({ ...e })) : undefined }),
 }));
 
@@ -392,9 +402,17 @@ const NOT_GENERATED = new Set([
     .map((k) => k.path),
 ]);
 
+/**
+ * The kinds with a value a generator can be written at: a key path that takes one, or effects, whose params do. A
+ * sound's level and pan take keys and no generator, so a kind with only those is not offered one.
+ */
+const GENERABLE: ReadonlySet<Kind> = new Set(
+  KINDS.filter((kind) => keyPathsOf(kind).some((k) => k.generated) || kindTakes(kind, "effects")),
+);
+
 define(makePropHandler({
   type: "generator/set",
-  targets: keyTargets,
+  targets: onElement({ when: (item) => GENERABLE.has(item.kind) && !item.range.isEmpty() }),
   write: (p, state) => {
     const props = rawNode(state, p.id)?.props;
     const written = readPath(props, p.path);

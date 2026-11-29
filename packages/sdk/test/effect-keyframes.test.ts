@@ -11,7 +11,7 @@ import {
   withoutEffects,
 } from "@uberscene/sdk";
 
-import { seconds } from "./helpers";
+import { propsOf, seconds } from "./helpers";
 
 const manifest = { assets: { city: { id: "city", kind: "video" as const, duration: 10 } } };
 const file = (effects: string) => `import { z } from "zod";
@@ -80,7 +80,7 @@ describe("keys on an effect's params", () => {
     const reread = resolve(collectModule(loadModule(folded) as never), manifest);
     expect(reread.errors).toEqual([]);
     expect(
-      [0, 1, 2].map((i) => reread.items.get(`c.effects.0.radius.${i}`)?.props).map((p) => [p?.at, p?.value]),
+      [0, 1, 2].map((i) => propsOf(reread.items.get(`c.effects.0.radius.${i}`))).map((p) => [p?.at, p?.value]),
     ).toEqual([
       [0, 20],
       [1, 40],
@@ -90,7 +90,7 @@ describe("keys on an effect's params", () => {
     exec.undo();
     exec.undo();
     expect(exec.state().items.has("c.effects.0.radius.0")).toBe(false);
-    expect(exec.state().items.get("c.effects.0")?.props.params).toMatchObject({ radius: 20 });
+    expect(propsOf(exec.state().items.get("c.effects.0"))?.params).toMatchObject({ radius: 20 });
   });
 });
 
@@ -101,8 +101,8 @@ describe("withoutEffects", () => {
     );
     const state = resolve(tree, manifest, withoutEffects(tree, ["c.effects.1"]));
     expect(state.errors).toEqual([]);
-    expect(state.items.get("c.effects.0")?.props.enabled).toBe(true);
-    expect(state.items.get("c.effects.1")?.props.enabled).toBe(false);
-    expect(state.items.get("c.effects.1")?.props.params).toMatchObject({ amount: 0.2 });
+    expect(propsOf(state.items.get("c.effects.0"))?.enabled).toBe(true);
+    expect(propsOf(state.items.get("c.effects.1"))?.enabled).toBe(false);
+    expect(propsOf(state.items.get("c.effects.1"))?.params).toMatchObject({ amount: 0.2 });
   });
 });

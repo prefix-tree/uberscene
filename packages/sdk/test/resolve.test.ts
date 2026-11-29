@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { Angle, Audio, Clip, Composition, Cut, Gap, Multicam, Title, Track, Transition } from "@uberscene/kit";
 import { collect, lint, resolve, resolveScene, type SceneFn } from "@uberscene/sdk";
 
-import { fixturesDir, fixtureText, fixtureTree, manifest, round, seconds, serialize } from "./helpers";
+import { fixturesDir, fixtureText, fixtureTree, manifest, propsOf, round, seconds, serialize } from "./helpers";
 
 const h = createElement;
 
@@ -121,7 +121,7 @@ describe("resolve", () => {
     expect(state.composition.duration).toBe(5);
     expect(state.tracks[0]?.role).toBe("dialogue");
     const crop = (
-      state.items.get("c1")!.props.transform as { crop: { x: number; y: number; width: number; height: number } }
+      propsOf(state.items.get("c1")!).transform as { crop: { x: number; y: number; width: number; height: number } }
     ).crop;
     expect(crop).toMatchObject({ x: 0, y: 0, height: 1 });
     expect(crop.width).toBeCloseTo(1080 / 1920 / (3840 / 2160));

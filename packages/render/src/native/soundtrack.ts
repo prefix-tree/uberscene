@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 
 import { buildAudioPlan, type MediaResolver, makeNestedResolver } from "@uberscene/player/engine";
-import type { ResolvedState } from "@uberscene/sdk";
+import { hasProp, type ResolvedState } from "@uberscene/sdk";
 
 import { clippingWarning, createLoudnessMeter } from "../loudness";
 import { mixPlan, type PcmBuffer, type PcmProvider } from "../mixer";
@@ -144,7 +144,8 @@ export async function encodePageMix(options: {
 
 /** The sample rate a composition's soundtrack is mixed at: its `sampleRate` prop, else 48 kHz. */
 function soundtrackRate(state: ResolvedState): number {
-  return Number(state.items.get(state.composition.id)?.props.sampleRate ?? 48000);
+  const composition = state.items.get(state.composition.id);
+  return (composition && hasProp(composition, "sampleRate") ? composition.props.sampleRate : undefined) ?? 48000;
 }
 
 /** The sample rate and sample bytes of a WAV of 32-bit float stereo. */

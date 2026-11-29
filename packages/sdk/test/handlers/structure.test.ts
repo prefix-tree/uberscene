@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Composition, Layer, Track } from "@uberscene/kit";
 import { collect, Executor } from "@uberscene/sdk";
 
-import { fixtureExecutor, manifest, seconds, serialize } from "../helpers";
+import { fixtureExecutor, manifest, propsOf, seconds, serialize } from "../helpers";
 
 describe("structure on free and sequence tracks", () => {
   it("adds a clip on a free track by start and refuses the wrong placement form", () => {
@@ -149,7 +149,7 @@ describe("structure on free and sequence tracks", () => {
     expect(s.tracks.map((t) => t.id)).toEqual(["main", "main2", "overlays", "music", "mc"]);
     expect(seconds(s.items.get("d1"))).toMatchObject({ track: "main2", start: 0 });
     expect(s.items.get("c3_main2")?.track).toBe("main2");
-    expect(s.items.get("main2")?.props.name).toBe("Main Copy");
+    expect(propsOf(s.items.get("main2"))?.name).toBe("Main Copy");
     expect(s.errors).toEqual([]);
   });
 

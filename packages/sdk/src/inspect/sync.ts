@@ -1,9 +1,11 @@
 // The music against the picture, as data: the music the timeline plays and its beats, every moment of the video in
 // one sorted list, and how far each cut and each start is from its nearest beat. Read from the resolved timeline
 // alone, so anything that cannot hear can still tell whether an edit is on the music.
-import { kindsWhere, nearestFrame } from "@uberscene/kit/schema";
 
-import { placed } from "../elements/placement";
+import { isBetween, kindsWhere, nearestFrame } from "@uberscene/kit/schema";
+
+import { isCue } from "../elements";
+import { hasProp, placed } from "../elements/placement";
 import { lookupAsset } from "../manifest/types";
 import type { Placement, ResolvedState } from "../resolve/resolve";
 import { endSeconds, startSeconds } from "../time";
@@ -40,8 +42,8 @@ export interface EventRow {
   readonly nearestBeat?: NearestBeat;
 }
 
-/** Elements that start and end without being a moment of their own: cues follow the words, cuts have their kind. */
-const NO_EDGES = new Set(["caption", "marker", "transition"]);
+/** Elements that start and end without being a moment of their own: cues follow the words. A transition's cut has its kind. */
+const NO_EDGES = new Set(["marker"]);
 
 /** Elements whose start shows on screen: what a viewer sees change. */
 const SEEN = new Set(kindsWhere((kind) => kind.timed && (kind.plane === "canvas" || kind.plane === "dom")));
@@ -124,7 +126,7 @@ export function timelineEvents(state: ResolvedState, options: EventOptions = {})
       });
       continue;
     }
-    if (NO_EDGES.has(e.kind) || !(e.end > e.start)) continue;
+    if (NO_EDGES.has(e.kind) || isCue(e.kind) || isBetween(e.kind) || !(e.end > e.start)) continue;
     out.push({ time: e.start, frame: e.startFrame, kind: "start", of: e.id, label: e.kind, ...near(e.start) });
     out.push({ time: e.end, frame: e.endFrame, kind: "end", of: e.id, label: e.kind, ...near(e.end) });
   }
@@ -205,6 +207,12 @@ export interface SyncReport {
 
 const isBeatRef = (at: unknown): boolean => typeof at === "string" && at.startsWith("beat:");
 
+/** The moment a length written `{ until, at }` or `{ match, at }` ends at, where an element's length is written so. */
+function atOf(p: Placement): unknown {
+  const duration: unknown = hasProp(p, "duration") ? p.props.duration : undefined;
+  return typeof duration === "object" && duration !== null && "at" in duration ? duration.at : undefined;
+}
+
 /**
  * How the picture sits on the music: each cut and each start on screen with its nearest beat and its distance from
  * it, the ones that miss a beat by a little (`near-beat`), and music that stops between beats with no fade
@@ -242,7 +250,7 @@ export function syncReport(state: ResolvedState): SyncReport {
       ...(cut ? { from: cut.from } : {}),
       beat,
       status: off <= frameMs + 0.5 ? "on" : off <= (m.beatSeconds * 1000) / 4 ? "near" : "off",
-      anchored: isBeatRef(p.props.at) || isBeatRef((p.props.duration as { at?: unknown } | undefined)?.at),
+      anchored: isBeatRef(hasProp(p, "at") ? p.props.at : undefined) || isBeatRef(atOf(p)),
     });
   }
   points.sort((a, b) => a.time - b.time);
@@ -268,7 +276,7 @@ export function syncReport(state: ResolvedState): SyncReport {
     const p = state.items.get(m.clip);
     const asset = lookupAsset(state.manifest, m.asset);
     if (!p?.source || !asset?.beats) continue;
-    const fade = (p.props.fade as { out?: number } | undefined)?.out ?? 0;
+    const fade = (hasProp(p, "fade") ? p.props.fade?.out : undefined) ?? 0;
     if (fade >= 0.2) continue;
     // The edges of the asset's beats, in its own seconds; the clip's last source second against them.
     const edges = [...asset.beats.map((b) => b.start), asset.beats[asset.beats.length - 1]?.end ?? 0];

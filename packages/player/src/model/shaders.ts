@@ -14,6 +14,7 @@ import { lengthSeconds, type Placement, type ResolvedState } from "@uberscene/sd
 
 import { cssPasses } from "./css-passes";
 import { childFilter, paramsAt } from "./effects";
+import { looseProps } from "./props";
 import type { TransitionRole } from "./visible";
 
 /** One shader effect to run over an element's picture, with its params at this moment. */
@@ -191,15 +192,16 @@ function cssOnly(state: ResolvedState, children: readonly Placement[], elementId
 /** The side of a shader transition this clip plays (the file's own, or the kit's), or undefined for one drawn without a shader. */
 export function transitionPass(state: ResolvedState, role: TransitionRole): TransitionPass | undefined {
   const x = role.placement;
-  const own = shaderFor(state.shaders, "transition", x.props.type);
-  const def = own ?? builtInTransition(x.props.type);
+  const props = looseProps(x);
+  const own = shaderFor(state.shaders, "transition", props.type);
+  const def = own ?? builtInTransition(props.type);
   if (!def) return undefined;
   return {
     id: x.id,
     name: def.name,
     ...(own ? {} : { builtIn: true as const }),
     source: def.passes[0] as string,
-    params: (x.props.params ?? {}) as Readonly<Record<string, unknown>>,
+    params: (props.params ?? {}) as Readonly<Record<string, unknown>>,
     uniforms: def.uniforms,
     progress: role.progress,
     time: role.progress * lengthSeconds(x),

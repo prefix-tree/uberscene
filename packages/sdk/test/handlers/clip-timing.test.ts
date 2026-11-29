@@ -33,6 +33,70 @@ describe("clip timing", () => {
     expect(bad.errors?.[0]?.code).toBe("OUT_OF_BOUNDS");
   });
 
+  it.each([
+    { edge: "in", value: "word:3", end: 24, next: 26 },
+    { edge: "out", value: 7, end: 27, next: 29 },
+  ] as const)("ripple trims the $edge edge, preserving the gap and anchors", ({ edge, value, end, next }) => {
+    const exec = fixtureExecutor();
+    expect(
+      exec.execute({
+        type: "clip/add",
+        params: { id: "first", trackId: "music", src: "asset:interview", place: { start: 20 }, in: 0, out: 6 },
+      }).ok,
+    ).toBe(true);
+    expect(
+      exec.execute({
+        type: "clip/add",
+        params: { id: "next", trackId: "music", src: "asset:city", place: { start: 28 }, in: 0, out: 2 },
+      }).ok,
+    ).toBe(true);
+    expect(
+      exec.execute({
+        type: "clip/add",
+        params: { id: "anchored", trackId: "music", src: "asset:city", place: { anchor: "next", offset: 0.5 }, out: 1 },
+      }).ok,
+    ).toBe(true);
+    const before = serialize(exec.state());
+    const startOf = (id: string) => exec.state().items.get(id)?.range.start.toSeconds();
+
+    expect(exec.execute({ type: "clip/rippleTrim", params: { id: "first", edge, value } }).ok).toBe(true);
+    expect(seconds(exec.state().items.get("first"))).toMatchObject({ start: 20, end });
+    expect(startOf("next")).toBe(next);
+    expect(startOf("anchored")).toBe(next + 0.5);
+    expect(startOf("a1")).toBe(0);
+    expect(startOf("c3")).toBe(10);
+    const after = serialize(exec.state());
+    expect(exec.undo()?.ok).toBe(true);
+    expect(serialize(exec.state())).toEqual(before);
+    expect(exec.redo()?.ok).toBe(true);
+    expect(serialize(exec.state())).toEqual(after);
+  });
+
+  it("ripple trims a sequence exactly like a plain trim", () => {
+    const ripple = fixtureExecutor();
+    const plain = fixtureExecutor();
+    const before = serialize(ripple.state());
+    const params = { id: "c2", edge: "out", value: 4.4 } as const;
+    expect(ripple.execute({ type: "clip/rippleTrim", params }).ok).toBe(true);
+    expect(plain.execute({ type: "clip/trim", params }).ok).toBe(true);
+    expect(serialize(ripple.state())).toEqual(serialize(plain.state()));
+    expect(ripple.undo()?.ok).toBe(true);
+    expect(serialize(ripple.state())).toEqual(before);
+  });
+
+  it("can undo a ripple trim without rewriting the trimmed element's locked start", () => {
+    const index = buildSourceIndex(
+      fixtureText.replace('id="a1" src="asset:bed" start={0}', 'id="a1" src="asset:bed" start={1 - 1}'),
+    );
+    const exec = new Executor({ tree: collectModule(sample, {}, { index }), manifest, now: () => 0 });
+    const before = serialize(exec.state());
+    expect(exec.state().items.get("a1")?.lockedProps).toContain("start");
+    expect(exec.execute({ type: "clip/rippleTrim", params: { id: "a1", edge: "out", value: 3 } }).ok).toBe(true);
+    expect(exec.state().items.get("a1")?.range.end.toSeconds()).toBe(3);
+    expect(exec.undo()?.ok).toBe(true);
+    expect(serialize(exec.state())).toEqual(before);
+  });
+
   it("splits with speed and children, then merges back", () => {
     const exec = fixtureExecutor();
     const before = serialize(exec.state());

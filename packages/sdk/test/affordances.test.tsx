@@ -13,7 +13,9 @@ import {
 } from "@uberscene/sdk";
 
 import { registerHandler } from "../src/actions/registry";
-import { fixtureExecutor, manifest, serialize } from "./helpers";
+import { SAMPLE, sampleFile } from "./conformance/sample";
+import { executorFor } from "./editing/corpus";
+import { fixtureExecutor, manifest, propsOf, serialize } from "./helpers";
 
 describe("Executor.can", () => {
   it("answers yes for an edit execute would take, and changes nothing", () => {
@@ -61,11 +63,11 @@ describe("Executor.can", () => {
     exec.can({ type: "audio/setVolume", params: { id: "a1", volume: 0.9 } });
     const r = exec.execute({ type: "audio/setVolume", params: { id: "a1", volume: 0.5 } });
     expect(r.ok).toBe(true);
-    expect(exec.state().items.get("a1")?.props.volume).toBe(0.5);
+    expect(propsOf(exec.state().items.get("a1"))?.volume).toBe(0.5);
     // The trim asked about was never made.
     expect(exec.state().items.get("c2")?.range.end.toSeconds()).toBe(9);
     expect(exec.undo()?.ok).toBe(true);
-    expect(exec.state().items.get("a1")?.props.volume).toBe(0.2);
+    expect(propsOf(exec.state().items.get("a1"))?.volume).toBe(0.2);
   });
 
   it("asked after an edit, it answers against that edit's state", () => {
@@ -74,7 +76,7 @@ describe("Executor.can", () => {
     const after = exec.state();
     expect(exec.can({ type: "audio/setVolume", params: { id: "a1", volume: 9 } }).ok).toBe(false);
     expect(exec.state()).toBe(after);
-    expect(exec.state().items.get("a1")?.props.volume).toBe(0.5);
+    expect(propsOf(exec.state().items.get("a1"))?.volume).toBe(0.5);
   });
 });
 
@@ -90,6 +92,20 @@ describe("affordances", () => {
     // Not a title, a mask or a transition.
     for (const type of ["text/setContent", "mask/update", "transition/update", "layer/setProps"])
       expect(a?.actions).not.toContain(type);
+  });
+
+  it("of an edit that sets props: only where its own test says, as well as where its props are", () => {
+    const exec = fixtureExecutor();
+    const plain = affordances(exec.state(), "c2")?.actions ?? [];
+    // A clip with no effects has none to remove or reorder, and no keys to move.
+    for (const type of ["effect/remove", "effect/toggle", "effect/update", "effect/setOrder", "key/move", "key/remove"])
+      expect(plain).not.toContain(type);
+    expect(plain).toContain("effect/add");
+    exec.execute({ type: "effect/add", params: { id: "c2", effect: { type: "blur", radius: 2 } } });
+    exec.execute({ type: "key/add", params: { id: "c2", path: "transform.opacity", at: 0.5, value: 0.5 } });
+    const after = affordances(exec.state(), "c2")?.actions ?? [];
+    for (const type of ["effect/remove", "effect/toggle", "effect/update", "key/move", "key/remove"])
+      expect(after).toContain(type);
   });
 
   it("of an element on a locked track: none of the edits that check the lock", () => {
@@ -157,5 +173,27 @@ export default function Video({ closeOut }: z.infer<typeof schema>) {
 
   it("of nothing: undefined", () => {
     expect(affordances(fixtureExecutor().state(), "nope")).toBeUndefined();
+  });
+});
+
+// An edit is offered only where the kind's schema has a place for what it writes. These were offered on kinds that
+// refused them when run, and the conformance suite recorded each as refused instead of failing.
+describe("affordances, on each kind's sample: an edit is offered only where it can change the element", () => {
+  const offered = (kind: Parameters<typeof sampleFile>[0]) =>
+    affordances(executorFor(sampleFile(kind)).state(), SAMPLE)?.actions ?? [];
+
+  it.each([
+    // Effects of its own: a captions element has none.
+    ["effect/add", ["clip", "title"], ["captions"]],
+    ["effect/setStack", ["clip", "title"], ["captions"]],
+    // A length of its own: a captions element and a multicam take theirs from what they hold.
+    ["clip/trimToPlayhead", ["clip", "gap", "transition"], ["captions", "multicam"]],
+    // Where a transition stands is the clips' either side of it to say.
+    ["clip/move", ["clip"], ["transition"]],
+    // A sound's level and pan take keys and no generator.
+    ["generator/set", ["title", "shape"], ["audio"]],
+  ] as const)("%s: on %j, not on %j", (type, on, off) => {
+    for (const kind of on) expect(offered(kind), kind).toContain(type);
+    for (const kind of off) expect(offered(kind), kind).not.toContain(type);
   });
 });

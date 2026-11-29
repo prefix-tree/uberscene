@@ -1,4 +1,4 @@
-import { type Placement, type ResolvedState, resolveScene, type SceneFn } from "@uberscene/sdk/resolver";
+import { hasProp, type Placement, type ResolvedState, resolveScene, type SceneFn } from "@uberscene/sdk/resolver";
 
 import type { ResolveNested } from "./model/frame-plan";
 
@@ -10,7 +10,7 @@ import type { ResolveNested } from "./model/frame-plan";
 export function makeNestedResolver(parent: () => ResolvedState): ResolveNested {
   const cache = new WeakMap<object, ResolvedState>();
   return (p: Placement) => {
-    const of = p.props.of;
+    const of = hasProp(p, "of") ? p.props.of : undefined;
     if (typeof of !== "function") return null;
     const hit = cache.get(of as object);
     if (hit) return hit;

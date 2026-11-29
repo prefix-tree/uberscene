@@ -15,6 +15,7 @@ import {
   tidySeconds,
 } from "@uberscene/kit/schema";
 
+import { placed } from "../elements/placement";
 import type { Json } from "../patches/types";
 import { dependentsOf } from "../resolve/dependents";
 import { followOf } from "../resolve/follow";
@@ -96,7 +97,7 @@ const REPAIRS = [
   {
     // A length that follows what goes becomes the seconds it was.
     refs: ["match", "until"],
-    when: ["element"],
+    when: ["element", "trackItems"],
     repair: (edges, removal) => {
       const dropped = leftWithNothing(removal);
       const out: ActionInput[] = [];
@@ -110,12 +111,12 @@ const REPAIRS = [
   {
     // An overlay that followed it follows what it followed, or nothing, and stays where it was drawn.
     refs: ["follow"],
-    when: ["element"],
+    when: ["element", "trackItems"],
     repair: (edges, removal) => {
       const dropped = leftWithNothing(removal);
       return edges
         .filter((edge) => !dropped.has(edge.from))
-        .map((edge) => unfollow(edge.from, removal.id, removal.before));
+        .map((edge) => unfollow(edge.from, edge.to, removal.before));
     },
   },
   {
@@ -136,6 +137,23 @@ const REPAIRS = [
         const room = Time.max(Time.ZERO, prev.range.duration.minus(p.range.duration));
         const offset = S(Time.min(room, Time.max(Time.ZERO, p.range.start.minus(prev.range.start))));
         out.push(setProps(edge.from, { anchor: prev.id, at: undefined, offset }));
+      }
+      return out;
+    },
+  },
+  {
+    // What starts from an element of a track that goes, from another track, stays where it was: its start is written
+    // in place of the anchor.
+    refs: ["anchor"],
+    when: ["trackItems"],
+    repair: (edges, removal) => {
+      const out: ActionInput[] = [];
+      for (const edge of edges) {
+        const p = removal.before.items.get(edge.from);
+        if (p)
+          out.push(
+            setProps(edge.from, { anchor: undefined, at: undefined, offset: undefined, start: S(p.range.start) }),
+          );
       }
       return out;
     },
@@ -269,8 +287,9 @@ function linkAsWritten(holder: string, path: string, before: ResolvedState): Jso
   const base = `${holder}.${path}.link`;
   const keys: CurveKey[] = [];
   for (let i = 0; before.items.has(`${base}.${i}`); i++) {
-    const k = before.items.get(`${base}.${i}`) as Placement;
-    keys.push({ at: Number(k.props.at), value: k.props.value, easing: k.props.easing as string | undefined });
+    // The resolver writes each key of a link itself, with props a key's schema takes.
+    const k = placed(before.items.get(`${base}.${i}`), "keyframe");
+    if (k) keys.push({ at: k.props.at, value: k.props.value, easing: k.props.easing });
   }
   if (keys.length === 0) return undefined;
   keys.sort((a, b) => a.at - b.at);
@@ -286,7 +305,7 @@ function linkAsWritten(holder: string, path: string, before: ResolvedState): Jso
     ...(k.easing !== undefined && k.easing !== "linear" ? { easing: k.easing } : {}),
   }));
   const over: Json = constant ? (kept[0]?.value as Json) : list;
-  const g = before.items.get(`${base}.generator`)?.props;
+  const g = placed(before.items.get(`${base}.generator`), "generator")?.props;
   if (g?.type === "wiggle")
     return {
       type: "wiggle",

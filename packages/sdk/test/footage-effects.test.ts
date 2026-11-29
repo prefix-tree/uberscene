@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { builtInShader } from "@uberscene/kit/schema";
 import { collectModule, loadModule, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const manifest = { assets: { city: { id: "city", kind: "video" as const, duration: 10 } } };
 const stateOf = (effects: string) =>
   resolve(
@@ -21,7 +23,7 @@ describe("the footage effects", () => {
       { type: "zoomBlur" },
       { type: "chromaticAberration", radial: true }`);
     expect(state.errors).toEqual([]);
-    const params = (n: number) => state.items.get(`c.effects.${n}`)?.props.params;
+    const params = (n: number) => propsOf(state.items.get(`c.effects.${n}`))?.params;
     expect(params(0)).toEqual({ color: "#00ff00", tolerance: 0.3, softness: 0.1, spill: 0.5 });
     expect(params(1)).toEqual({ box: [0.1, 0.1, 0.3, 0.3], radius: 7, feather: 10, roundness: 0, inverted: false });
     expect(params(2)).toEqual({ topLeft: [0.1, 0.1], topRight: [1, 0], bottomRight: [1, 1], bottomLeft: [0, 1] });

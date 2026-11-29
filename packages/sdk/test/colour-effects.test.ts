@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { builtInShader, monotoneCurve } from "@uberscene/kit/schema";
 import { collectModule, loadModule, resolve } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const manifest = { assets: { city: { id: "city", kind: "video" as const, duration: 10 } } };
 const stateOf = (effects: string) =>
   resolve(
@@ -70,7 +72,7 @@ describe("the colour effects", () => {
       { type: "duotone" },
       { type: "curves", rgb: [[0, 0], [0.5, 0.6], [1, 1]] }`);
     expect(state.errors).toEqual([]);
-    const params = (n: number) => state.items.get(`c.effects.${n}`)?.props.params;
+    const params = (n: number) => propsOf(state.items.get(`c.effects.${n}`))?.params;
     expect(params(0)).toEqual({ stops: 0 });
     expect(params(1)).toEqual({ amount: 0.5 });
     expect(params(2)).toEqual({ temperature: 0.2, tint: 0 });
@@ -93,7 +95,7 @@ describe("the colour effects", () => {
     const state = stateOf(`{ type: "recolor" },
       { type: "recolor", from: "#d02030", to: [{ at: 0, value: "#d02030" }, { at: 1, value: "#2f9e4f" }], amount: [{ at: 0, value: 0 }, { at: 0.4, value: 1 }] },
       { type: "recolor", tolerance: 0.7, to: "green" }`);
-    const params = (n: number) => state.items.get(`c.effects.${n}`)?.props.params;
+    const params = (n: number) => propsOf(state.items.get(`c.effects.${n}`))?.params;
     expect(params(0)).toEqual({ from: "#c4202b", to: "#2f9e4f", tolerance: 0.06, softness: 0.05, amount: 1 });
     expect(params(1)).toMatchObject({ from: "#d02030", tolerance: 0.06 });
     expect([...state.items.keys()].filter((id) => id.startsWith("c.effects.1."))).toEqual([

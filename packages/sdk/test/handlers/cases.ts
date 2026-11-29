@@ -107,6 +107,7 @@ export const CASES: Partial<Record<ActionType, ActionInput>> = {
   },
   "clip/move": { type: "clip/move", params: { id: "c3", place: { after: "n1" } } },
   "clip/trim": { type: "clip/trim", params: { id: "c2", edge: "out", value: 4.4 } },
+  "clip/rippleTrim": { type: "clip/rippleTrim", params: { id: "c2", edge: "out", value: 4.4 } },
   "clip/split": { type: "clip/split", params: { id: "c3", at: 11, newId: "c3_b" } },
   "clip/merge": {
     type: "clip/merge",

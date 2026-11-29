@@ -4,6 +4,7 @@ import {
   endTicks,
   type FreezeHold,
   freezeHoldsOf,
+  hasProp,
   lookupAsset,
   type Placement,
   type RampKey,
@@ -19,8 +20,11 @@ import {
 } from "@uberscene/sdk/resolver";
 
 import { AUDIO_CHUNK_S, DUCK_ATTACK_S, DUCK_RELEASE_S, ENVELOPE_STEP_S } from "../constants";
+import { elementSound } from "../elements";
 import type { ResolveNested } from "./frame-plan";
 import { keyframedValue } from "./keyframes";
+import { looseProps } from "./props";
+import { playsBackwards } from "./time";
 
 /** A gain breakpoint in composition seconds. */
 export type GainPoint = readonly [t: number, value: number];
@@ -62,15 +66,16 @@ export function buildAudioPlan(
       // A sound whose props did not parse is not played, as an element is not drawn: its level is not a number to read.
       if (!capabilitiesOf(p.kind).audio || !p.parsed) continue;
       if (endTicks(p) <= secondsToTicks(from) || startTicks(p) >= secondsToTicks(to)) continue;
-      if (p.kind === "nested") {
-        out.push(...nestedOccurrences(state, p, track, from, to, resolveNested));
+      const sound = elementSound(p);
+      if (sound) {
+        out.push(...sound.occurrences({ state, track, from, to, resolveNested }));
         continue;
       }
       const src = p.source;
       if (!src || src.out <= src.in) continue;
       const asset = lookupAsset(state.manifest, src.asset);
       if (!asset || asset.kind === "image" || (asset.kind === "video" && !asset.audio)) continue;
-      const reverse = p.props.reverse === true;
+      const reverse = playsBackwards(p);
       const envelope = buildGainEnvelope(p, track, state, startSeconds(p), endSeconds(p));
       const children = p.children.map((id) => state.items.get(id)).filter((c): c is Placement => c !== undefined);
       const pan = panEnvelope(p, children);
@@ -173,44 +178,6 @@ function rateEnvelope(keys: readonly RampKey[], u1: number, u2: number): GainPoi
   return [...times].sort((x, y) => x - y).map((u) => [u, round(rampSpeed(keys, u))] as const);
 }
 
-function nestedOccurrences(
-  state: ResolvedState,
-  p: Placement,
-  track: ResolvedTrack,
-  from: number,
-  to: number,
-  resolveNested: ResolveNested | undefined,
-): AudioOccurrence[] {
-  const inner = resolveNested?.(p);
-  const src = p.source;
-  if (!inner || !src) return [];
-  // shortcut: a nested placement plays at its constant speed, its own speed keys and freezes are ignored; map through rampInverse/freezeShift if nested ramps are wanted.
-  const toInner = (t: number): number => src.in + secondsSinceStart(p, t) * src.speed;
-  const toOuter = (t: number): number => startSeconds(p) + (t - src.in) / src.speed;
-  const outerEnvelope = buildGainEnvelope(p, track, state, startSeconds(p), endSeconds(p));
-  return buildAudioPlan(
-    inner,
-    toInner(Math.max(from, startSeconds(p))),
-    toInner(Math.min(to, endSeconds(p))),
-    resolveNested,
-  )
-    .map((o) => {
-      const compStart = Math.max(startSeconds(p), toOuter(o.compStart));
-      const compEnd = Math.min(endSeconds(p), toOuter(o.compEnd));
-      const inner = o.gain.map(([t, v]) => [toOuter(t), v] as const);
-      return {
-        ...o,
-        id: `${p.id}/${o.id}`,
-        compStart,
-        compEnd,
-        speed: o.speed * src.speed,
-        ...(o.rate ? { rate: o.rate.map(([t, v]) => [round(toOuter(t)), v * src.speed] as const) } : {}),
-        gain: multiplyEnvelopes([inner, outerEnvelope], compStart, compEnd),
-      };
-    })
-    .filter((o) => o.compEnd > o.compStart);
-}
-
 type Factor = (t: number) => number;
 
 /**
@@ -227,7 +194,8 @@ export function buildGainEnvelope(
   winTo: number,
 ): GainPoint[] {
   const children = p.children.map((id) => state.items.get(id)).filter((c): c is Placement => c !== undefined);
-  const volume = typeof p.props.volume === "number" ? p.props.volume : 1;
+  const written = hasProp(p, "volume") ? p.props.volume : undefined;
+  const volume = typeof written === "number" ? written : 1;
   const factors: Factor[] = [];
   const breaks = new Set<number>([winFrom, winTo]);
   const ramps: [number, number][] = [];
@@ -235,14 +203,14 @@ export function buildGainEnvelope(
   const kfs = children.filter((c) => c.kind === "keyframe" && c.props.property === "audio.volume");
   if (kfs.length > 0) {
     factors.push((t) => Number(keyframedValue(children, "audio.volume", secondsSinceStart(p, t), volume)));
-    const ats = kfs.map((k) => startSeconds(p) + Number(k.props.at ?? 0)).sort((a, b) => a - b);
+    const ats = kfs.map((k) => startSeconds(p) + Number(looseProps(k).at ?? 0)).sort((a, b) => a - b);
     ats.forEach((at) => breaks.add(at));
     for (let i = 0; i < ats.length - 1; i++) ramps.push([ats[i]!, ats[i + 1]!]);
   } else {
     factors.push(() => volume);
   }
 
-  const fade = p.props.fade as { in?: number; out?: number } | undefined;
+  const fade = hasProp(p, "fade") ? p.props.fade : undefined;
   if (fade?.in && fade.in > 0) {
     const a = startSeconds(p),
       b = startSeconds(p) + fade.in;
@@ -258,7 +226,7 @@ export function buildGainEnvelope(
     breaks.add(b);
   }
 
-  const duck = p.props.duck as { under: string; to: number; attack?: number; release?: number } | undefined;
+  const duck = hasProp(p, "duck") ? p.props.duck : undefined;
   if (duck) {
     const attack = duck.attack ?? DUCK_ATTACK_S,
       release = duck.release ?? DUCK_RELEASE_S;
@@ -322,13 +290,14 @@ export function duckIntervals(state: ResolvedState, under: string, exceptId: str
 }
 
 function hasSound(state: ResolvedState, p: Placement): boolean {
-  if (p.kind === "nested") return true;
+  const sound = elementSound(p);
+  if (sound) return sound.heard(state);
   const asset = p.source ? lookupAsset(state.manifest, p.source.asset) : null;
   return (
     asset !== null &&
     asset.kind !== "image" &&
     (asset.kind === "audio" || asset.audio !== undefined) &&
-    p.props.volume !== 0
+    !(hasProp(p, "volume") && p.props.volume === 0)
   );
 }
 
@@ -336,7 +305,7 @@ function hasSound(state: ResolvedState, p: Placement): boolean {
 function panEnvelope(p: Placement, children: readonly Placement[]): GainPoint[] | undefined {
   const ats = children
     .filter((c) => c.kind === "keyframe" && c.props.property === "audio.pan")
-    .map((k) => Number(k.props.at ?? 0))
+    .map((k) => Number(looseProps(k).at ?? 0))
     .sort((a, b) => a - b);
   if (ats.length > 0) {
     const rels = new Set(ats);
@@ -365,7 +334,7 @@ export function envelopeAt(pts: readonly (readonly [number, number])[], t: numbe
   return last[1];
 }
 
-function multiplyEnvelopes(envs: readonly (readonly GainPoint[])[], from: number, to: number): GainPoint[] {
+export function multiplyEnvelopes(envs: readonly (readonly GainPoint[])[], from: number, to: number): GainPoint[] {
   const times = new Set<number>([from, to]);
   for (const e of envs) for (const [t] of e) if (t >= from && t <= to) times.add(t);
   return [...times]
@@ -373,6 +342,7 @@ function multiplyEnvelopes(envs: readonly (readonly GainPoint[])[], from: number
     .map((t) => [round(t), round(envs.reduce((acc, e) => acc * (e.length ? envelopeAt(e, t) : 1), 1))] as const);
 }
 
-function round(v: number): number {
+/** Seconds kept to the microsecond, so a ramp's points do not drift by float noise. */
+export function round(v: number): number {
   return Math.round(v * 1e6) / 1e6;
 }

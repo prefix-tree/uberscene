@@ -5,9 +5,20 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { type AssetManifest, collectModule, gatherLocalFiles, lint, loadModule, resolve } from "@uberscene/sdk";
+import {
+  type AssetManifest,
+  collectModule,
+  gatherLocalFiles,
+  lint,
+  loadModule,
+  type Placement,
+  resolve,
+} from "@uberscene/sdk";
 
 import { MOTION_CARDS } from "../motion-cards";
+
+/** A placement's props as values of no known type, which the test reads as the resolver wrote them. */
+const propsOf = (p: Placement | undefined): Readonly<Record<string, unknown>> => p?.props ?? {};
 
 const root = join(import.meta.dirname, "..");
 const manifest = JSON.parse(readFileSync(join(root, "uberscene.json"), "utf8")) as AssetManifest;
@@ -98,7 +109,9 @@ it("keeps the coffee film's block as the bundled block", () => {
 it("plays only the four reference coffee clips in the coffee film", () => {
   const source = readFileSync(join(root, "coffee.tsx"), "utf8");
   const state = resolve(collectModule(load(source) as never, {}), manifest);
-  const footage = new Set([...state.items.values()].filter((p) => p.kind === "clip").map((p) => String(p.props.src)));
+  const footage = new Set(
+    [...state.items.values()].filter((p) => p.kind === "clip").map((p) => String(propsOf(p).src)),
+  );
   expect([...footage].sort()).toEqual(["asset:coffee", "asset:coffeeWide", "asset:espresso", "asset:redCup"]);
 });
 

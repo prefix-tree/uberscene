@@ -11,6 +11,8 @@ import {
   resolve,
 } from "@uberscene/sdk";
 
+import { propsOf } from "./helpers";
+
 const manifest = { assets: {} };
 
 const text = `import { Composition, Motion, Three, Track } from "@uberscene/kit";
@@ -43,7 +45,7 @@ describe("<Three> and <Motion>", () => {
       camera: { position: [0, 0, 5], fov: 40 },
       background: "#101010",
     });
-    expect(typeof cube.props.setup).toBe("function");
+    expect(typeof propsOf(cube).setup).toBe("function");
     expect(cube.interior).toBeUndefined();
     expect(state.items.get("headline")!.props).toMatchObject({
       engine: "motion",

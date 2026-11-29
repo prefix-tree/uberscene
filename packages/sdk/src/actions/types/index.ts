@@ -157,6 +157,11 @@ export interface ClipActions {
    */
   "clip/trim": { id: Id; edge: "in" | "out"; value: TimeRef };
   /**
+   * Trims like clip/trim on a sequence. On a free track it keeps the element's start and shifts later elements by
+   * the change in duration. Anchors follow their targets. Undo restores the trim and the starts it shifted.
+   */
+  "clip/rippleTrim": { id: Id; edge: "in" | "out"; value: TimeRef };
+  /**
    * Cuts an element in two at timeline time `at`; the right half gets `newId`, and keyframes, speed keys and freezes go
    * to the half they fall in. Titles at a word of the right half, anchors on the element's end, lengths until it ends
    * and a transition on its out edge move to `newId`.
