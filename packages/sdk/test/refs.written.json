@@ -223,6 +223,7 @@
   "examples/showcase/guide/motion-blur.tsx": [],
   "examples/showcase/guide/shader-effect.tsx": [],
   "examples/showcase/guide/shader-transition.tsx": [],
+  "examples/showcase/guide/shape-curves.tsx": [],
   "examples/showcase/guide/shape-keys.tsx": [],
   "examples/showcase/guide/title-effect.tsx": [],
   "examples/showcase/guide/white-balance.tsx": [],

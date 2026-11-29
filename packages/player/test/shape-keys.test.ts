@@ -75,6 +75,41 @@ describe("a polygon whose points are keyed", () => {
   });
 });
 
+describe("a curved path", () => {
+  const curve = `{ x: 0, y: 0.5, handleOut: { x: 0.25, y: 0 } }, { x: 1, y: 0.5, handleIn: { x: 0.75, y: 1 } }`;
+
+  it("draws a cubic where a point has a handle, open unless closed", () => {
+    const open = load(file(`type="path" width={100} height={100} points={[${curve}]}`));
+    expect(open.errors).toEqual([]);
+    expect(drawn(open, 0).prepared.markup).toContain('d="M0 50 C25 0 75 100 100 50"');
+    const closed = load(file(`type="path" closed width={100} height={100} points={[${curve}]}`));
+    expect(drawn(closed, 0).prepared.markup).toContain('d="M0 50 C25 0 75 100 100 50 Z"');
+  });
+
+  it("draws straight points as it always did", () => {
+    const state = load(file(`type="path" width={100} height={100} points={[{ x: 0, y: 0 }, { x: 1, y: 1 }]}`));
+    expect(drawn(state, 0).prepared.markup).toContain('d="M0 0 L100 100"');
+  });
+
+  it("curves a polygon with a handle, closing through the first point's handle", () => {
+    const state = load(
+      file(`type="polygon" width={100} height={100}
+        points={[{ x: 0, y: 0, handleIn: { x: 0, y: 1 } }, { x: 1, y: 0 }, { x: 1, y: 1 }]}`),
+    );
+    expect(drawn(state, 0).prepared.markup).toContain('d="M0 0 L100 0 L100 100 C100 100 0 100 0 0 Z"');
+  });
+
+  it("morphs its handles between keys of one count", () => {
+    const state = load(
+      file(`type="path" width={100} height={100} points={[
+        { at: 0, value: [{ x: 0, y: 0.5, handleOut: { x: 0.5, y: 0 } }, { x: 1, y: 0.5 }] },
+        { at: 2, value: [{ x: 0, y: 0.5, handleOut: { x: 0.5, y: 1 } }, { x: 1, y: 0.5 }] }]}`),
+    );
+    expect(state.errors).toEqual([]);
+    expect(drawn(state, 1).prepared.markup).toContain('d="M0 50 C50 50 100 50 100 50"');
+  });
+});
+
 describe("a shape with no keys", () => {
   it("draws as written", () => {
     const state = load(file(`type="ellipse" width={120} height={80} fill="#00ff00"`));

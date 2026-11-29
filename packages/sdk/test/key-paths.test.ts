@@ -127,7 +127,7 @@ describe("the key paths read from the schemas", () => {
     );
     expect(problem("points", [{ x: 0, y: 0 }])).toBeNull();
     expect(problem("points", [{ x: 0 }])).toBe(
-      "a key on points is a list of points, each { x, y } as fractions of the box",
+      "a key on points is a list of points, each { x, y } as fractions of the box, with optional handleIn and handleOut",
     );
     expect(problem("stroke.thickness", 0)).toBeNull();
     expect(problem("stroke.thickness", -1)).toBe("a key on stroke.thickness is a number of pixels, 0 or more");

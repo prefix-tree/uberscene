@@ -223,7 +223,7 @@ export interface CurveKey {
 
 /**
  * How the values of a curve move between two keys: `number` (numbers, and lists of numbers of one length), `color`
- * (CSS colours, through OKLab) or `points` (lists of `{ x, y }` of one length, point by point). Anything a kind cannot
+ * (CSS colours, through OKLab) or `points` (lists of `{ x, y }` of one length, point by point, bezier handles too). Anything a kind cannot
  * read steps.
  */
 export type CurveBlend = "number" | "color" | "points";
@@ -265,16 +265,45 @@ export function curveAt(
   return last.value;
 }
 
-/** Two lists of `{ x, y }` of one length, `u` of the way from the first to the second; null for anything else. */
-function pointsBetween(from: unknown, to: unknown, u: number): { x: number; y: number }[] | null {
+interface Vec {
+  readonly x: number;
+  readonly y: number;
+}
+interface PathPoint extends Vec {
+  readonly handleIn?: Vec | undefined;
+  readonly handleOut?: Vec | undefined;
+}
+type MovedPoint = { x: number; y: number; handleIn?: Vec; handleOut?: Vec };
+
+/**
+ * Two lists of `{ x, y }` of one length, `u` of the way from the first to the second; null for anything else. Bezier
+ * handles move too: a handle written on one side only moves from its point, as a missing handle is the point itself.
+ */
+function pointsBetween(from: unknown, to: unknown, u: number): MovedPoint[] | null {
   if (!pointList(from) || !pointList(to) || from.length !== to.length) return null;
-  return from.map((p, i) => ({ x: p.x + (to[i]!.x - p.x) * u, y: p.y + (to[i]!.y - p.y) * u }));
+  const mix = (a: Vec, b: Vec): Vec => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
+  return from.map((p, i) => {
+    const q = to[i]!;
+    const out: MovedPoint = { ...mix(p, q) };
+    if (p.handleIn || q.handleIn) out.handleIn = mix(p.handleIn ?? p, q.handleIn ?? q);
+    if (p.handleOut || q.handleOut) out.handleOut = mix(p.handleOut ?? p, q.handleOut ?? q);
+    return out;
+  });
 }
 
-function pointList(v: unknown): v is readonly { readonly x: number; readonly y: number }[] {
+function isVec(v: unknown): v is Vec {
+  return typeof v === "object" && v !== null && typeof (v as Vec).x === "number" && typeof (v as Vec).y === "number";
+}
+
+function pointList(v: unknown): v is readonly PathPoint[] {
   return (
     Array.isArray(v) &&
-    v.every((p) => typeof p === "object" && p !== null && typeof p.x === "number" && typeof p.y === "number")
+    v.every(
+      (p) =>
+        isVec(p) &&
+        ((p as PathPoint).handleIn === undefined || isVec((p as PathPoint).handleIn)) &&
+        ((p as PathPoint).handleOut === undefined || isVec((p as PathPoint).handleOut)),
+    )
   );
 }
 
