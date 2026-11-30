@@ -73,6 +73,23 @@ A reference (an anchor, a follow, a camera's push) is three things, and the buil
 Its edges, its errors, what depends on its target and the frame cache then come from the graph (`state.refs`).
 Never read a reference from an element's props by hand, and never add a case for one to `dependentsOf`.
 
+## Adding an action
+
+An action is four things, and the checks ask for each:
+
+1. **Its entry** in `ActionMap` (`packages/sdk/src/actions/types/index.ts`): its type and its params.
+2. **Its handler**, written with `define()`, in the handlers object of the file for its area
+   (`packages/sdk/src/actions/handlers/`), or of its kind's folder (`packages/sdk/src/elements/<kind>/actions.ts`) when
+   it is that kind's alone. The key is the action's type. A new file's object is spread into `HANDLERS`
+   (`packages/sdk/src/actions/handlers/index.ts`).
+3. **Its params for the conformance suite** (`packages/sdk/test/conformance/params.ts`), when a kind is offered it.
+4. **Its round trip case** in `CASES` (`packages/sdk/test/handlers/cases.ts`).
+
+`HANDLERS` is typed to hold one handler for every action in `ActionMap`, and `CASES` one case for each. An action with
+no handler, a handler under another action's key, or an action with no case does not compile, and the error names
+what is missing. An action a kind is offered with no params fails the conformance suite, which names `params.ts`. A
+test fails when two handlers objects hold the same action.
+
 ## Time math: never do arithmetic on raw seconds at a boundary
 
 Times are stored as float seconds, and a sequence adds lengths up: `0.1 + 0.2` is `0.30000000000000004`, while frame 9
