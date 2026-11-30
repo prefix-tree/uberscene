@@ -536,7 +536,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit/schema`
 
-438 exports.
+441 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -747,6 +747,9 @@ Every name each entry exports, read from the code. The sections above explain th
 | `layerFramesPending` | function | How many holds are open. |
 | `LayerProps` | type | A layer's props. |
 | `Link` | interface | A value read from another element's. |
+| `LOOP_DIRECTIONS` | const | Which way a loop plays its keys, in CSS's words (`animation-direction`). |
+| `LOOP_MODE_MOVED` | const | What a schema says of a loop written with the `mode` it took before `direction`. |
+| `LoopDirection` | type | One of the four ways a loop plays its keys (`LOOP_DIRECTIONS`). |
 | `MAIN_TRACK_ID` | const | The id of the track made of the clips written straight in a `<Composition>`. |
 | `MAIN_TRACK_KINDS` | const | What may be written straight in a `<Composition>` to make its main track. |
 | `Marker` | const | The `<Marker>` element ([reference](/reference/elements/marker)). |

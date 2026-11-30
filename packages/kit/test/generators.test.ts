@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { generatedValue, generatorSeed, isGenerator, smoothNoise } from "../src/schema";
+import { generatorItemSchema } from "../src/jsx/schemas/children";
+import {
+  frameStartSeconds,
+  generatedValue,
+  generatorSeed,
+  isGenerator,
+  LOOP_MODE_MOVED,
+  schemaFor,
+  smoothNoise,
+} from "../src/schema";
 
 const flat = (v: number) => () => v;
 
@@ -81,16 +90,112 @@ describe("a generated value", () => {
   it("a loop plays its stretch of the base again, or back and forth", () => {
     // The base rises from 0 at 1 s to 10 at 3 s.
     const base = (t: number) => Math.max(0, Math.min(10, (t - 1) * 5));
-    const repeat = { type: "loop", span: [1, 3] } as const;
-    expect(generatedValue(repeat, 0.5, base)).toBe(0);
-    expect(generatedValue(repeat, 2, base)).toBe(5);
-    expect(generatedValue(repeat, 3.5, base)).toBe(2.5);
-    expect(generatedValue(repeat, 5.5, base)).toBe(2.5);
-    const pingpong = { type: "loop", span: [1, 3], mode: "pingpong" } as const;
-    expect(generatedValue(pingpong, 2.5, base)).toBe(7.5);
-    expect(generatedValue(pingpong, 3.5, base)).toBe(7.5);
-    expect(generatedValue(pingpong, 4.5, base)).toBe(2.5);
-    expect(generatedValue(pingpong, 5.5, base)).toBe(2.5);
+    const normal = { type: "loop", span: [1, 3] } as const;
+    expect(generatedValue(normal, 0.5, base)).toBe(0);
+    expect(generatedValue(normal, 2, base)).toBe(5);
+    expect(generatedValue(normal, 3.5, base)).toBe(2.5);
+    expect(generatedValue(normal, 5.5, base)).toBe(2.5);
+    const alternate = { type: "loop", span: [1, 3], direction: "alternate" } as const;
+    expect(generatedValue(alternate, 2.5, base)).toBe(7.5);
+    expect(generatedValue(alternate, 3.5, base)).toBe(7.5);
+    expect(generatedValue(alternate, 4.5, base)).toBe(2.5);
+    expect(generatedValue(alternate, 5.5, base)).toBe(2.5);
+  });
+
+  // Three keys, 0 at 0 s, 10 at 1 s, 40 at 2 s, played over [0, 2]: 30 frames a second, so each pass is 60 frames.
+  const threeKeys = (t: number) => (t <= 0 ? 0 : t <= 1 ? t * 10 : t <= 2 ? 10 + (t - 1) * 30 : 40);
+  const loop = (direction?: "normal" | "reverse" | "alternate" | "alternateReverse", iterationCount?: number) =>
+    ({
+      type: "loop",
+      span: [0, 2],
+      ...(direction ? { direction } : {}),
+      ...(iterationCount !== undefined ? { iterationCount } : {}),
+    }) as const;
+  const at = (g: ReturnType<typeof loop>, frame: number) =>
+    generatedValue(g, frameStartSeconds(frame, rate), threeKeys);
+  const rate = { num: 30, den: 1 };
+
+  it("each direction plays a three-key loop its own way, exact at every pass boundary", () => {
+    // Frame:              0  15    30  45    59                60  75    90  105   120 (the start of the third pass)
+    const frames = [0, 15, 30, 45, 60, 75, 90, 105, 120, 150];
+    const forward = [0, 5, 10, 25, 0, 5, 10, 25, 0, 10];
+    const backward = [40, 25, 10, 5, 40, 25, 10, 5, 40, 10];
+    expect(frames.map((f) => at(loop(), f))).toEqual(forward);
+    expect(frames.map((f) => at(loop("normal"), f))).toEqual(forward);
+    expect(frames.map((f) => at(loop("reverse"), f))).toEqual(backward);
+    // Alternate: forward, then backward from the end, then forward again.
+    expect(frames.map((f) => at(loop("alternate"), f))).toEqual([0, 5, 10, 25, 40, 25, 10, 5, 0, 10]);
+    // Alternate reverse: backward, then forward, then backward again.
+    expect(frames.map((f) => at(loop("alternateReverse"), f))).toEqual([40, 25, 10, 5, 0, 5, 10, 25, 40, 10]);
+    // The frame before a boundary is the last of its pass, never the first of the next.
+    expect(at(loop(), 59)).toBeCloseTo(39, 9);
+    expect(at(loop("reverse"), 59)).toBeCloseTo(1 / 3, 9);
+    expect(at(loop("alternate"), 119)).toBeCloseTo(1 / 3, 9);
+    expect(at(loop("alternateReverse"), 119)).toBeCloseTo(39, 9);
+  });
+
+  it("a loop that starts backward shows its last key before it starts", () => {
+    expect(generatedValue(loop("reverse"), 0, threeKeys)).toBe(40);
+    expect(generatedValue(loop("alternateReverse"), 0, threeKeys)).toBe(40);
+    expect(generatedValue(loop("alternate"), 0, threeKeys)).toBe(0);
+  });
+
+  it("an iteration count holds where the last pass ended", () => {
+    // Two passes take 4 s: from then on each holds the end of its second pass.
+    for (const frame of [120, 121, 150, 600]) {
+      expect(at(loop("normal", 2), frame)).toBe(40);
+      expect(at(loop("reverse", 2), frame)).toBe(0);
+      // Alternate's second pass runs backward, so it ends where it started.
+      expect(at(loop("alternate", 2), frame)).toBe(0);
+      expect(at(loop("alternateReverse", 2), frame)).toBe(40);
+    }
+    // Until then it plays as a loop without one.
+    for (const frame of [0, 15, 45, 60, 90, 119])
+      expect(at(loop("alternate", 2), frame)).toBe(at(loop("alternate"), frame));
+    // A part of a pass: one and a half passes end halfway through the second.
+    expect(at(loop("normal", 1.5), 90)).toBe(10);
+    expect(at(loop("normal", 1.5), 300)).toBe(10);
+    // One pass forward holds the last key.
+    expect(at(loop("normal", 1), 60)).toBe(40);
+  });
+});
+
+describe("a loop as a file writes it", () => {
+  const schema = schemaFor("title", {}) as NonNullable<ReturnType<typeof schemaFor>>;
+  const keys = [
+    { at: 0, value: 0 },
+    { at: 1, value: 30 },
+  ];
+
+  it("takes a direction and an iteration count", () => {
+    const parsed = schema.safeParse({
+      id: "t",
+      transform: { rotation: { type: "loop", keys, direction: "alternateReverse", iterationCount: 3 } },
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("refuses the old mode, naming direction", () => {
+    for (const mode of ["repeat", "pingpong"]) {
+      const parsed = schema.safeParse({ id: "t", transform: { rotation: { type: "loop", keys, mode } } });
+      expect(parsed.success).toBe(false);
+      expect(JSON.stringify(parsed.error?.issues)).toContain("`mode` is now `direction`");
+    }
+    const item = generatorItemSchema.safeParse({
+      property: "transform.rotation",
+      type: "loop",
+      span: [0, 1],
+      mode: "pingpong",
+    });
+    expect(item.error?.issues.map((i) => i.message)).toEqual([LOOP_MODE_MOVED]);
+  });
+
+  it("refuses a direction it does not know and an iteration count of none", () => {
+    const loop = (extra: object) =>
+      schema.safeParse({ id: "t", transform: { rotation: { type: "loop", keys, ...extra } } }).success;
+    expect(loop({ direction: "pingpong" })).toBe(false);
+    expect(loop({ iterationCount: 0 })).toBe(false);
+    expect(loop({ iterationCount: -1 })).toBe(false);
   });
 });
 

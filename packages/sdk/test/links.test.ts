@@ -217,7 +217,11 @@ describe("a value linked to another element's", () => {
     ["a loop", `{ type: "loop", keys: [{ at: 0, value: 0 }, { at: 0.5, value: 30 }, { at: 1, value: 0 }] }`],
     [
       "a loop back and forth",
-      `{ type: "loop", mode: "pingpong", keys: [{ at: 0.25, value: 0 }, { at: 1, value: 30 }] }`,
+      `{ type: "loop", direction: "alternate", keys: [{ at: 0.25, value: 0 }, { at: 1, value: 30 }] }`,
+    ],
+    [
+      "a loop backward then forward, twice",
+      `{ type: "loop", direction: "alternateReverse", iterationCount: 2, keys: [{ at: 0.25, value: 0 }, { at: 1, value: 30 }] }`,
     ],
   ])("follows %s, scaled, at every moment", (_name, generator) => {
     const state = load(

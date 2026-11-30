@@ -138,7 +138,7 @@ list of keys, a value can be a generator: an object with a `type`.
 |---|---|---|
 | `wiggle` | A smooth wobble **added** to the value. It never repeats exactly. | `amount`: the most it adds or takes away, in the value's own units (degrees for a rotation, pixels for `box.x`). `frequency`: wobbles a second, 1 when left out. `seed`: which wobble. |
 | `drift` | A steady change **added** to the value, from the element's start. | `speed`: how much it adds each second. |
-| `loop` | A key list played again and again. | `keys`: two or more. `mode`: `repeat` (the default) starts over, `pingpong` plays back and forth. |
+| `loop` | A key list played again and again. | `keys`: two or more. `direction`, in CSS's words (`animation-direction`): `normal` (the default) plays the keys forward each pass, `reverse` backward each pass, `alternate` forward then backward, `alternateReverse` backward then forward. `iterationCount`: how many passes, then it holds where the last one ended (CSS's `animation-fill-mode: forwards`); left out, it loops for as long as the element lasts. |
 
 A `wiggle` and a `drift` are added to a `base`: a number, or a list of keys, so a wobble goes on top of a keyed move.
 
@@ -146,6 +146,8 @@ A `wiggle` and a `drift` are added to a `base`: a number, or a list of keys, so 
 transform={{ rotation: { type: "wiggle", amount: 2 } }}                       // about the default, 0
 transform={{ scale: { type: "drift", base: 0.8, speed: 0.06 } }}              // from 0.8, growing
 transform={{ rotation: { type: "wiggle", amount: 3, base: [{ at: 0, value: 0 }, { at: 1, value: 90 }] } }}
+transform={{ opacity: { type: "loop", direction: "alternate", keys: [{ at: 0, value: 1 }, { at: 0.6, value: 0.25 }] } }}
+transform={{ scale: { type: "loop", iterationCount: 3, keys: [{ at: 0, value: 1 }, { at: 0.4, value: 1.1 }] } }} // three beats, then still
 ```
 
 - **The same every time.** A generator is worked out from the time and its params alone, so a frame is the same in
@@ -158,6 +160,8 @@ transform={{ rotation: { type: "wiggle", amount: 3, base: [{ at: 0, value: 0 }, 
   Not `speed`, `volume` or `pan`: those take a number or keys.
 - **On `box.x` and `box.y`** a wiggle or a drift needs a `base`, the place it is added to; without one the element
   is centred and there is nothing to add to, which is an error that says so.
+- **A loop's `mode`** is the spelling before `direction`, and is an error now: `mode: "repeat"` is the default
+  direction, `normal`, and `mode: "pingpong"` is `direction: "alternate"`. `uberscene lint --fix` moves a file.
 - **On a pushed camera** a generator goes on top of the moves the push makes: a `drift` on `zoom` beside `push`
   closes in slowly while the camera still makes room. See [the camera](./camera).
 

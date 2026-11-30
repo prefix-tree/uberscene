@@ -34,8 +34,8 @@ A vector shape (rectangle, circle, star, polygon, path) with fill, stroke and sh
 | `exit` | { type, duration, easing } |  |  | How it goes out, over its last seconds, as `enter`. |
 | `style` | string |  |  | A theme preset for shapes. |
 | `type` | "rectangle" \| "circle" \| "ellipse" \| "triangle" \| "arrow" \| … 4 more |  | yes | Which shape it draws. |
-| `width` | number (> 0) \| { at, value, easing }[] \| { type, base, amount, frequency, seed } \| { type, base, speed } \| { type, keys, mode } \| { link, scale, offset, delay } |  |  | The shape's box width, in pixels, or keys or a generator; left out, 200. |
-| `height` | number (> 0) \| { at, value, easing }[] \| { type, base, amount, frequency, seed } \| { type, base, speed } \| { type, keys, mode } \| { link, scale, offset, delay } |  |  | The shape's box height, in pixels, or keys or a generator; left out, 200. |
+| `width` | number (> 0) \| { at, value, easing }[] \| { type, base, amount, frequency, seed } \| { type, base, speed } \| { type, keys, direction, iterationCount } \| { link, scale, offset, delay } |  |  | The shape's box width, in pixels, or keys or a generator; left out, 200. |
+| `height` | number (> 0) \| { at, value, easing }[] \| { type, base, amount, frequency, seed } \| { type, base, speed } \| { type, keys, direction, iterationCount } \| { link, scale, offset, delay } |  |  | The shape's box height, in pixels, or keys or a generator; left out, 200. |
 | `fill` | string \| { at, value, easing }[] \| { type, color, gradient, opacity } |  |  | A colour, or keys of colours (moved in OKLab), or `{ type, color, gradient, opacity }` for a gradient or no fill. |
 | `points` | { x, y, handleIn, handleOut }[] \| { at, value, easing }[] |  |  | A polygon's or path's points, as fractions of the box from its top left, or keys of such lists. A point may have `handleIn` and `handleOut`, positions in the same units, to curve the line through it. Two keys with as many points move point by point, handles too (a morph); otherwise the shape changes at the key. |
 | `closed` | boolean |  |  | Joins a path's last point back to its first. Left out, a path is open and a polygon closed. |

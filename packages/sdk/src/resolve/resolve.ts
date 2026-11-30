@@ -12,6 +12,7 @@ import {
   isBetween,
   type Kind,
   keyPathOfProperty,
+  LOOP_MODE_MOVED,
   MAX_SECONDS,
   onMainTrack,
   parseRate,
@@ -1934,6 +1935,8 @@ function movedKey(kind: Kind, issue: z.core.$ZodIssue, props: Readonly<Record<st
     return now !== undefined && issue.values.includes(now) ? `"${value}" is now "${now}"; ${fix}` : undefined;
   }
   if (issue.code !== "unrecognized_keys") return undefined;
+  // A loop's `mode`, wherever the loop is written: its schema already says where it went.
+  if (issue.message === LOOP_MODE_MOVED) return `${LOOP_MODE_MOVED}; ${fix}`;
   const at = issue.path.map(String).join(".");
   if (at === "" && issue.keys.includes("automation"))
     return `automation moved into volume and pan, as keys: volume={[{ at, value }]} pan={[{ at, value }]}; ${fix}`;

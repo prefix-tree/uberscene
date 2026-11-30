@@ -22,7 +22,7 @@ import type { Diagnostic } from "../index";
 import type { Rule } from "./index";
 
 /** The tags a `"*"` row covers: the kit's elements and components, never the HTML of free code. */
-const KIT_TAGS: ReadonlySet<string> = new Set([
+export const KIT_TAGS: ReadonlySet<string> = new Set([
   ...Object.keys(ELEMENTS),
   ...Object.keys(ENGINE_LAYERS),
   ...COMPONENT_NAMES,

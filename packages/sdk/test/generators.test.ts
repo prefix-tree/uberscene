@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { generatorSeed } from "@uberscene/kit/schema";
+import { generatorSeed, LOOP_MODE_MOVED } from "@uberscene/kit/schema";
 import {
   buildSourceIndex,
   collectModule,
@@ -55,7 +55,7 @@ describe("a generator written in place of a value", () => {
           amount: 2,
           frequency: 0.6,
           seed: generatorSeed("card", "transform.rotation"),
-          mode: "repeat",
+          direction: "normal",
         },
       ],
     ]);
@@ -95,17 +95,31 @@ describe("a generator written in place of a value", () => {
     const state = load(
       file(
         shape(
-          `transform={{ opacity: { type: "loop", mode: "pingpong", keys: [{ at: 0.5, value: 1 }, { at: 1.5, value: 0.4 }] } }}`,
+          `transform={{ opacity: { type: "loop", direction: "alternate", iterationCount: 3, keys: [{ at: 0.5, value: 1 }, { at: 1.5, value: 0.4 }] } }}`,
         ),
       ),
     );
     expect(state.errors).toEqual([]);
     expect(state.items.get("card.transform.opacity.generator")?.props).toMatchObject({
       type: "loop",
-      mode: "pingpong",
+      direction: "alternate",
+      iterationCount: 3,
       span: [0.5, 1.5],
     });
     expect(under(state, "card").filter((r) => r[1] === "keyframe")).toHaveLength(2);
+  });
+
+  it("refuses a loop's old mode, naming direction", () => {
+    const state = load(
+      file(
+        shape(
+          `transform={{ opacity: { type: "loop", mode: "pingpong", keys: [{ at: 0.5, value: 1 }, { at: 1.5, value: 0.4 }] } }}`,
+        ),
+      ),
+    );
+    expect(state.errors.map((e) => [e.code, e.id, e.prop, e.message])).toEqual([
+      ["SCHEMA", "card", "transform.opacity", `${LOOP_MODE_MOVED}; uberscene lint --fix moves the file`],
+    ]);
   });
 
   it("on scale moves both axes alike", () => {
@@ -278,6 +292,59 @@ describe("editing a generator", () => {
     expect(exec.state().items.get("card.transform.rotation.generator")).toBeDefined();
     const text = saved(KEYED, exec);
     expect(text).toContain(`type: "wiggle"`);
+    expect(load(text).errors).toEqual([]);
+  });
+
+  it("lets the key actions change a loop's keys, keeping its direction and iteration count", () => {
+    const LOOPED = file(
+      shape(
+        `transform={{ rotation: { type: "loop", direction: "alternateReverse", iterationCount: 2, keys: [{ at: 0, value: 0 }, { at: 2, value: 90 }] } }}`,
+      ),
+    );
+    const exec = editor(LOOPED);
+    run(exec, { type: "key/add", params: { id: "card", path: "transform.rotation", at: 1, value: 45 } });
+    run(exec, { type: "key/update", params: { id: "card", path: "transform.rotation", at: 2, value: 80 } });
+    const keys = under(exec.state(), "card")
+      .filter((r) => r[1] === "keyframe")
+      .map((r) => [(r[2] as { at: number }).at, (r[2] as { value: number }).value]);
+    expect(keys).toEqual([
+      [0, 0],
+      [1, 45],
+      [2, 80],
+    ]);
+    expect(exec.state().items.get("card.transform.rotation.generator")?.props).toMatchObject({
+      type: "loop",
+      direction: "alternateReverse",
+      iterationCount: 2,
+    });
+    const text = saved(LOOPED, exec);
+    expect(text).toContain(`direction: "alternateReverse"`);
+    expect(text).toContain("iterationCount: 2");
+    expect(text).toContain("{ at: 1, value: 45 }");
+    const again = load(text);
+    expect(again.errors).toEqual([]);
+    expect(again.items.get("card.transform.rotation.generator")?.props).toMatchObject({ span: [0, 2] });
+  });
+
+  it("puts a loop with a direction on keys, and writes it", () => {
+    const exec = editor(KEYED);
+    run(exec, {
+      type: "generator/set",
+      params: {
+        id: "card",
+        path: "transform.rotation",
+        generator: {
+          type: "loop",
+          direction: "reverse",
+          keys: [
+            { at: 0, value: 0 },
+            { at: 2, value: 90 },
+          ],
+        },
+      },
+    });
+    const text = saved(KEYED, exec);
+    expect(text).toContain(`direction: "reverse"`);
     expect(load(text).errors).toEqual([]);
   });
 
