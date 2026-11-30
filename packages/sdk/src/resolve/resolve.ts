@@ -49,7 +49,7 @@ import type { ResolveError } from "./errors";
 import { derivedOrigin, expandedRoot, expandKeys, expansionOf } from "./expand";
 import type { PlacementFields } from "./fields";
 import { lowerLinks } from "./link";
-import { type LoopMode, loopModeOf } from "./loop";
+import { type Loop, loopOf, sameLoop } from "./loop";
 import { layersIn, nodeIn, overlay, sameIdsAsSource } from "./overlay";
 import { pushKeys } from "./push";
 import { graphOf, graphOfFile, type InFileOrder, REF_KINDS, type RefContext, type RefGraph } from "./refs";
@@ -70,8 +70,8 @@ export interface PlacementSource {
   readonly out: number;
   readonly speed: number;
   readonly asset: string;
-  /** Played again for as long as the element lasts (`<Nested loop>`): `in` to `out` is one pass. */
-  readonly loop?: LoopMode;
+  /** Played pass after pass (`<Nested loop>`): `in` to `out` is one pass. */
+  readonly loop?: Loop;
   /** `[in, out)` of the source, as exact `Time`s. */
   readonly range: TimeRange;
 }
@@ -2295,7 +2295,7 @@ function sourceRange(p: Pending, asset: AssetEntry, markers: ReadonlyMap<string,
   /** Timeline seconds the source plays, when `duration` gave them exactly. */
   let played: number | undefined;
   // Looped, `in` to `out` (or the end) is one pass and `duration` is the element's length, so both may be written.
-  const loop = loopModeOf(props.loop);
+  const loop = loopOf(props.loop);
   const looped = loop ? { loop } : {};
   if (props.out !== undefined && dur !== undefined && !loop) {
     p.errors.push({
@@ -2335,11 +2335,22 @@ function sourceRange(p: Pending, asset: AssetEntry, markers: ReadonlyMap<string,
   }
   p.source = { in: inSec, out: outSec, speed, asset: asset.id, ...looped };
   if (loop) {
-    // The pass is settled; the element lasts as long as written, or as long as what it fills or matches.
-    if (typeof dur === "number") p.duration = T(dur);
+    // The pass is settled. A count of passes is the element's length; else it lasts as long as written, or as long as
+    // what it fills or matches, or one pass.
+    const pass = (outSec - inSec) / speed;
+    if (loop.iterationCount !== undefined) {
+      if (dur !== undefined)
+        p.errors.push({
+          code: "AMBIGUOUS_DURATION",
+          id: node.id,
+          prop: "duration",
+          message: "give either loop.iterationCount or duration, not both",
+        });
+      p.duration = T(pass * loop.iterationCount);
+    } else if (typeof dur === "number") p.duration = T(dur);
     else if (dur === "fill" || (typeof dur === "object" && dur !== null))
       p.durationDep = dur === "fill" ? { kind: "fill" } : otherDep(dur);
-    else p.duration = T((outSec - inSec) / speed);
+    else p.duration = T(pass);
     return;
   }
   // Speed keys replace `speed`; freeze holds are inserted, so they lengthen the clip.
@@ -2885,7 +2896,7 @@ export function samePlacement(a: Placement, b: Placement): boolean {
 
 function sameSource(a: PendingSource | undefined, b: PendingSource | undefined): boolean {
   if (!a || !b) return a === b;
-  return a.asset === b.asset && a.in === b.in && a.out === b.out && a.speed === b.speed && a.loop === b.loop;
+  return a.asset === b.asset && a.in === b.in && a.out === b.out && a.speed === b.speed && sameLoop(a.loop, b.loop);
 }
 
 function sameBetween(a: Placement["between"], b: Placement["between"]): boolean {

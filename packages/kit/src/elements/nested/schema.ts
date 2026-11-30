@@ -15,10 +15,21 @@ export const nestedSchema = z.strictObject({
   /** Where in the nested sequence it ends, as `in`. */
   out: timeRefSchema.optional(),
   /**
-   * Plays the scene again for as long as the element lasts: `true` starts it over each time, `{ mode: "pingpong" }`
-   * plays it forward then backward. One pass is `in` to `out` (or the scene's end); `duration` says how long it repeats.
+   * Plays the scene pass after pass, in CSS's animation words: `true` repeats it for as long as the element lasts;
+   * `{ iterationCount, direction }` says how many passes (left out, as long as the element lasts) and which way each
+   * plays. One pass is `in` to `out` (or the scene's end).
    */
-  loop: z.union([z.literal(true), z.strictObject({ mode: z.enum(["repeat", "pingpong"]) })]).optional(),
+  loop: z
+    .union([
+      z.literal(true),
+      z.strictObject({
+        /** How many passes, as CSS's `animation-iteration-count`; left out, as many as the element's length holds. */
+        iterationCount: z.number().positive().optional(),
+        /** Which way each pass plays, as CSS's `animation-direction`; left out, `normal`. */
+        direction: z.enum(["normal", "reverse", "alternate", "alternateReverse"]).optional(),
+      }),
+    ])
+    .optional(),
   /** A gain on all its sound: 1 as it is, 0 muted; keys change it over time. */
   volume: volumeSchema.default(1),
 });
