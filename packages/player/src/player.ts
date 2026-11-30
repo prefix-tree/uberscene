@@ -114,6 +114,11 @@ export class PlayerCore {
   private fonts: Promise<void> = Promise.resolve();
   private fontsOf: ResolvedState["fonts"] | null = null;
   private readonly fontsWanted: boolean;
+  /**
+   * Resolves the scene a `<Nested of>` draws, once per scene: what the compositor paints its footage from, and what
+   * the DOM layer draws its overlays from, so both read the same state object.
+   */
+  readonly resolveNested: ResolveNested;
 
   constructor(options: PlayerOptions) {
     this._state = options.state;
@@ -142,6 +147,7 @@ export class PlayerCore {
     const frameSourceFactory = options.frameSourceFactory ?? mediabunnyFrameSourceFactory(this.inputs!, createCanvas);
     const audioSourceFactory = options.audioSourceFactory ?? mediabunnyAudioSourceFactory(this.inputs!);
     const resolveNested = options.resolveNested ?? makeNestedResolver(() => this._state);
+    this.resolveNested = resolveNested;
     this.sources = new AssetSources({
       media: this.media,
       manifest: options.state.manifest,

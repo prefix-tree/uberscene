@@ -35,6 +35,11 @@ export interface ElementProps {
    * draws; left out, it is worked out here.
    */
   readonly space?: Space | undefined;
+  /**
+   * The ids of the elements that place it, for an element inside a nested scene (`outer/inner`): its DOM ids are
+   * written under them, so two instances of a scene, or an outer and an inner element of one id, never collide.
+   */
+  readonly scope?: string | undefined;
 }
 
 /** Where and how an overlay of `size` composition pixels is drawn: its box, matrix, opacity, filter, blend and corner radius. */
@@ -161,6 +166,11 @@ function cssBlend(op: GlobalCompositeOperation): CSSProperties["mixBlendMode"] {
   return (op === "source-over" ? "normal" : op === "lighter" ? "plus-lighter" : op) as CSSProperties["mixBlendMode"];
 }
 
-export function dataAttrs(p: Placement): Record<string, string> {
-  return { "data-el": p.id, "data-kind": p.kind };
+/** An element's id as its DOM writes it: under the ids of the nested elements that place it (`ElementProps.scope`). */
+export function scopedId(id: string, scope: string | undefined): string {
+  return scope ? `${scope}/${id}` : id;
+}
+
+export function dataAttrs(p: Placement, scope?: string): Record<string, string> {
+  return { "data-el": scopedId(p.id, scope), "data-kind": p.kind };
 }

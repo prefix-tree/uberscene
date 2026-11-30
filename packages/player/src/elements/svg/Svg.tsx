@@ -14,7 +14,7 @@ export function Svg(p: ElementPropsOf<"svg">) {
   if (markup === null)
     return (
       <div
-        {...dataAttrs(p.placement)}
+        {...dataAttrs(p.placement, p.scope)}
         {...(content === null && props.src !== undefined ? { "data-pending": "" } : {})}
         style={overlayStyle(p, { width: 0, height: 0 })}
       />
@@ -23,7 +23,7 @@ export function Svg(p: ElementPropsOf<"svg">) {
   for (const w of drawing.prepared.warnings) devWarn(`svg:${p.placement.id}:${w}`, `svg "${p.placement.id}": ${w}`);
   return (
     <div
-      {...dataAttrs(p.placement)}
+      {...dataAttrs(p.placement, p.scope)}
       style={{ ...layoutStyle(drawing.layout), lineHeight: 0 }}
       // biome-ignore lint/security/noDangerouslySetInnerHtml: prepareSvg (overlays/svg.ts) parses the markup and drops scripts, foreignObject, frames and event handlers.
       dangerouslySetInnerHTML={{ __html: drawing.prepared.markup }}

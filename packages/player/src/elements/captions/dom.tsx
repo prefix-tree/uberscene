@@ -3,7 +3,7 @@ import type { DomDrawingOf } from "../dom-drawing";
 import { Captions } from "./Captions";
 
 export const captionsDom: DomDrawingOf<"captions"> = {
-  render: (props) => <Captions placement={props.placement} state={props.state} time={props.time} />,
+  render: (props) => <Captions placement={props.placement} state={props.state} time={props.time} scope={props.scope} />,
   where: "top",
   effects: "none",
 };

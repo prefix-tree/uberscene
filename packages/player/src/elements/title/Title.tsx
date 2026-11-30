@@ -9,7 +9,7 @@ import { titleContent } from "./content";
 export function Title(p: ElementPropsOf<"title">) {
   const { size } = overlaySize(p.state, p.placement, p.children, secondsSinceStart(p.placement, p.time));
   return (
-    <div {...dataAttrs(p.placement)} style={overlayStyle(p, size)}>
+    <div {...dataAttrs(p.placement, p.scope)} style={overlayStyle(p, size)}>
       {titleContent(p)}
     </div>
   );

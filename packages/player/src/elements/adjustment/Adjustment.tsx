@@ -6,5 +6,5 @@ import type { ElementPropsOf } from "../dom-drawing";
  * A backdrop filter here would filter the canvas a second time.
  */
 export function Adjustment(p: ElementPropsOf<"adjustment">) {
-  return <div {...dataAttrs(p.placement)} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />;
+  return <div {...dataAttrs(p.placement, p.scope)} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />;
 }
