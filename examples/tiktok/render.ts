@@ -72,9 +72,9 @@ const FILMS: Record<string, Film> = {
   ocean: {
     file: "ocean/video.tsx",
     needs: "pnpm --filter @uberscene/example-ocean prepare-media",
-    // The timeline for the first nine seconds, the film's own code for five (the band shots lit as they cut), and the
-    // timeline again to the end, up before the drop (beats 18 and 28 of 0.48 s; the title leaves on 28).
-    breakdown: { code: [{ from: 8.64, to: 13.44 }] },
+    // The timeline for the first nine seconds, the film's own code for seven (the band shots lit as they cut), and the
+    // timeline again from the drop to the end (beats 18 and 32 of 0.48 s).
+    breakdown: { code: [{ from: 8.64, to: 15.36 }] },
   },
   reel: { file: "interview/reel.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
   cards: { file: "interview/cards.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
