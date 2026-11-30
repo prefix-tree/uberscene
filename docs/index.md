@@ -15,8 +15,6 @@ import { withBase } from "vitepress";
 
 <section class="p-hero">
 
-<p class="p-mark"><img :src="withBase('/logo.svg')" alt="" width="56" height="56" /><span>UberScene</span></p>
-
 <h1 class="p-title">The whole studio, as <em>code</em>.</h1>
 
 <p class="home-lead">We're turning <strong>editing</strong>, <strong>animation</strong> and <strong>compositing</strong> into code, so AI can drive them natively. One React file holds all three, with 3D and sound: play it in the browser, fine-tune it on a timeline, export it to MP4.</p>
