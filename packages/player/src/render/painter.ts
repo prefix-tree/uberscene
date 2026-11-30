@@ -204,8 +204,12 @@ export class CanvasPainter {
 
   private blit(ctx: Ctx2D, op: DrawOp, frame: Frame | null, nested: AnyCanvas | null): void {
     const { w, h } = op.rect;
-    if (nested) ctx.drawImage(nested, 0, 0, w, h);
-    else if (frame) {
+    if (nested) {
+      // A crop is in the nested composition's pixels, which its canvas is made at.
+      const c = op.crop;
+      if (c) ctx.drawImage(nested, c.x, c.y, c.w, c.h, 0, 0, w, h);
+      else ctx.drawImage(nested, 0, 0, w, h);
+    } else if (frame) {
       // The manifest describes the original, while a normalized file or proxy may decode at a different size.
       const reference = op.cropReference;
       const crop =

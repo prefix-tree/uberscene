@@ -8,7 +8,7 @@ import { lengthSeconds, type Placement, placed, secondsSinceStart, startSeconds 
 
 import { isVisibleAt } from "../../model/visible";
 import { captionPlace, captionPlacement } from "../../overlays/caption-placement";
-import type { ElementProps } from "../../overlays/layout";
+import { type ElementProps, scopedId } from "../../overlays/layout";
 
 /**
  * What each overlay element draws, as a React tree with no hooks and no DOM
@@ -20,6 +20,7 @@ export function captionsContent(p: {
   readonly placement: Placement;
   readonly state: ElementProps["state"];
   readonly time: number;
+  readonly scope?: string | undefined;
 }): ReactNode {
   const props = p.placement.props as Record<string, unknown>;
   const style = (props.style ?? {}) as {
@@ -63,11 +64,11 @@ export function captionsContent(p: {
     lineHeight: 1.15,
   };
   return (
-    <div data-el={p.placement.id} data-kind="captions" style={container}>
+    <div data-el={scopedId(p.placement.id, p.scope)} data-kind="captions" style={container}>
       {active.map((c) => (
         <div
           key={c.id}
-          data-el={c.id}
+          data-el={scopedId(c.id, p.scope)}
           data-kind="caption"
           style={
             {

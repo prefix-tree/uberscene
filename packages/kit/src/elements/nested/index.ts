@@ -10,7 +10,8 @@ export interface NestedElement extends KitElement<"nested", "canvas"> {
 
 export const nested: NestedElement = {
   kind: "nested",
-  summary: "A sequence written once as a component and placed like a clip.",
+  summary:
+    "A sequence written once as a component and placed like a clip. Inside it, overlays draw above its footage, and a mask, feather, vignette, grain, shader effect or shader transition on the Nested applies to its footage, not its overlays.",
   group: "Structure",
   schema: nestedSchema,
   traits: planeTraits("canvas", {

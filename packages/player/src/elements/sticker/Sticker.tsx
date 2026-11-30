@@ -18,7 +18,7 @@ export function Sticker(p: ElementPropsOf<"sticker">) {
   const style = overlayStyle(p, size);
   return (
     <div
-      {...dataAttrs(p.placement)}
+      {...dataAttrs(p.placement, p.scope)}
       {...(url ? {} : { "data-pending": "" })}
       style={{ ...style, display: "flex", alignItems: "center", justifyContent: "center" }}
     >

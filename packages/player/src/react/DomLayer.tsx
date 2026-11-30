@@ -3,13 +3,17 @@ import { memo, type ReactNode, useMemo } from "react";
 import { effectEntry } from "@uberscene/kit/schema";
 import { endTicks, type Placement, type ResolvedState, secondsSinceStart, startTicks } from "@uberscene/sdk/resolver";
 
+import { sceneOf } from "../elements";
 import { trackBands } from "../model/backdrop";
 import { trackCamera } from "../model/camera";
+import { buildFramePlan, type DrawOp } from "../model/frame-plan";
+import type { ClipRect } from "../model/motion";
 import { effectPipeline } from "../model/shaders";
 import { frameIndex, frameTime } from "../model/time";
-import type { Matrix2D } from "../model/transform";
+import { type Matrix2D, matrixToCss } from "../model/transform";
 import { type VisibleItem, visiblePlacements } from "../model/visible";
-import type { ElementProps } from "../overlays/layout";
+import { sceneInteriors } from "../overlays/layer-interiors";
+import { type ElementProps, scopedId } from "../overlays/layout";
 import { refsAt, rootSpace, type Space } from "../overlays/space";
 import { devWarn } from "../warn";
 import { DOM_DRAWING } from "./elements";
@@ -23,34 +27,54 @@ export interface DomLayerProps {
   /**
    * Which overlays: those beneath the footage (`"backdrop"`), the rest and the captions (`"front"`, the default),
    * or, in a player with a canvas per band (`trackBands`), those above canvas `slot`. The captions go with the
-   * top slot.
+   * top slot. `"scene"` is every track and the captions, as a nested scene draws them inside the element that places
+   * it, with no bands of its own.
    */
-  readonly layer?: "backdrop" | "front";
+  readonly layer?: "backdrop" | "front" | "scene";
   readonly slot?: number;
+  /** The composition time drawn; default the player's. A nested scene is drawn at its own source time. */
+  readonly time?: number;
+  /** The ids of the nested elements that place this state, which its DOM ids are written under (`ElementProps.scope`). */
+  readonly scope?: string;
 }
 
 /** Overlay elements as DOM, one absolutely positioned group per track in compositing order, above the canvas (or, for the backdrop, below it). */
-export function DomLayer({ state, interiors, layer = "front", slot }: DomLayerProps) {
-  const time = useCompositionTime();
-  const exact = usePlayer().exactTime;
+export function DomLayer({ state, interiors, layer = "front", slot, time: given, scope }: DomLayerProps) {
+  const now = useCompositionTime();
+  const time = given ?? now;
+  const core = usePlayer();
+  const exact = core.exactTime;
+  const resolveNested = core.resolveNested;
   // Where the overlays that follow another are placed from, worked out once a frame (at the frame's own time unless
   // the player draws every moment), and handed to each element.
   const at = exact ? time : frameTime(frameIndex(time, state.composition.rate), state.composition.rate);
   const { spaces } = useMemo(() => refsAt(state, at), [state, at]);
   const root = useMemo(() => rootSpace(state), [state]);
-  const items = visiblePlacements(state, time).filter((v) => DOM_DRAWING[v.placement.kind]?.where === "track");
+  // The overlays, and the elements that draw a scene of their own (a nested sequence), whose overlays are drawn here.
+  const items = visiblePlacements(state, time).filter(
+    (v) => DOM_DRAWING[v.placement.kind]?.where === "track" || sceneOf(v.placement, resolveNested) !== null,
+  );
+  const scenes = items.some((v) => sceneOf(v.placement, resolveNested) !== null);
+  // Where a scene is placed is where the canvas paints its footage: the same plan, so both agree.
+  const plan = useMemo(
+    () => (scenes ? buildFramePlan(state, at, resolveNested) : null),
+    [scenes, state, at, resolveNested],
+  );
   const byTrack = new Map<string, VisibleItem[]>();
   for (const item of items) {
     const list = byTrack.get(item.track.id) ?? [];
     list.push(item);
     byTrack.set(item.track.id, list);
   }
-  const bands = trackBands(state);
+  const bands = trackBands(state, resolveNested);
   const slotOf = (id: string) => bands.slotOf.get(id) ?? bands.count - 1;
-  const tracks = state.tracks.filter((t) =>
-    slot !== undefined ? slotOf(t.id) === slot : slotOf(t.id) < 0 === (layer === "backdrop"),
-  );
-  const top = slot !== undefined ? slot === bands.count - 1 : layer === "front";
+  const tracks =
+    layer === "scene"
+      ? state.tracks
+      : state.tracks.filter((t) =>
+          slot !== undefined ? slotOf(t.id) === slot : slotOf(t.id) < 0 === (layer === "backdrop"),
+        );
+  const top = layer === "scene" || (slot !== undefined ? slot === bands.count - 1 : layer === "front");
   // What stands over every track for the whole video (the captions) goes with the top canvas.
   const over = top ? [...state.items.values()].filter((p) => p.parsed && DOM_DRAWING[p.kind]?.where === "top") : [];
   return (
@@ -61,20 +85,34 @@ export function DomLayer({ state, interiors, layer = "front", slot }: DomLayerPr
         return (
           <div
             key={track.id}
-            data-track={track.id}
+            data-track={scopedId(track.id, scope)}
             style={{ position: "absolute", inset: 0, zIndex: track.order + 1, pointerEvents: "none" }}
           >
-            {list.map((item) => (
-              <Element
-                key={item.placement.id}
-                item={item}
-                state={state}
-                time={time}
-                exact={exact}
-                space={spaces.get(item.placement.id) ?? root}
-                interior={interiors.get(item.placement.id)}
-              />
-            ))}
+            {list.map((item) => {
+              if (DOM_DRAWING[item.placement.kind]?.where !== "track") {
+                const op = plan?.ops.find((o) => o.id === item.placement.id && o.nested);
+                return op ? (
+                  <NestedOverlays
+                    key={item.placement.id}
+                    placement={item.placement}
+                    op={op}
+                    scope={scopedId(item.placement.id, scope)}
+                  />
+                ) : null;
+              }
+              return (
+                <Element
+                  key={item.placement.id}
+                  item={item}
+                  state={state}
+                  time={time}
+                  exact={exact}
+                  space={spaces.get(item.placement.id) ?? root}
+                  interior={interiors.get(item.placement.id)}
+                  scope={scope}
+                />
+              );
+            })}
           </div>
         );
       })}
@@ -83,11 +121,94 @@ export function DomLayer({ state, interiors, layer = "front", slot }: DomLayerPr
           key={c.id}
           style={{ position: "absolute", inset: 0, zIndex: state.tracks.length + 1, pointerEvents: "none" }}
         >
-          {DOM_DRAWING[c.kind]?.render({ placement: c, children: [], state, time }, {})}
+          {DOM_DRAWING[c.kind]?.render({ placement: c, children: [], state, time, scope }, {})}
         </div>
       ))}
     </>
   );
+}
+
+/**
+ * The overlays of the scene an element draws inside itself (a nested sequence), over the footage the canvas paints for
+ * it: a box at the element's place, as its draw op has it (its matrix, with its track's camera already in, its corner
+ * radius, opacity, filter and a wipe's clip), and inside it the scene at its own size and time, scaled and cropped to
+ * that box as the canvas draws its picture. Its mask, feather, vignette, grain, shader effects and shader transition
+ * are painted on its footage alone. Keyed by the element's id, so what it holds (a three.js layer) stays mounted.
+ */
+function NestedOverlays({
+  placement,
+  op,
+  scope,
+}: {
+  readonly placement: Placement;
+  readonly op: DrawOp;
+  readonly scope: string;
+}) {
+  const inner = op.nested!;
+  const { width, height } = inner.state.composition;
+  const crop = op.crop;
+  const scale = `scale(${op.rect.w / (crop?.w ?? width)}, ${op.rect.h / (crop?.h ?? height)})`;
+  return (
+    // Always this div, with a clip or none: a wrapper that came and went would mount the scene's overlays anew.
+    <div
+      data-nested={scope}
+      style={{
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        opacity: op.opacity,
+        ...(op.clip ? { clipPath: clipPathCss(op.clip, op.clipMatrix) } : {}),
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: op.rect.w,
+          height: op.rect.h,
+          transformOrigin: "0 0",
+          transform: matrixToCss(op.matrix),
+          overflow: "hidden",
+          ...(op.borderRadius ? { borderRadius: op.borderRadius } : {}),
+          ...(op.filter ? { filter: op.filter } : {}),
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width,
+            height,
+            transformOrigin: "0 0",
+            transform: crop ? `${scale} translate(${-crop.x}px, ${-crop.y}px)` : scale,
+          }}
+        >
+          <DomLayer
+            state={inner.state}
+            interiors={sceneInteriors(placement)}
+            layer="scene"
+            time={inner.time}
+            scope={scope}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A wipe's clip as a CSS `path()` in composition pixels: its rectangles, through the camera when it has one. */
+function clipPathCss(clip: readonly ClipRect[], m: Matrix2D | undefined): string {
+  const n = (v: number): string => String(Math.round(v * 100) / 100);
+  const at = (x: number, y: number): string => {
+    if (!m) return `${n(x)} ${n(y)}`;
+    return `${n(m.a * x + m.c * y + m.e)} ${n(m.b * x + m.d * y + m.f)}`;
+  };
+  const d = clip
+    .map((r) => `M${at(r.x, r.y)}L${at(r.x + r.w, r.y)}L${at(r.x + r.w, r.y + r.h)}L${at(r.x, r.y + r.h)}Z`)
+    .join("");
+  return `path("${d || "M0 0Z"}")`;
 }
 
 export interface ElementCellProps {
@@ -99,11 +220,13 @@ export interface ElementCellProps {
   exact?: boolean;
   /** The space its `box` is read in: the composition's, or that of the element it follows (overlays/space.ts). */
   space: Space;
+  /** The ids of the nested elements that place it (`ElementProps.scope`). */
+  scope?: string | undefined;
 }
 
 /** Re-renders only when the element's own relative frame or placement changes. */
 const Element = memo(
-  function Element({ item, state, time, interior, space }: ElementCellProps) {
+  function Element({ item, state, time, interior, space, scope }: ElementCellProps) {
     const props: ElementProps = {
       placement: item.placement,
       children: item.children,
@@ -111,6 +234,7 @@ const Element = memo(
       time,
       transition: item.transition,
       space,
+      scope,
     };
     const drawing = DOM_DRAWING[item.placement.kind];
     const content = drawing?.render(props, { interior }) ?? null;
@@ -132,7 +256,7 @@ const Element = memo(
     if (list.length === 0 && !hasShaderEffect(item.children)) return content;
     const { width, height } = state.composition;
     return (
-      <ShaderBox id={item.placement.id} width={width} height={height} passes={list}>
+      <ShaderBox id={scopedId(item.placement.id, scope)} width={width} height={height} passes={list}>
         {content}
       </ShaderBox>
     );
@@ -187,7 +311,7 @@ export function sameElement(a: ElementCellProps, b: ElementCellProps): boolean {
       p.runs !== q.runs)
   )
     return false;
-  if (a.interior !== b.interior) return false;
+  if (a.interior !== b.interior || a.scope !== b.scope) return false;
   if (
     a.item.children.length !== b.item.children.length ||
     a.item.children.some(

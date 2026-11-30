@@ -162,7 +162,7 @@ export const PlayerView = forwardRef<PlayerRef, PlayerViewProps>(function Player
   }, [core]);
 
   // A canvas for each run of footage tracks above the first, when overlay tracks sit between them.
-  const bandCount = trackBands(state).count;
+  const bandCount = trackBands(state, core.resolveNested).count;
   const upperRefs = useRef(new Map<number, HTMLCanvasElement>());
   useLayoutEffect(() => {
     for (let band = 1; band < bandCount; band++) core.attachCanvas(upperRefs.current.get(band) ?? null, band);

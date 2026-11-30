@@ -41,6 +41,11 @@ export interface PlayerElement<K extends MigratedKind> {
   readonly shownBy?: (state: ResolvedState, placement: PlacementMap[K]) => readonly Placement[];
   /** How it is heard, for a kind whose sound is not its asset's alone (a nested sequence plays its own tracks). */
   readonly sound?: Sound<K>;
+  /**
+   * The composition it draws inside itself, for a kind that places a scene of its own (a nested sequence), resolved
+   * through the host's resolver: its footage is painted on the canvas, its overlays are drawn as DOM over it.
+   */
+  readonly scene?: (placement: PlacementMap[K], resolveNested: ResolveNested) => ResolvedState | null;
 }
 
 /** What a placement is decoded from: its asset, and the asset of its matte. */

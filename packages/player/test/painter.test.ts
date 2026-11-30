@@ -316,3 +316,33 @@ describe("CanvasPainter proxy crop coordinates", () => {
     expect(crop.h / height).toBeCloseTo(0.8);
   });
 });
+
+describe("CanvasPainter nested", () => {
+  function paintNested(crop?: DrawOp["crop"]) {
+    const rec = recorderContext();
+    const inner = recorderCanvas(640, 360);
+    const op: DrawOp = {
+      id: "n",
+      kind: "nested",
+      rect: { x: 0, y: 0, w: 320, h: 180 },
+      matrix: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 },
+      ...(crop ? { crop } : {}),
+      fit: "contain",
+      opacity: 1,
+      blend: "source-over",
+      filter: "",
+      borderRadius: 0,
+    };
+    const plan: FramePlan = { time: 0, frame: 0, background: "#000", ops: [op], warnings: [] };
+    new CanvasPainter(640, 360, recorderCanvas).paint(rec.ctx, plan, {
+      frames: new Map(),
+      nested: new Map([["n", inner]]),
+    });
+    return rec.calls.filter((c) => c.name === "drawImage").map((c) => c.args.slice(1));
+  }
+
+  it("draws the whole scene into its rect, or the part its crop keeps", () => {
+    expect(paintNested()).toEqual([[0, 0, 320, 180]]);
+    expect(paintNested({ x: 100, y: 50, w: 320, h: 180 })).toEqual([[100, 50, 320, 180, 0, 0, 320, 180]]);
+  });
+});

@@ -483,7 +483,7 @@ No children. [All elements](https://uberscene.prefixtree.xyz/reference/elements/
 
 ## `<Nested>`
 
-A sequence written once as a component and placed like a clip.
+A sequence written once as a component and placed like a clip. Inside it, overlays draw above its footage, and a mask, feather, vignette, grain, shader effect or shader transition on the Nested applies to its footage, not its overlays.
 
 ### Props
 
