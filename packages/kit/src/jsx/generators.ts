@@ -9,6 +9,18 @@ import { hash } from "./random";
 export const GENERATOR_TYPES = ["wiggle", "drift", "loop"] as const;
 export type GeneratorType = (typeof GENERATOR_TYPES)[number];
 
+/**
+ * Which way a loop plays its keys, in CSS's words (`animation-direction`): `normal` forward each pass, `reverse`
+ * backward each pass, `alternate` forward then backward, `alternateReverse` backward then forward.
+ */
+export const LOOP_DIRECTIONS = ["normal", "reverse", "alternate", "alternateReverse"] as const;
+/** One of the four ways a loop plays its keys (`LOOP_DIRECTIONS`). */
+export type LoopDirection = (typeof LOOP_DIRECTIONS)[number];
+
+/** What a schema says of a loop written with the `mode` it took before `direction`. */
+export const LOOP_MODE_MOVED =
+  'a loop\'s `mode` is now `direction`: "repeat" is "normal" (the default), "pingpong" is "alternate"';
+
 /** A generator as the resolver hands it to whatever draws: its type and its params, the seed filled in. */
 export interface Generator {
   readonly type: GeneratorType;
@@ -20,8 +32,10 @@ export interface Generator {
   readonly seed?: number;
   /** `drift`: how much it adds each second. */
   readonly speed?: number;
-  /** `loop`: `repeat` starts over, `pingpong` plays back and forth. */
-  readonly mode?: "repeat" | "pingpong";
+  /** `loop`: which way each pass plays its keys (`LOOP_DIRECTIONS`). Left out, `normal`. */
+  readonly direction?: LoopDirection;
+  /** `loop`: how many passes it plays, then holds where the last ended. Left out, it loops forever. */
+  readonly iterationCount?: number;
   /** `loop`: the first and last key's time, the stretch it plays again. */
   readonly span?: readonly [number, number];
   /**
@@ -80,11 +94,37 @@ export function generatedValue(g: Generator, t: number, base: (t: number) => num
   if (g.type === "drift") return base(t) + (g.speed ?? 0) * Math.max(0, own);
   const [from, to] = g.span ?? [0, 0];
   const length = to - from;
-  if (!(length > 0) || t <= from) return base(t);
+  if (!(length > 0)) return base(t);
+  const backward = loopsBackward(g.direction);
+  // Before it starts, a loop shows where its first pass starts: the first key, or the last for one that starts back.
+  if (t <= from) return backward(0) ? base(to) : base(t);
   // In ticks: 0.3 / 0.1 is 2.9999999999999996 as doubles, and a repeat would show its end on the frame it restarts.
-  const along = secondsToTicks(t) - secondsToTicks(from);
   const span = secondsToTicks(length);
-  const lap = Math.floor(along / span);
-  const within = ticksToSeconds(along - lap * span);
-  return base(from + (g.mode === "pingpong" && lap % 2 === 1 ? length - within : within));
+  let along = secondsToTicks(t) - secondsToTicks(from);
+  let lap = Math.floor(along / span);
+  const count = g.iterationCount;
+  if (count !== undefined && count > 0) {
+    // After its last pass it holds where that pass ended (CSS's `animation-fill-mode: forwards`).
+    const end = Math.round(count * span);
+    if (along >= end) {
+      along = end;
+      lap = Math.ceil(end / span) - 1;
+    }
+  }
+  const within = along - lap * span;
+  return base(from + ticksToSeconds(backward(lap) ? span - within : within));
+}
+
+/** Whether a loop plays pass `lap` (from 0) backward. */
+function loopsBackward(direction: LoopDirection | undefined): (lap: number) => boolean {
+  switch (direction) {
+    case "reverse":
+      return () => true;
+    case "alternate":
+      return (lap) => lap % 2 === 1;
+    case "alternateReverse":
+      return (lap) => lap % 2 === 0;
+    default:
+      return () => false;
+  }
 }

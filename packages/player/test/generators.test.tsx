@@ -73,13 +73,42 @@ describe("a value with a generator", () => {
     expect(keyframedValue(drift, "transform.scale.x", 3, 1)).toBeCloseTo(1.3, 10);
     const loop = kids(
       stateOf([
-        child("el.g", "generator", { property: "transform.opacity", type: "loop", mode: "repeat", span: [0, 1] }),
+        child("el.g", "generator", { property: "transform.opacity", type: "loop", direction: "normal", span: [0, 1] }),
         child("el.k0", "keyframe", { property: "transform.opacity", at: 0, value: 0 }),
         child("el.k1", "keyframe", { property: "transform.opacity", at: 1, value: 1 }),
       ]),
     );
     expect(keyframedValue(loop, "transform.opacity", 0.25, 1)).toBeCloseTo(0.25, 10);
     expect(keyframedValue(loop, "transform.opacity", 3.25, 1)).toBeCloseTo(0.25, 10);
+  });
+
+  it("loops its keys backward then forward, and holds after its passes", () => {
+    const loop = (extra: Record<string, unknown>) =>
+      kids(
+        stateOf([
+          child("el.g", "generator", {
+            property: "transform.opacity",
+            type: "loop",
+            direction: "alternateReverse",
+            span: [0, 1],
+            ...extra,
+          }),
+          child("el.k0", "keyframe", { property: "transform.opacity", at: 0, value: 0 }),
+          child("el.k1", "keyframe", { property: "transform.opacity", at: 1, value: 1 }),
+        ]),
+      );
+    const forever = loop({});
+    // The first pass runs backward from the last key, the second forward, the third backward again.
+    expect(keyframedValue(forever, "transform.opacity", 0, 1)).toBe(1);
+    expect(keyframedValue(forever, "transform.opacity", 0.25, 1)).toBeCloseTo(0.75, 10);
+    expect(keyframedValue(forever, "transform.opacity", 1, 1)).toBe(0);
+    expect(keyframedValue(forever, "transform.opacity", 1.25, 1)).toBeCloseTo(0.25, 10);
+    expect(keyframedValue(forever, "transform.opacity", 2.25, 1)).toBeCloseTo(0.75, 10);
+    // Two passes end forward, on the last key, and hold it.
+    const twice = loop({ iterationCount: 2 });
+    expect(keyframedValue(twice, "transform.opacity", 1.25, 1)).toBeCloseTo(0.25, 10);
+    expect(keyframedValue(twice, "transform.opacity", 2.25, 1)).toBe(1);
+    expect(keyframedValue(twice, "transform.opacity", 9, 1)).toBe(1);
   });
 
   it("reaches an effect's param", () => {

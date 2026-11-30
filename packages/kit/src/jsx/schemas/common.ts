@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { zBlendMode, zEasing, zEntranceAnimation, zFitMode, zVideoEffectType } from "../enums";
+import { LOOP_DIRECTIONS, LOOP_MODE_MOVED, type LoopDirection } from "../generators";
 import { type KeyHow, markKey } from "../key-path";
 import { refPattern } from "../ref";
 import { ref } from "../ref-sites";
@@ -126,6 +127,10 @@ export const keyed = <S extends z.ZodType>(value: S, how: KeyHow = {}) =>
  */
 export const ramped = <S extends z.ZodType>(value: S) => constantOrKeys(value);
 
+/** A loop's error for a key it does not take: `mode`, which `direction` replaced, is told where it went. */
+export const loopModeMoved = (issue: z.core.$ZodRawIssue): string | undefined =>
+  issue.code === "unrecognized_keys" && issue.keys.includes("mode") ? LOOP_MODE_MOVED : undefined;
+
 /** One key of a value, as a generator's `base` or a loop's `keys` hold it. */
 export interface KeyOf<V> {
   at: number;
@@ -146,7 +151,12 @@ export type GeneratorOf<V> =
       seed?: number | undefined;
     }
   | { type: "drift"; base?: V | KeyOf<V>[] | undefined; speed: number }
-  | { type: "loop"; keys: KeyOf<V>[]; mode?: "repeat" | "pingpong" | undefined };
+  | {
+      type: "loop";
+      keys: KeyOf<V>[];
+      direction?: LoopDirection | undefined;
+      iterationCount?: number | undefined;
+    };
 
 /**
  * Motion that is computed, in place of a value: a wobble or a steady drift added to the value (`base`: a number or
@@ -174,13 +184,21 @@ const generatorSchema = <S extends z.ZodType>(value: S): z.ZodType<GeneratorOf<z
       /** How much it adds each second, from the element's start, in the value's own units. */
       speed: z.number(),
     }),
-    z.strictObject({
-      type: z.literal("loop"),
-      /** The keys to play again and again: from the first key's time to the last's. */
-      keys: z.array(keySchema(value)).min(2),
-      /** `repeat` starts over at the end; `pingpong` plays back and forth. */
-      mode: z.enum(["repeat", "pingpong"]).default("repeat"),
-    }),
+    z.strictObject(
+      {
+        type: z.literal("loop"),
+        /** The keys to play again and again: from the first key's time to the last's. */
+        keys: z.array(keySchema(value)).min(2),
+        /**
+         * Which way each pass plays the keys, as CSS's `animation-direction`: `normal` forward, `reverse` backward,
+         * `alternate` forward then backward, `alternateReverse` backward then forward.
+         */
+        direction: z.enum(LOOP_DIRECTIONS).default("normal"),
+        /** How many passes it plays, then holds where the last ended. Left out, it loops forever. */
+        iterationCount: z.number().positive().optional(),
+      },
+      { error: loopModeMoved },
+    ),
   ]) as unknown as z.ZodType<GeneratorOf<z.output<S>>, GeneratorOf<z.input<S>>>;
 
 /**

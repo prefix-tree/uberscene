@@ -1,4 +1,12 @@
-import type { Kind, TextRun, TrackFlag, TrackLayout, TrackRole, TransitionType } from "@uberscene/kit/schema";
+import type {
+  Kind,
+  LoopDirection,
+  TextRun,
+  TrackFlag,
+  TrackLayout,
+  TrackRole,
+  TransitionType,
+} from "@uberscene/kit/schema";
 
 import type { TimeRef } from "../../manifest/timeref";
 import type { Json } from "../../patches/types";
@@ -217,7 +225,12 @@ export type GeneratorJson =
       readonly seed?: number;
     }
   | { readonly type: "drift"; readonly base?: number | readonly KeyJson[]; readonly speed: number }
-  | { readonly type: "loop"; readonly keys: readonly KeyJson[]; readonly mode?: "repeat" | "pingpong" };
+  | {
+      readonly type: "loop";
+      readonly keys: readonly KeyJson[];
+      readonly direction?: LoopDirection;
+      readonly iterationCount?: number;
+    };
 
 /** One key as a file writes it: `value` at `at` seconds into the element; `easing` leaves it. */
 export interface KeyJson {

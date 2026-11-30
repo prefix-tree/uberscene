@@ -315,7 +315,13 @@ function linkAsWritten(holder: string, path: string, before: ResolvedState): Jso
       ...(g.seed !== undefined ? { seed: g.seed as number } : {}),
     };
   if (g?.type === "drift") return { type: "drift", base: over, speed: g.speed as number };
-  if (g?.type === "loop" && list.length >= 2) return { type: "loop", keys: list, mode: g.mode as string };
+  if (g?.type === "loop" && list.length >= 2)
+    return {
+      type: "loop",
+      keys: list,
+      ...(g.direction !== undefined && g.direction !== "normal" ? { direction: g.direction } : {}),
+      ...(g.iterationCount !== undefined ? { iterationCount: g.iterationCount } : {}),
+    };
   return over;
 }
 
