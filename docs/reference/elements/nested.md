@@ -33,6 +33,7 @@ The coffee footage is Pixabay videos [209419](https://pixabay.com/videos/id-2094
 | `of` | any \| string |  | yes | A pure helper component returning tracks, or a file reference. Validated at collect time. |
 | `in` | number (0..∞) \| string |  |  | Where in the nested sequence it starts, in its own seconds. |
 | `out` | number (0..∞) \| string |  |  | Where in the nested sequence it ends, as `in`. |
+| `loop` | true \| { iterationCount, direction } |  |  | Plays the scene pass after pass, in CSS's animation words: `true` repeats it for as long as the element lasts; `{ iterationCount, direction }` says how many passes (left out, as long as the element lasts) and which way each plays. One pass is `in` to `out` (or the scene's end). |
 | `volume` | number (0..4) \| { at, value, easing }[] \| { link, scale, offset, delay } |  |  | A gain on all its sound: 1 as it is, 0 muted; keys change it over time. |
 
 Timed, visual, audible, trims its source, transformable. Children: `mask`. [All elements](/reference/elements/)

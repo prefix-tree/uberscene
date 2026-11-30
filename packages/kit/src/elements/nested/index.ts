@@ -26,7 +26,7 @@ export const nested: NestedElement = {
   sampleCode: `function Inside() {
   return (
     <Track id="inside">
-      <Clip id="inside-picture" src="asset:picture" duration={3} />
+      <Clip id="inside-picture" src="asset:picture" duration={4} />
     </Track>
   );
 }`,

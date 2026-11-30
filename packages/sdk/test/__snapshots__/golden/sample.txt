@@ -12,7 +12,7 @@ c2.speed.1 speedKey 210-210
 c2.freezes.0 freeze 240-255
 g1 gap 270-300
 c3 clip 300-425 source 630-780 x1.2
-n1 nested 425-515
+n1 nested 425-515 source 0-90 x1
 t1 title 30-120
 s1 shape 150-210
 v1 svg 15-75

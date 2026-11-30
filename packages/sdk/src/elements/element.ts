@@ -3,6 +3,7 @@
 // place of a test for its name where they work.
 import type { Box, Kind, KindProps, Time } from "@uberscene/kit/schema";
 
+import type { AssetEntry, AssetManifest } from "../manifest/types";
 import type { Makes } from "../resolve/resolve";
 import type { CollectedNode } from "../resolve/tree";
 import type { Deprecation } from "../source/lint/deprecation";
@@ -48,6 +49,26 @@ interface SdkElementBase<K extends Kind> {
   readonly makes?: Makes;
   /** It is timed by the kind that holds it, which makes or places it (a cue, by its captions). */
   readonly made?: true;
+  /**
+   * The source it plays when the file makes it rather than names it (a nested sequence's scene): the id of the asset
+   * made for it, and that asset, as long as what it plays. The resolver adds the asset to the manifest and then trims
+   * and times the element as it does a clip.
+   */
+  readonly madeSource?: {
+    readonly id: (node: CollectedNode) => string | undefined;
+    readonly asset: (
+      node: CollectedNode,
+      composition: MadeComposition,
+      manifest: AssetManifest,
+    ) => AssetEntry | undefined;
+  };
+}
+
+/** The outer composition a made source is resolved in. */
+export interface MadeComposition {
+  readonly fps: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 /**
