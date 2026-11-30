@@ -337,16 +337,17 @@ function Cross() {
 export default function Video() {
   return (
     <Composition fps={30} width={640} height={360}>
-      <Track id="main"><Nested id="walk" of={Cross} duration={6} ${loop} /></Track>
+      <Track id="main"><Nested id="walk" of={Cross} ${loop} /></Track>
     </Composition>
   );
 }`;
 
   it("keys frames apart from the same file without loop", async () => {
+    // Frame 15, half a second in: inside the scene's one pass with or without loop.
     const [looped, once, ping] = [
-      await keysOf(nested("loop"), [99]),
-      await keysOf(nested(""), [99]),
-      await keysOf(nested('loop={{ mode: "pingpong" }}'), [99]),
+      await keysOf(nested("duration={1} loop"), [15]),
+      await keysOf(nested("duration={1}"), [15]),
+      await keysOf(nested('duration={1} loop={{ mode: "pingpong" }}'), [15]),
     ];
     expect(looped[0]).not.toBe(once[0]);
     expect(ping[0]).not.toBe(looped[0]);
