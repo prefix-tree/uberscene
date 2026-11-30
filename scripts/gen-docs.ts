@@ -171,7 +171,7 @@ const LISTED_ELEMENTS: Record<ElementGroup, readonly (readonly [element: string,
     ["Mask", "Shows only a shape of its clip, with a feathered edge or inverted."],
   ],
   Structure: [
-    ["Nested", "A sequence written once as a component and placed like a clip."],
+    ["Nested"],
     ["Multicam", "Several camera angles of one take; `<Cut>`s pick which one shows."],
     ["Angle", "One camera of a `<Multicam>`: its asset and sync offset."],
     ["Cut", "Switches a `<Multicam>` to an angle at a moment."],
