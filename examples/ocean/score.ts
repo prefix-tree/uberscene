@@ -1,16 +1,16 @@
 // The ocean film's music: warm deep house at 120 BPM. One cycle is one 4/4 bar of 2 s, so beat N is at N × 0.5 s.
 // 12.5 bars, 25 s.
 //
-// A short film is decided in its first seconds, so the hook is there from the first frame: a hit on the downbeat and a
-// plucked lead riff over the keys. Then a part joins every two bars, a roll builds into a beat of silence, and the drop
-// lands on bar 8, the start of a phrase:
+// A short film is decided in its first seconds, so the hook is there from the first frame: a plucked lead riff over the
+// keys, no drum before it. Then a part joins every two bars, a roll builds into a beat of silence, and the drop lands on
+// bar 8, the start of a phrase:
 //
-//   bars 0–1    the hook: a 909 kick and crash on the first beat, the pluck riff, the keys' ninth chords off the beat
-//   bars 2–3    the sub bass and swung hats
-//   bars 4–5    a rim pattern and a pad
+//   bars 0–1    the hook: the pluck riff and the keys' ninth chords off the beat
+//   bars 2–3    the sub bass and a rim pattern
+//   bars 4–5    a pad
 //   bars 6–7    a snare roll, eighths then sixteenths, rising; the keys' filter opens all the way; the bass drops out
 //               for bar 7, and its last beat is silent
-//   bars 8–12   the drop: a crash, the kick, clap and open hats, the bass back, the keys ducked on every kick
+//   bars 8–12   the drop: the kick, clap and open hats, the bass back, the keys ducked on every kick
 //
 // It has no ending: it stops dead half way through bar 12.
 //
@@ -29,12 +29,9 @@ const RIFF = `"<[a4 ~ e5 ~ c5 a4 ~ g4] [a4 ~ e5 ~ c5 ~ g5 e5] [g4 ~ e5 ~ d5 c5 ~
 
 /** Bars where each part plays, a bar a step. */
 const BASS = `"<0 0 1 1 1 1 1 0 1 1 1 1 1>"`;
-const HATS = `"<0 0 1 1 1 1 1 1 1 1 1 1 1>"`;
-const RIM = `"<0 0 0 0 1 1 1 1 1 1 1 1 1>"`;
+const RIM = `"<0 0 1 1 1 1 1 1 1 1 1 1 1>"`;
 const PAD = `"<0 0 0 0 1 1 1 1 1 1 1 1 1>"`;
 const DRUMS = `"<0 0 0 0 0 0 0 0 1 1 1 1 1>"`;
-/** The hit that opens the film and the one that opens the drop. */
-const HITS = `"<1 0 0 0 0 0 0 0 1 0 0 0 0>"`;
 /** The keys' low-pass, a bar a step: warm at the start, opening through the roll, open in the drop. */
 const KEYS_FILTER = `"<1300 1300 1500 1500 1800 1800 2400 3400 3400 3400 3400 3400 3400>"`;
 
@@ -66,19 +63,12 @@ const pad = `note(${CHORDS}).s("sawtooth").attack(0.8).release(1.5).hpf(120).lpf
 const bass = `note("<a1 f1 c2 g1>").struct("x ~ ~ x ~ ~ x ~").s("sine").decay(0.25).sustain(0.3).release(0.05)
   .lpf(200).gain(0.7).mask(${BASS}).voice("bass")`;
 
-/** The hats: closed sixteenths swung, quiet, accented off the beat. */
-const hats = `s("hh*16").bank("RolandTR909").gain("0.05 0.07 0.1 0.07").hpf(8000).swingBy(1/6, 8)
-  .mask(${HATS}).voice("hats")`;
-
 /** The rim: a syncopated figure, dry. */
 const rim = `s("~ ~ ~ rim ~ ~ rim ~").bank("RolandTR909").gain(0.18).mask(${RIM}).voice("rim")`;
 
 /** The roll: eighths in bar 6, sixteenths in bar 7 with its last beat silent, rising over both. */
 const roll = `s("<~ ~ ~ ~ ~ ~ sd*8 [sd*12 ~]>").bank("RolandTR909").gain(saw.range(0.08, 0.6).slow(2)).hpf(400)
   .room(0.2).voice("roll")`;
-
-/** The hits: a kick and a crash together on the first beat of the film and of the drop. */
-const hit = `s("[bd,cr] ~ ~ ~").bank("RolandTR909").gain(0.7).mask(${HITS}).voice("hit")`;
 
 /** The drop's drums: the kick ducks orbit 2 on every hit, the clap on two and four, an open hat off every beat. */
 const kick = `s("bd*4").bank("RolandTR909").gain(0.85).duck(2).duckattack(0.15).duckdepth(0.7).mask(${DRUMS}).voice("kick")`;
@@ -92,7 +82,7 @@ const BARS = 12.5;
 
 export const SCORE = {
   // Nothing new starts after the last half bar; the score is cut, and the render's tail is silence.
-  code: `stack(${keys}, ${pluck}, ${pad}, ${bass}, ${hats}, ${rim}, ${roll}, ${hit}, ${kick}, ${clap}, ${openHat}).mask("<${"1 ".repeat(Math.floor(BARS))}[1 0] 0>")`,
+  code: `stack(${keys}, ${pluck}, ${pad}, ${bass}, ${rim}, ${roll}, ${kick}, ${clap}, ${openHat}).mask("<${"1 ".repeat(Math.floor(BARS))}[1 0] 0>")`,
   cps: 1 / BAR,
   /** The bars and the delay's and room's tail. */
   seconds: BARS * BAR + 1.5,
