@@ -32,7 +32,7 @@ export default function Video() {
   return (
     <Composition fps={30} width={320} height={180} background={{ type: "color", color: "#000000" }}>
       <Track id="main">
-        <Nested id="walk" of={Cross} duration={6} ${loop} />
+        <Nested id="walk" of={Cross} ${loop} />
       </Track>
     </Composition>
   );
@@ -56,15 +56,15 @@ async function still(name: string, loop: string, time: number): Promise<Buffer> 
 }
 
 it("draws the scene where it was a pass earlier, and not elsewhere", async () => {
-  const first = await still("loop", "loop", 0.3);
-  expect((await still("loop", "loop", 3.3)).equals(first)).toBe(true);
-  expect((await still("loop", "loop", 0.6)).equals(first)).toBe(false);
-  // Without loop the scene has ended by 3.3 s, so nothing of it is drawn there.
-  expect((await still("once", "", 3.3)).equals(first)).toBe(false);
+  const first = await still("loop", "duration={6} loop", 0.3);
+  expect((await still("loop", "duration={6} loop", 3.3)).equals(first)).toBe(true);
+  expect((await still("loop", "duration={6} loop", 0.6)).equals(first)).toBe(false);
+  // Without loop the element lasts as long as its scene, and its one pass is the looped one's first.
+  expect((await still("once", "", 0.3)).equals(first)).toBe(true);
 });
 
 it("draws a pingpong pass backward", async () => {
-  const forward = await still("ping", 'loop={{ mode: "pingpong" }}', 0.3);
+  const forward = await still("ping", 'duration={6} loop={{ mode: "pingpong" }}', 0.3);
   // 1.7 s is 0.7 s into the backward pass: 0.3 s of the scene again.
-  expect((await still("ping", 'loop={{ mode: "pingpong" }}', 1.7)).equals(forward)).toBe(true);
+  expect((await still("ping", 'duration={6} loop={{ mode: "pingpong" }}', 1.7)).equals(forward)).toBe(true);
 });
