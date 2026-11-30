@@ -10,6 +10,12 @@ export function nestedAssetId(id: string): string {
   return `nested:${id}`;
 }
 
+/** The scene a nested sequence calls, or undefined for one read from a file (`of="file:…"`, which has no loader yet). */
+export function sceneOf(node: CollectedNode): SceneFn | undefined {
+  const of = node.props.of;
+  return typeof of === "function" ? (of as SceneFn) : undefined;
+}
+
 /** A scene's length, by scene and by the props it was called with (it may read them), and the composition it is in. */
 const lengths = new WeakMap<SceneFn, Map<string, number>>();
 
@@ -19,9 +25,8 @@ export function nestedAsset(
   composition: MadeComposition,
   manifest: AssetManifest,
 ): AssetEntry | undefined {
-  const of = node.props.of;
-  if (typeof of !== "function") return undefined;
-  const scene = of as SceneFn;
+  const scene = sceneOf(node);
+  if (!scene) return undefined;
   const key = JSON.stringify([composition, node.props], (_, v: unknown) => (typeof v === "function" ? undefined : v));
   let known = lengths.get(scene);
   if (!known) lengths.set(scene, (known = new Map()));
