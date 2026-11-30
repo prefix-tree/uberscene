@@ -21,7 +21,7 @@ export default function Video() {
             anchor: { x: 0.5, y: 0.92 },
             rotation: {
               type: "loop",
-              mode: "pingpong",
+              direction: "alternate",
               keys: [
                 { at: 0, value: -60 },
                 { at: 1.5, value: 60, easing: "easeInOut" },
