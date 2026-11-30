@@ -90,8 +90,8 @@
       "entry": ["video.tsx", "scripts/*.ts"]
     },
     "examples/ocean": {
-      // The score, rendered by the script; the film comes next.
-      "entry": ["scripts/*.ts"]
+      // A cut file, loaded by path; the script fetches its media and renders its score.
+      "entry": ["video.tsx", "scripts/*.ts"]
     },
     "examples/machine": {
       // A cut file, loaded by path; the script makes its song and notes.ts.

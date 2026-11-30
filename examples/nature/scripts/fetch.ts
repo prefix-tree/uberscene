@@ -1,4 +1,4 @@
-// Fetches one stretch of a Pixabay video or a Freesound recording into media/, for prepare.ts: the API says where the
+// Fetches one stretch of a Pixabay video or a Freesound recording into media/, for prepare.ts (this film's and the ocean film's): the API says where the
 // file is and who made it, ffmpeg reads only the seconds kept (it seeks before reading) and writes VP9 WebM for footage
 // or a 48 kHz WAV for a sound. The file is written under another name and moved, so a fetch cut off half way is made
 // again next time.
@@ -9,7 +9,17 @@ import { execFileSync } from "node:child_process";
 import { renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import type { Source } from "../sources";
+/** A stretch of a library's file a film uses. The ocean film's sources.ts uses it too. */
+export interface Source {
+  /** The asset id the film uses. */
+  readonly id: string;
+  /** `pixabay:<id>` or `freesound:<id>`. */
+  readonly ref: string;
+  /** The seconds of the original to keep. */
+  readonly from: number;
+  readonly to: number;
+  readonly what: string;
+}
 
 /** Who made a fetched file, and where its licence is shown: what CREDITS.md is written from. */
 export interface Credit {

@@ -60,6 +60,12 @@ const FILMS: Record<string, Film> = {
     // No heading: the film's own title (THE WILD) says what it is.
     breakdown: {},
   },
+  // The swell in 24 seconds over a deep-house score that drops into high-tech minimal, shown the same way.
+  ocean: {
+    file: "ocean/video.tsx",
+    needs: "pnpm --filter @uberscene/example-ocean prepare-media",
+    breakdown: {},
+  },
   reel: { file: "interview/reel.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
   cards: { file: "interview/cards.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
   pipeline: { file: "showcase/pipeline.tsx", needs: "pnpm --filter @uberscene/example-showcase gen" },
