@@ -103,7 +103,7 @@ for (const c of CUES) {
   );
 }
 
-if (!have("score-techno") || !have("score-ambient")) await import("./music");
+if (!have("score-acid") || !have("score-ambient")) await import("./music");
 
 // The credits, from each file's page on Commons.
 const credits = join(here, "CREDITS.md");

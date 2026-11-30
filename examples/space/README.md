@@ -19,8 +19,9 @@ timeline for nine seconds, then `video.tsx` until the drop, then the timeline to
 
 Both are Strudel, on the same grid, so one film fits either. Pick one with `score`:
 
-- `score-techno.ts`, melodic techno in F minor: a sixteenth arpeggio from the first note, then a sub bass, a pad and a
-  riser; the drop has the kick, a rolling bass and a long lead.
+- `score-acid.ts` (the default), dark, minimal acid techno in A Phrygian, in the manner of Charlotte de Witte: a
+  303-style acid line from the first note, its resonant filter opening over a rumble, a dark stab and a riser; the drop
+  has a hard, driven kick with a rumbling tail, a clap, open hats and rides, the acid line sweeping over them.
 - `score-ambient.ts`, ambient in D: a bell motif from the first note, a drone, a shimmer and a swell; the drop opens the
   chords wide over a half-time pulse, never four on the floor.
 
@@ -28,7 +29,7 @@ No drum plays before the drop in either. The footage plays silent, and the only 
 whooshes and hits, made by UberScene's sound kit (`uberscene sound` lists it).
 
 ```sh
-npx uberscene examples/space/video.tsx --quality very-high --out examples/space/out/space-techno.mp4
+npx uberscene examples/space/video.tsx --quality very-high --out examples/space/out/space-acid.mp4
 npx uberscene examples/space/video.tsx --props '{"score":"ambient"}' --quality very-high --out examples/space/out/space-ambient.mp4
 npx uberscene examples/space/video.tsx --check-sync     # every cut on the beat
 pnpm --filter @uberscene/example-space mix              # the film at -14 LUFS

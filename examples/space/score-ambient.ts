@@ -1,5 +1,5 @@
 // LIFTOFF's second score, ambient at 125 BPM in D. One cycle is one 4/4 bar of 1.92 s, so beat N is at N × 0.48 s:
-// 12.5 bars, 24 s, the drop on bar 8 (beat 32), the same grid as the techno score's, so one film fits both.
+// 12.5 bars, 24 s, the drop on bar 8 (beat 32), the same grid as the acid score's, so one film fits both.
 //
 //   bars 0–1    the hook: a bell motif over a soft pad, from the first note, its echo on the dotted eighth
 //   bars 2–3    a sub drone on the chord's root

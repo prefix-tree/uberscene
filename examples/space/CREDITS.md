@@ -1,6 +1,6 @@
 # Credits
 
-The footage, from Wikimedia Commons, written by `scripts/prepare.ts`; none of it is committed. `return`, `catch` are supplied by whoever builds the film, not taken from Commons. The whooshes and hits are made by UberScene's sound kit. The scores are `score-techno.ts` and `score-ambient.ts`, under the repository's licence; Strudel, which renders them, is fetched on first use.
+The footage, from Wikimedia Commons, written by `scripts/prepare.ts`; none of it is committed. `return`, `catch` are supplied by whoever builds the film, not taken from Commons. The whooshes and hits are made by UberScene's sound kit. The scores are `score-acid.ts` and `score-ambient.ts`, under the repository's licence; Strudel, which renders them, is fetched on first use.
 
 | Asset | File | What it shows | Author | Licence |
 |---|---|---|---|---|

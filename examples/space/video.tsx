@@ -1,6 +1,6 @@
 // LIFTOFF in 24 seconds: launches on the beat, the third film the sound-breakdown post shows above its own timeline.
 // 1080x880 (the band a breakdown post gives its film), on the score's grid: 125 BPM, a bar of 1.92 s, so beat N is at
-// N × 0.48 s; 50 beats. Two scores fit it, melodic techno and ambient (`score` picks one).
+// N × 0.48 s; 50 beats. Two scores fit it, dark acid techno and ambient (`score` picks one).
 //
 //   beats 0–1    a Falcon Heavy lighting at sunrise, full frame, on the hook's first note
 //   beats 1–4    six tall strips slide in over it, one every half beat, a whoosh on each
@@ -20,11 +20,11 @@ import { z } from "zod";
 import { Audio, Clip, Composition, googleFont, Marker, Shape, Title, Track } from "@uberscene/kit";
 
 export const schema = z.object({
-  /** Which score plays: melodic techno or ambient, on the same grid. */
-  score: z.enum(["techno", "ambient"]).default("techno"),
+  /** Which score plays: dark acid techno or ambient, on the same grid. */
+  score: z.enum(["acid", "ambient"]).default("acid"),
 });
 
-export const defaults: z.infer<typeof schema> = { score: "techno" };
+export const defaults: z.infer<typeof schema> = { score: "acid" };
 
 const W = 1080;
 const H = 880;

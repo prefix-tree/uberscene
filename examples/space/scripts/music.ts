@@ -1,4 +1,4 @@
-// Renders both of LIFTOFF's scores into media/ and adds them on their grid: `score-techno` and `score-ambient`.
+// Renders both of LIFTOFF's scores into media/ and adds them on their grid: `score-acid` and `score-ambient`.
 //
 //   pnpm --filter @uberscene/example-space music
 //
@@ -8,8 +8,8 @@ import { join } from "node:path";
 
 import { addAsset, masterGain, renderStrudel, writeStrudelWav } from "@uberscene/render";
 
+import { ACID_SCORE } from "../score-acid";
 import { AMBIENT } from "../score-ambient";
-import { TECHNO } from "../score-techno";
 
 const here = join(import.meta.dirname, "..");
 const media = join(here, "media");
@@ -18,7 +18,7 @@ mkdirSync(media, { recursive: true });
 if (!existsSync(manifest)) writeFileSync(manifest, `${JSON.stringify({ assets: {} }, null, 2)}\n`);
 
 for (const [id, score] of [
-  ["score-techno", TECHNO],
+  ["score-acid", ACID_SCORE],
   ["score-ambient", AMBIENT],
 ] as const) {
   const render = await renderStrudel(score);
