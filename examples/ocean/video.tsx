@@ -27,7 +27,7 @@ const at = (beat: number) => beat * BEAT;
 /** How early a sound comes in before its picture: the ear is led into the next shot. */
 const LEAD = 0.25;
 /** The recordings sit far under the music: the places' sounds, and the cues a little higher. Set by the mix check. */
-const UNDER = 0.05;
+const UNDER = 0.035;
 const CUE = 0.15;
 
 const condensed = googleFont("Barlow Condensed", { weights: [800] });
@@ -232,7 +232,7 @@ export default function Video() {
             id={`the-swell-${i + 1}`}
             start={s.from}
             duration={(all[i + 1]?.from ?? at(TITLE_OUT)) - s.from}
-            style={{ font: condensed, size: 230, weight: 800, color: RED, align: "center", letterSpacing: 4 }}
+            style={{ font: condensed, size: 210, weight: 800, color: RED, align: "center", letterSpacing: 4 }}
             box={{ x: W / 2, y: H / 2 + 10, width: 1040, height: 260, origin: "center" }}
           >
             {s.text}
@@ -300,13 +300,13 @@ export default function Video() {
             anchor={`strip-${i + 1}`}
             align="onset"
             duration={1}
-            // Six in a second and a half: each at half a cue, so together they stay under the bed's rule.
-            volume={CUE / 2}
+            // Six in a second and a half: each at a quarter of a cue, so together they stay under the bed's rule.
+            volume={CUE / 4}
             fade={{ out: 0.3 }}
           />
         ))}
-        <Audio id="drop-splash" src="asset:splash" anchor="crash-wide" align="onset" volume={CUE} />
-        <Audio id="paddle-stroke" src="asset:paddle" anchor="topdown-wide" align="onset" volume={CUE} />
+        <Audio id="drop-splash" src="asset:splash" anchor="crash-wide" align="onset" volume={CUE / 2} />
+        <Audio id="paddle-stroke" src="asset:paddle" anchor="topdown-wide" align="onset" volume={CUE / 2} />
       </Track>
     </Composition>
   );
