@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildSourceIndex, collectModule, loadModule, resolve } from "@uberscene/sdk";
-import { loopedSeconds, loopModeOf, loopPasses } from "@uberscene/sdk/resolver";
+import { loopedSeconds, loopOf, loopPasses } from "@uberscene/sdk/resolver";
 
 import { fixtureExecutor, manifest } from "./helpers";
 
@@ -39,7 +39,7 @@ describe("a looped nested scene", () => {
     exec.execute({ type: "element/update", params: { id: "n1", props: { duration: 9, loop: true } } });
     const n1 = exec.state().items.get("n1")!;
     expect(exec.state().errors.filter((e) => e.id === "n1")).toEqual([]);
-    expect(n1.source).toMatchObject({ in: 0, out: 3, loop: "repeat" });
+    expect(n1.source).toMatchObject({ in: 0, out: 3, loop: { direction: "normal" } });
     expect(n1.range.duration.toSeconds()).toBe(9);
   });
 
@@ -52,19 +52,19 @@ export default function Video() {
   return (
     <Composition fps={30} width={1920} height={1080}>
       <Track id="main"><Clip id="long" src="asset:city" in={0} out={6} /></Track>
-      <Track id="over" layout="free"><Nested id="walk" of={Cycle} start={0} duration="fill" loop={{ mode: "pingpong" }} /></Track>
+      <Track id="over" layout="free"><Nested id="walk" of={Cycle} start={0} duration="fill" loop={{ direction: "alternate" }} /></Track>
     </Composition>
   );
 }`;
     const state = resolve(collectModule(loadModule(text) as never, {}, { index: buildSourceIndex(text) }), manifest);
     expect(state.errors).toEqual([]);
     const walk = state.items.get("walk")!;
-    expect(walk.source).toMatchObject({ in: 0, out: 1, loop: "pingpong" });
+    expect(walk.source).toMatchObject({ in: 0, out: 1, loop: { direction: "alternate" } });
     expect(walk.range.duration.toSeconds()).toBe(6);
   });
 
-  it("takes loop as true or a mode, and lasts as long as written", () => {
-    for (const loop of [true, { mode: "pingpong" }]) {
+  it("takes loop as true or a CSS-style map, and lasts as long as written", () => {
+    for (const loop of [true, { direction: "alternate" }, { direction: "alternateReverse" }]) {
       const exec = fixtureExecutor();
       const r = exec.execute({ type: "element/update", params: { id: "n1", props: { duration: 18, loop } } });
       expect(r.ok ? [] : r.errors).toEqual([]);
@@ -73,9 +73,23 @@ export default function Video() {
     }
   });
 
-  it("refuses a mode it does not know", () => {
+  it("lasts iterationCount passes, and refuses a duration beside it", () => {
     const exec = fixtureExecutor();
-    const r = exec.execute({ type: "element/update", params: { id: "n1", props: { loop: { mode: "bounce" } } } });
+    exec.execute({
+      type: "element/update",
+      params: { id: "n1", props: { duration: undefined, loop: { iterationCount: 2.5 } } },
+    });
+    expect(exec.state().items.get("n1")!.range.duration.toSeconds()).toBe(7.5);
+    const both = fixtureExecutor().execute({
+      type: "element/update",
+      params: { id: "n1", props: { duration: 6, loop: { iterationCount: 2 } } },
+    });
+    expect(both.errors?.[0]?.message).toContain("AMBIGUOUS_DURATION");
+  });
+
+  it("refuses a direction it does not know", () => {
+    const exec = fixtureExecutor();
+    const r = exec.execute({ type: "element/update", params: { id: "n1", props: { loop: { direction: "bounce" } } } });
     expect(r.errors?.[0]?.message).toContain("n1.loop");
   });
 
@@ -89,14 +103,18 @@ export default function Video() {
 });
 
 describe("loop times", () => {
-  const repeat = { in: 0, out: 1, loop: "repeat" as const };
-  const pingpong = { in: 0, out: 1, loop: "pingpong" as const };
+  const repeat = { in: 0, out: 1, loop: { direction: "normal" as const } };
+  const alternate = { in: 0, out: 1, loop: { direction: "alternate" as const } };
 
-  it("reads the mode a prop names", () => {
-    expect(loopModeOf(true)).toBe("repeat");
-    expect(loopModeOf({ mode: "pingpong" })).toBe("pingpong");
-    expect(loopModeOf(undefined)).toBeUndefined();
-    expect(loopModeOf(false)).toBeUndefined();
+  it("reads the loop a prop writes", () => {
+    expect(loopOf(true)).toEqual({ direction: "normal" });
+    expect(loopOf({ iterationCount: 3, direction: "alternate" })).toEqual({
+      iterationCount: 3,
+      direction: "alternate",
+    });
+    expect(loopOf({})).toEqual({ direction: "normal" });
+    expect(loopOf(undefined)).toBeUndefined();
+    expect(loopOf(false)).toBeUndefined();
   });
 
   it("folds into one pass, exactly at the pass's start", () => {
@@ -104,24 +122,33 @@ describe("loop times", () => {
     expect(loopedSeconds(repeat, 1)).toBe(0);
     expect(loopedSeconds(repeat, 5.25)).toBe(0.25);
     // A pass of 1/24 s ten times over at 24 fps starts on its own first moment each time.
-    const frame = { in: 0, out: 1 / 24, loop: "repeat" as const };
+    const frame = { in: 0, out: 1 / 24, loop: { direction: "normal" as const } };
     expect(loopedSeconds(frame, 10 / 24)).toBe(0);
-    expect(loopedSeconds({ in: 2, out: 3, loop: "repeat" }, 4.5)).toBe(2.5);
+    expect(loopedSeconds({ in: 2, out: 3, loop: { direction: "normal" } }, 4.5)).toBe(2.5);
     // With no loop, the source just runs on.
     expect(loopedSeconds({ in: 0, out: 1 }, 1.5)).toBe(1.5);
   });
 
-  it("plays every other pass backward for pingpong", () => {
-    expect(loopedSeconds(pingpong, 0.25)).toBe(0.25);
-    expect(loopedSeconds(pingpong, 1.25)).toBeCloseTo(0.75, 9);
-    expect(loopedSeconds(pingpong, 2.25)).toBe(0.25);
+  it("plays passes backward as the direction says", () => {
+    const reverse = { in: 0, out: 1, loop: { direction: "reverse" as const } };
+    const alternateReverse = { in: 0, out: 1, loop: { direction: "alternateReverse" as const } };
+    expect(loopedSeconds(reverse, 0.25)).toBeCloseTo(0.75, 9);
+    expect(loopedSeconds(reverse, 1.25)).toBeCloseTo(0.75, 9);
+    expect(loopedSeconds(alternateReverse, 0.25)).toBeCloseTo(0.75, 9);
+    expect(loopedSeconds(alternateReverse, 1.25)).toBe(0.25);
+  });
+
+  it("plays every other pass backward for alternate", () => {
+    expect(loopedSeconds(alternate, 0.25)).toBe(0.25);
+    expect(loopedSeconds(alternate, 1.25)).toBeCloseTo(0.75, 9);
+    expect(loopedSeconds(alternate, 2.25)).toBe(0.25);
     // The backward pass starts on the pass's last moment, not past its end.
-    expect(loopedSeconds(pingpong, 1)).toBeLessThan(1);
-    expect(loopedSeconds(pingpong, 1)).toBeCloseTo(1, 9);
+    expect(loopedSeconds(alternate, 1)).toBeLessThan(1);
+    expect(loopedSeconds(alternate, 1)).toBeCloseTo(1, 9);
   });
 
   it("lists the passes a stretch crosses", () => {
-    expect(loopPasses(pingpong, 0.5, 2.5)).toEqual([
+    expect(loopPasses(alternate, 0.5, 2.5)).toEqual([
       { index: 0, from: 0.5, to: 1, start: 0, backward: false },
       { index: 1, from: 1, to: 2, start: 1, backward: true },
       { index: 2, from: 2, to: 2.5, start: 2, backward: false },

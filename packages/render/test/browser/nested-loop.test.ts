@@ -63,8 +63,8 @@ it("draws the scene where it was a pass earlier, and not elsewhere", async () =>
   expect((await still("once", "", 0.3)).equals(first)).toBe(true);
 });
 
-it("draws a pingpong pass backward", async () => {
-  const forward = await still("ping", 'duration={6} loop={{ mode: "pingpong" }}', 0.3);
+it("draws an alternate pass backward", async () => {
+  const forward = await still("ping", 'duration={6} loop={{ direction: "alternate" }}', 0.3);
   // 1.7 s is 0.7 s into the backward pass: 0.3 s of the scene again.
-  expect((await still("ping", 'duration={6} loop={{ mode: "pingpong" }}', 1.7)).equals(forward)).toBe(true);
+  expect((await still("ping", 'duration={6} loop={{ direction: "alternate" }}', 1.7)).equals(forward)).toBe(true);
 });

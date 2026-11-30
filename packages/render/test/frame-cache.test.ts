@@ -347,7 +347,7 @@ export default function Video() {
     const [looped, once, ping] = [
       await keysOf(nested("duration={1} loop"), [15]),
       await keysOf(nested("duration={1}"), [15]),
-      await keysOf(nested('duration={1} loop={{ mode: "pingpong" }}'), [15]),
+      await keysOf(nested('duration={1} loop={{ direction: "alternate" }}'), [15]),
     ];
     expect(looped[0]).not.toBe(once[0]);
     expect(ping[0]).not.toBe(looped[0]);

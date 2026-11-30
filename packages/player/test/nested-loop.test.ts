@@ -6,7 +6,7 @@ import { makeNestedResolver } from "../src/nested";
 import { fixtureManifest } from "./helpers/state";
 
 // A <Nested> with `loop` plays its scene again for as long as it lasts: the scene time each frame draws folds into
-// the scene's length, starting over each pass, or going back on every other for pingpong.
+// the scene's length, starting over each pass, or going back on every other for alternate.
 
 const file = (loop: string) => `import { Composition, Nested, Shape, Track } from "@uberscene/kit";
 
@@ -55,8 +55,8 @@ describe("a looped nested scene", () => {
     ).toEqual([0.25, 0.25, 0.25, 0.25, 0.25, 0.25]);
   });
 
-  it("goes back on every other pass for pingpong", () => {
-    const [a, b, c] = sceneTimes('loop={{ mode: "pingpong" }}', [0.25, 1.25, 2.25]);
+  it("goes back on every other pass for alternate", () => {
+    const [a, b, c] = sceneTimes('loop={{ direction: "alternate" }}', [0.25, 1.25, 2.25]);
     expect(a).toBe(0.25);
     expect(b).toBeCloseTo(0.75, 9);
     expect(c).toBe(0.25);
@@ -116,8 +116,8 @@ describe("a nested scene's sound", () => {
     expect(plan.every((o) => o.reverse === undefined)).toBe(true);
   });
 
-  it("plays backward on pingpong's way back", () => {
-    const plan = heard('duration={3} loop={{ mode: "pingpong" }}');
+  it("plays backward on alternate's way back", () => {
+    const plan = heard('duration={3} loop={{ direction: "alternate" }}');
     expect(plan.map((o) => o.reverse === true)).toEqual([false, true, false]);
   });
 });
