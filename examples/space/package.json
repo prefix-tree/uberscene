@@ -1,0 +1,27 @@
+{
+  "name": "@uberscene/example-space",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LIFTOFF in 24 seconds: modern launches on the beat, scored twice in Strudel (melodic techno and ambient), for the sound-breakdown post.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "prepare-media": "tsx scripts/prepare.ts",
+    "music": "tsx scripts/music.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "mix": "tsx ../nature/scripts/mix.ts video.tsx"
+  },
+  "dependencies": {
+    "@uberscene/kit": "workspace:*",
+    "@uberscene/render": "workspace:*",
+    "@uberscene/sdk": "workspace:*",
+    "react": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

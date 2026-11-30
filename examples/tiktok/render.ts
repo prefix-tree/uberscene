@@ -76,6 +76,13 @@ const FILMS: Record<string, Film> = {
     // timeline again from the drop to the end (beats 18 and 32 of 0.48 s).
     breakdown: { code: [{ from: 8.64, to: 15.36 }] },
   },
+  // LIFTOFF in 24 seconds, modern launches over a melodic-techno score (or the ambient one), shown the same way.
+  space: {
+    file: "space/video.tsx",
+    needs: "pnpm --filter @uberscene/example-space prepare-media",
+    // As the ocean film: the timeline for nine seconds, the film's code until the drop, the timeline to the end.
+    breakdown: { code: [{ from: 8.64, to: 15.36 }] },
+  },
   reel: { file: "interview/reel.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
   cards: { file: "interview/cards.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
   pipeline: { file: "showcase/pipeline.tsx", needs: "pnpm --filter @uberscene/example-showcase gen" },
