@@ -28,15 +28,42 @@ const have = (id: string): boolean => id in (JSON.parse(readFileSync(manifest, "
 const UA = "uberscene-example/0.1 (https://github.com/prefix-tree/uberscene)";
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** The address of a file's original on upload.wikimedia.org, from the md5 of its name. */
-function original(file: string): string {
-  const name = file.replaceAll(" ", "_");
-  const h = createHash("md5").update(name).digest("hex");
-  return `https://upload.wikimedia.org/wikipedia/commons/${h[0]}/${h.slice(0, 2)}/${encodeURIComponent(name)}`;
+/** Where a file lives on upload.wikimedia.org, from the md5 of its name: its 1080p transcode, else its original. */
+function urls(file: string): string[] {
+  const name = encodeURIComponent(file.replaceAll(" ", "_"));
+  const h = createHash("md5").update(file.replaceAll(" ", "_")).digest("hex");
+  const dir = `${h[0]}/${h.slice(0, 2)}`;
+  return [
+    `https://upload.wikimedia.org/wikipedia/commons/transcoded/${dir}/${name}/${name}.1080p.vp9.webm`,
+    `https://upload.wikimedia.org/wikipedia/commons/${dir}/${name}`,
+  ];
 }
 
-/** ffmpeg reads Commons itself; behind a proxy it takes it from http_proxy, for https too. */
-const proxy = process.env.http_proxy ?? process.env.HTTP_PROXY ?? process.env.https_proxy ?? process.env.HTTPS_PROXY;
+/**
+ * A Commons file, read whole in one request into media/.commons/ (Commons answers 429 to the many small reads a seek
+ * makes), and kept there, so the stretches of one file are cut from one read. Waits longer after each 429.
+ */
+async function download(file: string): Promise<string> {
+  const cache = join(media, ".commons");
+  mkdirSync(cache, { recursive: true });
+  const out = join(cache, `${createHash("md5").update(file).digest("hex").slice(0, 12)}.webm`);
+  if (existsSync(out)) return out;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    for (const url of urls(file)) {
+      const r = await fetch(url, { headers: { "User-Agent": UA } });
+      if (r.ok) {
+        writeFileSync(`${out}.part`, Buffer.from(await r.arrayBuffer()));
+        renameSync(`${out}.part`, out);
+        return out;
+      }
+      await r.body?.cancel();
+      if (r.status === 429) break;
+    }
+    process.stdout.write(`  Commons is busy; waiting ${attempt + 1} min\n`);
+    await sleep(60_000 * (attempt + 1));
+  }
+  throw new Error(`${file}: Commons kept answering 429; run it again later`);
+}
 
 for (const s of FOOTAGE) {
   const out = join(media, `${s.id}.webm`);
@@ -47,26 +74,17 @@ for (const s of FOOTAGE) {
       copyFileSync(theirs, out);
     } else {
       process.stdout.write(`${s.id}: ${s.file}, ${s.from}–${s.to} s\n`);
-      for (let attempt = 0; ; attempt++) {
-        try {
-          // -ss before -i seeks by the file's index, so only those seconds are read. 1080 high is all the film needs.
-          execFileSync(
-            "ffmpeg",
-            [
-              ...["-v", "error", "-xerror", "-y", "-user_agent", UA, "-ss", String(s.from), "-i", original(s.file)],
-              ...["-t", String(s.to - s.from), "-an", "-vf", "scale=-2:'min(1080,ih)':flags=lanczos,fps=30"],
-              ...["-c:v", "libvpx-vp9", "-crf", "24", "-b:v", "0", "-g", "30", "-deadline", "good", "-cpu-used", "4"],
-              ...["-row-mt", "1", "-pix_fmt", "yuv420p", "-f", "webm", `${out}.part`],
-            ],
-            { stdio: "inherit", env: proxy ? { ...process.env, http_proxy: proxy } : process.env },
-          );
-          break;
-        } catch (e) {
-          if (attempt >= 5) throw e;
-          // Commons answers 429 to clients that read too fast: wait longer each time.
-          await sleep(30_000 * (attempt + 1));
-        }
-      }
+      const whole = await download(s.file);
+      execFileSync(
+        "ffmpeg",
+        [
+          ...["-v", "error", "-y", "-ss", String(s.from), "-i", whole, "-t", String(s.to - s.from), "-an"],
+          ...["-vf", "scale=-2:'min(1080,ih)':flags=lanczos,fps=30"],
+          ...["-c:v", "libvpx-vp9", "-crf", "24", "-b:v", "0", "-g", "30", "-deadline", "good", "-cpu-used", "4"],
+          ...["-row-mt", "1", "-pix_fmt", "yuv420p", "-f", "webm", `${out}.part`],
+        ],
+        { stdio: "inherit" },
+      );
       // Written under another name and moved, so a read cut off half way is made again next time.
       renameSync(`${out}.part`, out);
     }
