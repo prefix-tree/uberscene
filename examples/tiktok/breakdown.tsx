@@ -3,8 +3,7 @@
 // (`timelineLanes` of @uberscene/sdk), drawn by `<TimelineView>`: each block on screen is an element of the film's file.
 // `render.ts` renders the film first, hands it in as an asset, and passes its lanes with a frame for each picture clip.
 //
-// The panel can show code for stretches, `pages`: the music's score with each voice lit while it sounds, or the film's
-// own file with each element lit while it is on screen. A page fades in over the timeline on its first second and cuts
+// The panel can show code for stretches, `pages`: the film's own file, each element's line lit while it is on screen. A page fades in over the timeline on its first second and cuts
 // back to it on its last, so the timeline (still on the film's clock under it) returns on a beat, the drop.
 import { z } from "zod";
 

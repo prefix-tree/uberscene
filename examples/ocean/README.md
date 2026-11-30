@@ -3,8 +3,8 @@
 Twenty-four seconds of ocean and surf, 1080x880, on the score's grid (125 BPM, a bar of 1.92 s), with every sound
 placed in code: the second film the [sound-breakdown post](../tiktok/breakdown.tsx) shows above its own timeline
 (`pnpm --filter @uberscene/example-tiktok render ocean`, with `POSTS=breakdown` for that post alone). In that post
-the panel under the film swaps: the timeline for the strips, `score.ts` through the band (each voice lit while it
-sounds), `video.tsx` through the build (each element lit while it is on screen), and the timeline again on the drop.
+the panel under the film swaps: the timeline as it opens, then `video.tsx` from the strips' landing to the drop, each
+clip, shape and title lit as it comes on screen, and the timeline again on the drop.
 
 | Beats (s) | Picture | Music |
 |---|---|---|
