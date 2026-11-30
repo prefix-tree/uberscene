@@ -75,6 +75,9 @@ if (!onlyMusic)
 
 if (onlyMusic || !have("score")) {
   const render = await renderStrudel(SCORE);
+  // When each voice sounds: the breakdown post lights a voice's lines in score.ts while it plays.
+  const events = render.events.map((e) => ({ voice: e.voice, time: e.time, duration: e.duration }));
+  writeFileSync(join(media, "score-events.json"), `${JSON.stringify(events)}\n`);
   const file = join(media, "score.wav");
   writeStrudelWav(file, render, { gain: masterGain(render, -14, -1), ceiling: -1 });
   const added = await addAsset(file, { id: "score", manifest, bpm: SCORE.bpm, firstBeat: 0 });

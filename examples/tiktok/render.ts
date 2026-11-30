@@ -49,7 +49,16 @@ interface Film {
    * Also render `<name>-breakdown.mp4`: the film above its own timeline, every sound clip with its waveform and the
    * playhead on the film's clock (breakdown.tsx), under a title when it has one.
    */
-  readonly breakdown?: { readonly title?: string; readonly subtitle?: string };
+  readonly breakdown?: {
+    readonly title?: string;
+    readonly subtitle?: string;
+    /**
+     * Stretches (seconds of the film) where the panel under the film shows code instead of the timeline: the music's
+     * score (the film folder's score.ts, each voice lit while it sounds) or the pictures' file (each element lit while
+     * it is on screen). The timeline comes back after each.
+     */
+    readonly code?: readonly { readonly from: number; readonly to: number; readonly show: "music" | "pictures" }[];
+  };
 }
 
 const FILMS: Record<string, Film> = {
@@ -64,7 +73,14 @@ const FILMS: Record<string, Film> = {
   ocean: {
     file: "ocean/video.tsx",
     needs: "pnpm --filter @uberscene/example-ocean prepare-media",
-    breakdown: {},
+    // The timeline for the strips, the score's code through the band, the film's code through the build, and the
+    // timeline again on the drop (beats 8, 20 and 32 of 0.48 s).
+    breakdown: {
+      code: [
+        { from: 3.84, to: 9.6, show: "music" },
+        { from: 9.6, to: 15.36, show: "pictures" },
+      ],
+    },
   },
   reel: { file: "interview/reel.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
   cards: { file: "interview/cards.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
@@ -169,8 +185,14 @@ for (const [name, film] of Object.entries(FILMS)) {
   const lit = [...video.state.items.values()]
     .filter((p) => SHOWN.has(p.kind) && !p.range.isEmpty())
     .flatMap((p) => {
-      // Written as a prop, or as a field of a table the file maps to elements.
-      const line = lines.findIndex((l) => l.includes(`id="${p.id}"`) || l.includes(`id: "${p.id}"`));
+      // Written as a prop, or as a field of a table the file maps to elements; else named in a helper's call
+      // (`matteBar("matte-top", …)`); else made in a loop, its id a template that starts with the id's stem
+      // (`id={\`band-${i + 1}\`}` for "band-3").
+      const stem = p.id.replace(/-\d+$/, "-");
+      const find = (test: (l: string) => boolean) => lines.findIndex(test);
+      let line = find((l) => l.includes(`id="${p.id}"`) || l.includes(`id: "${p.id}"`));
+      if (line < 0) line = find((l) => l.includes(`"${p.id}"`));
+      if (line < 0 && stem !== p.id) line = find((l) => l.includes(`id={\`${stem}`));
       return line >= 0 ? [{ line, from: round(p.range.start.toSeconds()), to: round(p.range.end.toSeconds()) }] : [];
     });
 
@@ -203,7 +225,35 @@ for (const [name, film] of Object.entries(FILMS)) {
         })();
   const breakdown =
     film.breakdown && (!kinds || kinds.includes("breakdown"))
-      ? { film: id, width, height, length, ...breakdownLanes(video.state, join(folder, "media")), ...film.breakdown }
+      ? (() => {
+          const { code: stretches = [], ...heading } = film.breakdown;
+          const codePages = stretches.map((c) => {
+            if (c.show === "pictures") return { ...picture, label: "the pictures", from: c.from, to: c.to };
+            const scoreFile = join(folder, "score.ts");
+            const score = readFileSync(scoreFile, "utf8");
+            const eventsFile = join(folder, "media", "score-events.json");
+            if (!existsSync(eventsFile))
+              process.stderr.write(`${name}: no media/score-events.json; the score shows unlit (${film.needs})\n`);
+            const events = existsSync(eventsFile) ? (JSON.parse(readFileSync(eventsFile, "utf8")) as ScoreEvent[]) : [];
+            return {
+              file: "score.ts",
+              label: "the music",
+              code: score,
+              lit: voiceLit(score, events),
+              from: c.from,
+              to: c.to,
+            };
+          });
+          return {
+            film: id,
+            width,
+            height,
+            length,
+            ...breakdownLanes(video.state, join(folder, "media")),
+            ...heading,
+            pages: codePages,
+          };
+        })()
       : undefined;
   for (const [kind, page, extra] of [
     ["code", "frame.tsx", props],
@@ -274,6 +324,41 @@ function scoreLit(code: string): { line: number; from: number; to: number; cols?
         }
       }
     }
+  }
+  return lit;
+}
+
+/** When a voice of a rendered Strudel score sounds: its name (`.voice`), its start and its step, in seconds. */
+interface ScoreEvent {
+  readonly voice: string | null;
+  readonly time: number;
+  readonly duration: number;
+}
+
+/**
+ * The lines of a Strudel score to light by what sounds: each `const name = \`…\`` block that names a voice
+ * (`.voice("kick")`), every line of it, over each stretch its voice plays, gaps shorter than `gap` seconds bridged.
+ * Lines go in bottom-up, so the line the window keeps in view is the block's first.
+ */
+function voiceLit(code: string, events: readonly ScoreEvent[], gap = 1): { line: number; from: number; to: number }[] {
+  const lines = code.split("\n");
+  const lit: { line: number; from: number; to: number }[] = [];
+  for (let first = 0; first < lines.length; first++) {
+    if (!/^const \w+ = `/.test(lines[first] ?? "")) continue;
+    let last = first;
+    while (last < lines.length - 1 && !lines[last]?.trimEnd().endsWith("`;")) last++;
+    const voice = /\.voice\("([^"]+)"\)/.exec(lines.slice(first, last + 1).join("\n"))?.[1];
+    if (!voice) continue;
+    const spans: { from: number; to: number }[] = [];
+    for (const e of [...events].filter((e) => e.voice === voice).sort((a, b) => a.time - b.time)) {
+      const end = e.time + e.duration;
+      const prev = spans[spans.length - 1];
+      if (prev && e.time - prev.to < gap) prev.to = Math.max(prev.to, end);
+      else spans.push({ from: e.time, to: end });
+    }
+    for (const span of spans)
+      for (let line = last; line >= first; line--) lit.push({ line, from: round(span.from), to: round(span.to) });
+    first = last;
   }
   return lit;
 }

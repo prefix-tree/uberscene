@@ -2,9 +2,15 @@
 // its playhead on the film's clock, so every sound is seen as it is heard. The timeline is the film's resolved timeline
 // (`timelineLanes` of @uberscene/sdk), drawn by `<TimelineView>`: each block on screen is an element of the film's file.
 // `render.ts` renders the film first, hands it in as an asset, and passes its lanes with a frame for each picture clip.
+//
+// The panel can show code for stretches, `pages`: the music's score with each voice lit while it sounds, or the film's
+// own file with each element lit while it is on screen. A page fades in over the timeline on its first second and cuts
+// back to it on its last, so the timeline (still on the film's clock under it) returns on a beat, the drop.
 import { z } from "zod";
 
-import { Clip, Composition, googleFont, TimelineView, Title, Track } from "@uberscene/kit";
+import { Clip, Composition, googleFont, Layer, TimelineView, Title, Track, useLayer } from "@uberscene/kit";
+
+import { CodeView } from "./code-view";
 
 const display = googleFont("Inter Tight", { weights: [800] });
 const mono = googleFont("JetBrains Mono", { weights: [500] });
@@ -38,6 +44,28 @@ export const schema = z.object({
     }),
   ),
   markers: z.array(z.object({ time: z.number(), label: z.string(), color: z.string().optional() })),
+  /** Stretches where the panel shows code instead of the timeline. */
+  pages: z
+    .array(
+      z.object({
+        file: z.string(),
+        /** What the file plays, shown beside its name: "the music", "the pictures". */
+        label: z.string(),
+        code: z.string(),
+        /** The lines lit while what they write plays, in seconds of the film. */
+        lit: z.array(
+          z.object({
+            line: z.number(),
+            from: z.number(),
+            to: z.number(),
+            cols: z.tuple([z.number(), z.number()]).optional(),
+          }),
+        ),
+        from: z.number(),
+        to: z.number(),
+      }),
+    )
+    .default([]),
   /** A heading above the film, and a line under it; left empty, no heading, and the film moves up. */
   title: z.string().default(""),
   subtitle: z.string().default(""),
@@ -50,6 +78,7 @@ export const defaults: z.infer<typeof schema> = {
   length: 4,
   lanes: [],
   markers: [],
+  pages: [],
   title: "",
   subtitle: "",
 };
@@ -61,9 +90,48 @@ const H = 1920;
 const FILM_TOP_UNDER_HEADING = 270;
 const FILM_TOP_ALONE = 140;
 const GAP = 24;
+/** How long a page of code takes to fade in over the timeline. */
+const FADE_IN = 0.15;
+
+type Page = z.infer<typeof schema>["pages"][number];
+
+/** A page of code in the panel, on the film's clock, fading in as its layer starts. */
+function CodePage(props: { page: Page; top: number; height: number; length: number }) {
+  const { elapsed } = useLayer();
+  const { page } = props;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        top: props.top,
+        height: props.height,
+        background: "#0b0d12",
+        opacity: Math.min(1, elapsed / FADE_IN),
+      }}
+    >
+      <CodeView
+        code={page.code}
+        lit={page.lit}
+        t={page.from + elapsed}
+        length={props.length}
+        file={`${page.file} · ${page.label}`}
+        x={24}
+        y={0}
+        w={W - 48}
+        h={props.height}
+        size={26}
+        hold={0.3}
+        fade={120}
+        strong
+      />
+    </div>
+  );
+}
 
 export default function Breakdown(props: z.infer<typeof schema>) {
-  const { film, width, height, length, lanes, markers, title, subtitle } = props;
+  const { film, width, height, length, lanes, markers, pages, title, subtitle } = props;
   const filmH = Math.round((W * height) / width);
   const FILM_TOP = title ? FILM_TOP_UNDER_HEADING : FILM_TOP_ALONE;
   const timelineTop = FILM_TOP + filmH + GAP;
@@ -117,6 +185,15 @@ export default function Breakdown(props: z.infer<typeof schema>) {
           ground
         />
       </Track>
+      {pages.length > 0 ? (
+        <Track id="code" layout="free">
+          {pages.map((page, i) => (
+            <Layer key={`code-${i}`} id={`code-${i + 1}`} start={page.from} duration={page.to - page.from} ground>
+              <CodePage page={page} top={timelineTop} height={H - timelineTop - 120} length={length} />
+            </Layer>
+          ))}
+        </Track>
+      ) : null}
     </Composition>
   );
 }
