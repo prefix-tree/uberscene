@@ -1293,7 +1293,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk/resolver`
 
-149 exports.
+152 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1302,6 +1302,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `AssetManifest` | interface | What the ingest service knows about an asset. |
 | `assetPlay` | function | The play of one clip or audio placement. |
 | `AssetPlay` | interface | Where an asset plays on the timeline. |
+| `backwardPass` | function | Whether pass `index` (from 0) plays backward. |
 | `Beat` | interface | A beat of music. |
 | `buildRefGraph` | function | Reads every reference of the tree into a graph, and reports what the kinds with a `report` find wrong. |
 | `collect` | function | Walk the element tree the file's default export returned and index every vocabulary element by id. |
@@ -1345,10 +1346,11 @@ Every name each entry exports, read from the code. The sections above explain th
 | `lengthSeconds` | const | How long a placement is, in seconds. |
 | `lengthTicks` | const | How long a placement is, as a count of ticks. |
 | `lookupAsset` | function |  |
+| `Loop` | interface | How a source repeats. |
+| `LoopDirection` | type | Which way each pass plays, as CSS's `animation-direction`, in camelCase. |
 | `loopedSeconds` | function | The source second shown `advance` source seconds after `in`. |
 | `LoopedSource` | interface | What `loopedSeconds` and `loopPasses` read of a source. |
-| `LoopMode` | type | How a source repeats. |
-| `loopModeOf` | function | The mode a `loop` prop names, or undefined for none. |
+| `loopOf` | function | The loop a `loop` prop writes (`true`, or `{ iterationCount, direction }`), or undefined for none. |
 | `LoopPass` | interface | One pass of a looped source over a stretch of it, in source seconds after `in`. |
 | `loopPasses` | function | The passes a stretch `from` to `to` (source seconds after `in`) crosses; one pass from 0 for a source with no loop. |
 | `Maker` | interface | What a kind that makes elements of its own is handed (`SdkElement.makes`), while its track is placed. |
@@ -1423,6 +1425,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `resolveScene` | function | Resolve a `<Nested of={Scene}>` interior. |
 | `resolveTimeRef` | function | Turn a reference into seconds. |
 | `sameAsset` | function |  |
+| `sameLoop` | function | Whether two loops are the same. |
 | `samePlacement` | function | Whether two placements would render and edit the same; used to hand back the previous object. |
 | `SceneFn` | type |  |
 | `SceneUse` | interface | A scene a clip plays, and the moments the clip hands in, in scene seconds. |
