@@ -10,6 +10,7 @@ import { declaration } from "./fonts";
 import { ntscFrameRate } from "./frame-rate";
 import { freeCodeClock, strayHtml } from "./free-code";
 import { morphPointCount } from "./keys";
+import { loopDirection } from "./loop";
 import { notRendered } from "./not-rendered";
 import { everythingIsAProp } from "./props";
 import { cutNearShot, repeatedSource, shotChangeInsideCrop } from "./shots";
@@ -389,6 +390,7 @@ export const rules: readonly Rule[] = [
   ntscFrameRate,
   mainClipsFirst,
   morphPointCount,
+  loopDirection,
 ];
 
 /** The composition's first track in document order that lays out as a sequence and is not hidden: the one under everything else. */
