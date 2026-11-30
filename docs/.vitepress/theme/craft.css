@@ -2705,48 +2705,37 @@ html:has(.VPContent.has-sidebar) .VPSidebar {
   }
 }
 
-/* ── The landing page, pared back: a centred hero with one film, then numbered sections on hairlines. ─────────── */
+/* ── Landing: OpenCode's left edge. The reading face for the headline, the film under the line,
+   then the same numbered sections. Docs pages keep Big Shoulders. ─────────── */
 .home.p {
   --p-line: color-mix(in srgb, var(--cc-ink) 14%, transparent);
 }
 .home.p section.p-hero,
 .home.p section.p-section {
-  max-width: 1120px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 96px 24px;
+  padding: 80px 28px;
   border: 0;
   background: none;
+}
+.home.p section.p-hero {
+  padding-top: 48px;
+  padding-bottom: 72px;
 }
 .home.p section.p-section {
   border-top: 1px solid var(--p-line);
 }
 .home.p .p-hero {
-  text-align: center;
-}
-.vp-doc p.p-mark {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  margin: 0 0 28px;
-  font-family: var(--cc-mono);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--cc-ink);
-}
-.p-mark img {
-  display: block;
+  text-align: left;
 }
 .home.p.vp-doc h1.p-title {
-  max-width: 900px;
-  margin: 0 auto;
-  font-family: var(--cc-display);
-  font-size: clamp(48px, 7.5vw, 104px);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
+  max-width: 14em;
+  margin: 0;
+  font-family: var(--vp-font-family-base);
+  font-size: clamp(44px, 5.2vw, 68px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
   text-transform: none;
   text-wrap: balance;
 }
@@ -2754,37 +2743,39 @@ html:has(.VPContent.has-sidebar) .VPSidebar {
   font-style: normal;
   color: var(--cc-accent);
 }
-.home.p.vp-doc p.p-lead {
-  max-width: 560px;
-  margin: 28px auto 0 !important;
-  font-size: 19px;
-  line-height: 1.55;
+.home.p.vp-doc p.home-lead {
+  max-width: 40rem;
+  margin: 20px 0 0 !important;
+  font-size: 18px !important;
+  font-weight: 400;
+  line-height: 1.55 !important;
   color: var(--cc-ink-2);
 }
 .p-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 36px;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 28px;
 }
 .vp-doc a.p-btn {
   display: inline-flex;
   align-items: center;
-  padding: 13px 20px;
-  border: 1px solid color-mix(in srgb, var(--cc-ink) 40%, transparent);
-  border-radius: 0;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--cc-ink) 28%, transparent);
+  border-radius: 6px;
   background: transparent;
   color: var(--cc-ink);
-  font-family: var(--cc-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--vp-font-family-base);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.011em;
+  text-transform: none;
   text-decoration: none;
   transition:
     background-color 0.15s,
-    color 0.15s;
+    color 0.15s,
+    border-color 0.15s;
 }
 .vp-doc a.p-btn:hover {
   background: var(--cc-ink);
@@ -2802,14 +2793,14 @@ html:has(.VPContent.has-sidebar) .VPSidebar {
 }
 .vp-doc p.p-note {
   margin: 16px 0 0;
-  font-family: var(--cc-mono);
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--vp-font-family-base);
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--cc-grey);
 }
 .vp-doc figure.p-film {
-  margin: 64px 0 0;
+  margin: 40px 0 0;
 }
 .p-film video {
   display: block;
@@ -2820,10 +2811,10 @@ html:has(.VPContent.has-sidebar) .VPSidebar {
 }
 .vp-doc .p-film figcaption {
   margin-top: 12px;
-  font-family: var(--cc-mono);
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--vp-font-family-base);
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--cc-grey);
   text-align: left;
 }
@@ -2841,14 +2832,14 @@ html:has(.VPContent.has-sidebar) .VPSidebar {
   color: var(--cc-ink);
 }
 .home.p.vp-doc .p-section h2 {
-  margin: 0 0 40px;
+  margin: 0 0 28px;
   padding: 0;
   border: 0;
-  font-family: var(--cc-display);
-  font-size: clamp(40px, 5vw, 64px);
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -0.02em;
+  font-family: var(--vp-font-family-base);
+  font-size: clamp(32px, 3.2vw, 44px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   text-transform: none;
 }
 .home.p.vp-doc p.p-sub {
@@ -2922,7 +2913,10 @@ html:has(.VPContent.has-sidebar) .VPSidebar {
 @media (max-width: 600px) {
   .home.p section.p-hero,
   .home.p section.p-section {
-    padding: 64px 16px;
+    padding: 48px 16px;
+  }
+  .home.p section.p-hero {
+    padding-top: 28px;
   }
   .vp-doc ol.p-grid {
     grid-template-columns: minmax(0, 1fr);
