@@ -1293,7 +1293,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk/resolver`
 
-147 exports.
+149 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1346,9 +1346,11 @@ Every name each entry exports, read from the code. The sections above explain th
 | `lengthTicks` | const | How long a placement is, as a count of ticks. |
 | `lookupAsset` | function |  |
 | `loopedSeconds` | function | The source second shown `advance` source seconds after `in`. |
-| `LoopedSource` | interface | What `loopedSeconds` reads of a source. |
+| `LoopedSource` | interface | What `loopedSeconds` and `loopPasses` read of a source. |
 | `LoopMode` | type | How a source repeats. |
 | `loopModeOf` | function | The mode a `loop` prop names, or undefined for none. |
+| `LoopPass` | interface | One pass of a looped source over a stretch of it, in source seconds after `in`. |
+| `loopPasses` | function | The passes a stretch `from` to `to` (source seconds after `in`) crosses; one pass from 0 for a source with no loop. |
 | `Maker` | interface | What a kind that makes elements of its own is handed (`SdkElement.makes`), while its track is placed. |
 | `Makes` | type | How a kind makes elements of its own. |
 | `makesOnTrack` | function | Whether a kind makes elements of its own as its track is placed (a multicam's clips), which stand for it there. |
