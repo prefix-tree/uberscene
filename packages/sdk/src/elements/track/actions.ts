@@ -14,6 +14,7 @@ import {
   uniqueId,
 } from "../../actions/handler-kit";
 import { restoreTiming } from "../../actions/handlers/clip-timing";
+import type { Handlers } from "../../actions/registry";
 import { type ActionInput, invalid, type NodeSpec, nodeSpecOf, ok } from "../../actions/types";
 import type { PatchLog } from "../../patches/types";
 import type { Placement, ResolvedState } from "../../resolve/resolve";
@@ -68,238 +69,6 @@ function trackPlace(
   if (cam !== undefined && (camera ?? belowInside)) return { parent: cam, after: belowInside ? below.id : null };
   return { parent: root.id, after: belowInside ? (cam as string) : (below?.id ?? null) };
 }
-
-define({
-  type: "track/add",
-  validate: (a, state) =>
-    state.items.has(a.params.trackId) || state.tree.byId.has(a.params.trackId)
-      ? invalid({ code: "DUPLICATE_ID", message: `"${a.params.trackId}" exists` })
-      : ok,
-  apply: (a, log, ctx) => {
-    const tracks = rows(ctx.before).filter((c) => c.kind === "track");
-    const { parent, after } = trackPlace(
-      ctx.before,
-      tracks,
-      a.params.position ?? tracks.length,
-      // A track added without a position goes on top of the stack, over the camera and not in it.
-      a.params.camera ?? (a.params.position === undefined ? false : undefined),
-    );
-    const props: Record<string, never> = { id: a.params.trackId } as never;
-    const p = props as Record<string, unknown>;
-    if (a.params.layout) p.layout = a.params.layout;
-    if (a.params.role) p.role = a.params.role;
-    if (a.params.name) p.name = a.params.name;
-    insertNode(log, parent, after, { id: a.params.trackId, kind: "track", props, children: [] });
-  },
-  invert: (a) => ({ type: "track/remove", params: { trackId: a.params.trackId } }),
-  fold: () => [],
-});
-
-define(carry(
-  {
-    type: "track/remove",
-    validate: (a, state) =>
-      rawNode(state, a.params.trackId)?.kind === "track"
-        ? ok
-        : invalid({ code: "ELEMENT_NOT_FOUND", message: `track "${a.params.trackId}" does not exist` }),
-    apply: (a, log) => log.append({ op: "remove", id: a.params.trackId }),
-    invert: (a, before) => ({
-      type: "track/restore",
-      params: {
-        trackId: a.params.trackId,
-        node: nodeSpecOf(rawNode(before, a.params.trackId)!),
-        position: trackIndex(before, a.params.trackId),
-        ...(inCamera(before, a.params.trackId) ? { camera: true } : {}),
-      },
-    }),
-    fold: () => [],
-  },
-  // A duck under the track and a camera's push for what is on it go with it.
-  (a, before) => carryTrackRemoval(a.params.trackId, before),
-));
-
-define({
-  type: "track/restore",
-  validate: (a, state) =>
-    rawNode(state, a.params.trackId) ? invalid({ code: "DUPLICATE_ID", message: `"${a.params.trackId}" exists` }) : ok,
-  apply: (a, log, ctx) => {
-    const { parent, after } = trackPlace(ctx.before, rows(ctx.before), a.params.position, a.params.camera ?? false);
-    insertNode(log, parent, after, a.params.node);
-  },
-  invert: (a) => ({ type: "track/remove", params: { trackId: a.params.trackId } }),
-  fold: () => [],
-});
-
-define({
-  type: "track/duplicate",
-  validate: (a, state) => {
-    if (rawNode(state, a.params.sourceTrackId)?.kind !== "track")
-      return invalid({ code: "ELEMENT_NOT_FOUND", message: "source track does not exist" });
-    if (rawNode(state, a.params.trackId))
-      return invalid({ code: "DUPLICATE_ID", message: `"${a.params.trackId}" exists` });
-    return ok;
-  },
-  apply: (a, log, ctx) => {
-    const source = rawNode(ctx.before, a.params.sourceTrackId)!;
-    const map = a.params.idMap;
-    const remap = (id: string): string => map[id] ?? `${id}_${a.params.trackId}`;
-    const copy = (spec: ReturnType<typeof nodeSpecOf>): ReturnType<typeof nodeSpecOf> => ({
-      ...spec,
-      id: spec.id === source.id ? a.params.trackId : remap(spec.id),
-      props: Object.fromEntries(
-        Object.entries(spec.props).map(([k, v]) => [
-          k,
-          k === "id"
-            ? spec.id === source.id
-              ? a.params.trackId
-              : remap(spec.id)
-            : (k === "anchor" || k === "on") && typeof v === "string" && map[v]
-              ? map[v]
-              : v,
-        ]),
-      ),
-      children: (spec.children ?? []).map(copy),
-    });
-    const pos = a.params.position ?? trackIndex(ctx.before, source.id) + 1;
-    const { parent, after } = trackPlace(ctx.before, rows(ctx.before), pos, a.params.camera);
-    const spec = copy(nodeSpecOf(source));
-    insertNode(log, parent, after, {
-      ...spec,
-      props: { ...spec.props, name: `${String(source.props.name ?? source.id)} Copy` },
-    });
-  },
-  invert: (a) => ({ type: "track/remove", params: { trackId: a.params.trackId } }),
-  fold: () => [],
-});
-
-define(makePropHandler({
-  type: "track/rename",
-  target: (p) => p.trackId,
-  write: (p) => ({ name: p.name }),
-  kinds: ["track"],
-}));
-define(makePropHandler({
-  type: "track/setFlag",
-  target: (p) => p.trackId,
-  write: (p) => ({ [p.flag]: p.value }),
-  kinds: ["track"],
-}));
-define(makePropHandler({
-  type: "track/setGroup",
-  target: (p) => p.trackId,
-  write: (p) => ({ group: p.group }),
-  kinds: ["track"],
-}));
-
-define({
-  type: "track/reorder",
-  validate: (a, state) =>
-    rawNode(state, a.params.trackId)?.kind === "track"
-      ? ok
-      : invalid({ code: "ELEMENT_NOT_FOUND", message: "track does not exist" }),
-  apply: (a, log, ctx) => {
-    const siblings = rows(ctx.before).filter((c) => c.id !== a.params.trackId);
-    const pos = Math.max(0, Math.min(a.params.position, siblings.length));
-    const { parent, after } = trackPlace(ctx.before, siblings, pos, a.params.camera);
-    log.append({ op: "move", id: a.params.trackId, parent, after });
-  },
-  invert: (a, before) => ({
-    type: "track/reorder",
-    params: {
-      trackId: a.params.trackId,
-      position: trackIndex(before, a.params.trackId),
-      camera: inCamera(before, a.params.trackId),
-    },
-  }),
-  fold: () => [],
-});
-
-/** Free layout only: pack every timed child from 0 with no gaps, preserving order by start. */
-define({
-  type: "track/consolidate",
-  validate: (a, state) => {
-    const track = state.tracks.find((t) => t.id === a.params.trackId);
-    if (!track) return invalid({ code: "ELEMENT_NOT_FOUND", message: "track does not exist" });
-    if (track.layout !== "free")
-      return invalid({ code: "UNSUPPORTED_ON_LAYOUT", message: "sequence tracks have no gaps to remove" });
-    if (track.locked) return invalid({ code: "TRACK_LOCKED", message: "track is locked" });
-    return ok;
-  },
-  apply: (a, log, ctx) => {
-    let cursor = Time.ZERO;
-    for (const item of orderedItems(ctx.before, a.params.trackId)) {
-      setProps(log, item.id, { start: S(cursor) });
-      cursor = cursor.plus(item.range.duration);
-    }
-  },
-  invert: (a, before) => ({
-    type: "track/restorePositions",
-    params: {
-      trackId: a.params.trackId,
-      positions: orderedItems(before, a.params.trackId).map((i) => ({ id: i.id, start: startSeconds(i) })),
-    },
-  }),
-  fold: () => [],
-});
-
-define({
-  type: "track/restorePositions",
-  validate: (a, state) => {
-    for (const p of a.params.positions) {
-      const item = requireElement(state, p.id);
-      if (isError(item)) return invalid(item);
-    }
-    return ok;
-  },
-  apply: (a, log) => {
-    for (const p of a.params.positions) setProps(log, p.id, { start: p.start });
-  },
-  invert: (a, before) => ({
-    type: "track/restorePositions",
-    params: {
-      trackId: a.params.trackId,
-      positions: a.params.positions.map((p) => ({ id: p.id, start: Number(rawProp(before, p.id, "start") ?? 0) })),
-    },
-  }),
-  fold: () => [],
-});
-
-/**
- * Sequence → free: every sequenced child gets its resolved start, a sibling
- * transition becomes an edge transition on the outgoing clip, gaps go. Free
- * → sequence: children are reordered by start, holes become <Gap>s and
- * starts are dropped. Both keep every element where it played.
- */
-define({
-  type: "track/setLayout",
-  validate: (a, state) => {
-    const track = state.tracks.find((t) => t.id === a.params.trackId);
-    if (!track) return invalid({ code: "ELEMENT_NOT_FOUND", message: "track does not exist" });
-    if (track.locked) return invalid({ code: "TRACK_LOCKED", message: `track "${track.id}" is locked` });
-    if (track.layout === a.params.layout)
-      return invalid({ code: "INVALID_PARAMS", message: `"${track.id}" is already a ${a.params.layout} track` });
-    if (a.params.layout === "sequence") {
-      const items = sequenced(state, track.id);
-      for (let i = 1; i < items.length; i++) {
-        const prev = items[i - 1] as Placement,
-          next = items[i] as Placement;
-        if (next.range.start.isBefore(prev.range.end.minus(EPS)))
-          return invalid({
-            code: "UNSUPPORTED_ON_LAYOUT",
-            message: `"${prev.id}" and "${next.id}" overlap; a sequence track cannot express overlaps`,
-          });
-      }
-    }
-    return ok;
-  },
-  apply: (a, log, ctx) =>
-    a.params.layout === "free"
-      ? toFree(log, ctx.before, a.params.trackId)
-      : toSequence(log, ctx.before, a.params.trackId),
-  invert: (a, before) =>
-    a.params.layout === "free" ? undoToFree(before, a.params.trackId) : undoToSequence(before, a.params.trackId),
-  fold: () => [],
-});
 
 function orderedItems(state: Parameters<typeof rawNode>[0], trackId: string) {
   const track = state.tracks.find((t) => t.id === trackId);
@@ -422,3 +191,239 @@ function undoToSequence(before: ResolvedState, trackId: string): ActionInput[] {
     { type: "source/setProps", params: { id: trackId, props: { layout: rawProp(before, trackId, "layout") } } },
   ];
 }
+
+export const trackHandlers = {
+  "track/add": define({
+    type: "track/add",
+    validate: (a, state) =>
+      state.items.has(a.params.trackId) || state.tree.byId.has(a.params.trackId)
+        ? invalid({ code: "DUPLICATE_ID", message: `"${a.params.trackId}" exists` })
+        : ok,
+    apply: (a, log, ctx) => {
+      const tracks = rows(ctx.before).filter((c) => c.kind === "track");
+      const { parent, after } = trackPlace(
+        ctx.before,
+        tracks,
+        a.params.position ?? tracks.length,
+        // A track added without a position goes on top of the stack, over the camera and not in it.
+        a.params.camera ?? (a.params.position === undefined ? false : undefined),
+      );
+      const props: Record<string, never> = { id: a.params.trackId } as never;
+      const p = props as Record<string, unknown>;
+      if (a.params.layout) p.layout = a.params.layout;
+      if (a.params.role) p.role = a.params.role;
+      if (a.params.name) p.name = a.params.name;
+      insertNode(log, parent, after, { id: a.params.trackId, kind: "track", props, children: [] });
+    },
+    invert: (a) => ({ type: "track/remove", params: { trackId: a.params.trackId } }),
+    fold: () => [],
+  }),
+  "track/remove": define(
+    carry(
+      {
+        type: "track/remove",
+        validate: (a, state) =>
+          rawNode(state, a.params.trackId)?.kind === "track"
+            ? ok
+            : invalid({ code: "ELEMENT_NOT_FOUND", message: `track "${a.params.trackId}" does not exist` }),
+        apply: (a, log) => log.append({ op: "remove", id: a.params.trackId }),
+        invert: (a, before) => ({
+          type: "track/restore",
+          params: {
+            trackId: a.params.trackId,
+            node: nodeSpecOf(rawNode(before, a.params.trackId)!),
+            position: trackIndex(before, a.params.trackId),
+            ...(inCamera(before, a.params.trackId) ? { camera: true } : {}),
+          },
+        }),
+        fold: () => [],
+      },
+      // A duck under the track and a camera's push for what is on it go with it.
+      (a, before) => carryTrackRemoval(a.params.trackId, before),
+    ),
+  ),
+  "track/restore": define({
+    type: "track/restore",
+    validate: (a, state) =>
+      rawNode(state, a.params.trackId)
+        ? invalid({ code: "DUPLICATE_ID", message: `"${a.params.trackId}" exists` })
+        : ok,
+    apply: (a, log, ctx) => {
+      const { parent, after } = trackPlace(ctx.before, rows(ctx.before), a.params.position, a.params.camera ?? false);
+      insertNode(log, parent, after, a.params.node);
+    },
+    invert: (a) => ({ type: "track/remove", params: { trackId: a.params.trackId } }),
+    fold: () => [],
+  }),
+  "track/duplicate": define({
+    type: "track/duplicate",
+    validate: (a, state) => {
+      if (rawNode(state, a.params.sourceTrackId)?.kind !== "track")
+        return invalid({ code: "ELEMENT_NOT_FOUND", message: "source track does not exist" });
+      if (rawNode(state, a.params.trackId))
+        return invalid({ code: "DUPLICATE_ID", message: `"${a.params.trackId}" exists` });
+      return ok;
+    },
+    apply: (a, log, ctx) => {
+      const source = rawNode(ctx.before, a.params.sourceTrackId)!;
+      const map = a.params.idMap;
+      const remap = (id: string): string => map[id] ?? `${id}_${a.params.trackId}`;
+      const copy = (spec: ReturnType<typeof nodeSpecOf>): ReturnType<typeof nodeSpecOf> => ({
+        ...spec,
+        id: spec.id === source.id ? a.params.trackId : remap(spec.id),
+        props: Object.fromEntries(
+          Object.entries(spec.props).map(([k, v]) => [
+            k,
+            k === "id"
+              ? spec.id === source.id
+                ? a.params.trackId
+                : remap(spec.id)
+              : (k === "anchor" || k === "on") && typeof v === "string" && map[v]
+                ? map[v]
+                : v,
+          ]),
+        ),
+        children: (spec.children ?? []).map(copy),
+      });
+      const pos = a.params.position ?? trackIndex(ctx.before, source.id) + 1;
+      const { parent, after } = trackPlace(ctx.before, rows(ctx.before), pos, a.params.camera);
+      const spec = copy(nodeSpecOf(source));
+      insertNode(log, parent, after, {
+        ...spec,
+        props: { ...spec.props, name: `${String(source.props.name ?? source.id)} Copy` },
+      });
+    },
+    invert: (a) => ({ type: "track/remove", params: { trackId: a.params.trackId } }),
+    fold: () => [],
+  }),
+  "track/rename": define(
+    makePropHandler({
+      type: "track/rename",
+      target: (p) => p.trackId,
+      write: (p) => ({ name: p.name }),
+      kinds: ["track"],
+    }),
+  ),
+  "track/setFlag": define(
+    makePropHandler({
+      type: "track/setFlag",
+      target: (p) => p.trackId,
+      write: (p) => ({ [p.flag]: p.value }),
+      kinds: ["track"],
+    }),
+  ),
+  "track/setGroup": define(
+    makePropHandler({
+      type: "track/setGroup",
+      target: (p) => p.trackId,
+      write: (p) => ({ group: p.group }),
+      kinds: ["track"],
+    }),
+  ),
+  "track/reorder": define({
+    type: "track/reorder",
+    validate: (a, state) =>
+      rawNode(state, a.params.trackId)?.kind === "track"
+        ? ok
+        : invalid({ code: "ELEMENT_NOT_FOUND", message: "track does not exist" }),
+    apply: (a, log, ctx) => {
+      const siblings = rows(ctx.before).filter((c) => c.id !== a.params.trackId);
+      const pos = Math.max(0, Math.min(a.params.position, siblings.length));
+      const { parent, after } = trackPlace(ctx.before, siblings, pos, a.params.camera);
+      log.append({ op: "move", id: a.params.trackId, parent, after });
+    },
+    invert: (a, before) => ({
+      type: "track/reorder",
+      params: {
+        trackId: a.params.trackId,
+        position: trackIndex(before, a.params.trackId),
+        camera: inCamera(before, a.params.trackId),
+      },
+    }),
+    fold: () => [],
+  }),
+  /** Free layout only: pack every timed child from 0 with no gaps, preserving order by start. */
+  "track/consolidate": define({
+    type: "track/consolidate",
+    validate: (a, state) => {
+      const track = state.tracks.find((t) => t.id === a.params.trackId);
+      if (!track) return invalid({ code: "ELEMENT_NOT_FOUND", message: "track does not exist" });
+      if (track.layout !== "free")
+        return invalid({ code: "UNSUPPORTED_ON_LAYOUT", message: "sequence tracks have no gaps to remove" });
+      if (track.locked) return invalid({ code: "TRACK_LOCKED", message: "track is locked" });
+      return ok;
+    },
+    apply: (a, log, ctx) => {
+      let cursor = Time.ZERO;
+      for (const item of orderedItems(ctx.before, a.params.trackId)) {
+        setProps(log, item.id, { start: S(cursor) });
+        cursor = cursor.plus(item.range.duration);
+      }
+    },
+    invert: (a, before) => ({
+      type: "track/restorePositions",
+      params: {
+        trackId: a.params.trackId,
+        positions: orderedItems(before, a.params.trackId).map((i) => ({ id: i.id, start: startSeconds(i) })),
+      },
+    }),
+    fold: () => [],
+  }),
+  "track/restorePositions": define({
+    type: "track/restorePositions",
+    validate: (a, state) => {
+      for (const p of a.params.positions) {
+        const item = requireElement(state, p.id);
+        if (isError(item)) return invalid(item);
+      }
+      return ok;
+    },
+    apply: (a, log) => {
+      for (const p of a.params.positions) setProps(log, p.id, { start: p.start });
+    },
+    invert: (a, before) => ({
+      type: "track/restorePositions",
+      params: {
+        trackId: a.params.trackId,
+        positions: a.params.positions.map((p) => ({ id: p.id, start: Number(rawProp(before, p.id, "start") ?? 0) })),
+      },
+    }),
+    fold: () => [],
+  }),
+  /**
+   * Sequence → free: every sequenced child gets its resolved start, a sibling
+   * transition becomes an edge transition on the outgoing clip, gaps go. Free
+   * → sequence: children are reordered by start, holes become <Gap>s and
+   * starts are dropped. Both keep every element where it played.
+   */
+  "track/setLayout": define({
+    type: "track/setLayout",
+    validate: (a, state) => {
+      const track = state.tracks.find((t) => t.id === a.params.trackId);
+      if (!track) return invalid({ code: "ELEMENT_NOT_FOUND", message: "track does not exist" });
+      if (track.locked) return invalid({ code: "TRACK_LOCKED", message: `track "${track.id}" is locked` });
+      if (track.layout === a.params.layout)
+        return invalid({ code: "INVALID_PARAMS", message: `"${track.id}" is already a ${a.params.layout} track` });
+      if (a.params.layout === "sequence") {
+        const items = sequenced(state, track.id);
+        for (let i = 1; i < items.length; i++) {
+          const prev = items[i - 1] as Placement,
+            next = items[i] as Placement;
+          if (next.range.start.isBefore(prev.range.end.minus(EPS)))
+            return invalid({
+              code: "UNSUPPORTED_ON_LAYOUT",
+              message: `"${prev.id}" and "${next.id}" overlap; a sequence track cannot express overlaps`,
+            });
+        }
+      }
+      return ok;
+    },
+    apply: (a, log, ctx) =>
+      a.params.layout === "free"
+        ? toFree(log, ctx.before, a.params.trackId)
+        : toSequence(log, ctx.before, a.params.trackId),
+    invert: (a, before) =>
+      a.params.layout === "free" ? undoToFree(before, a.params.trackId) : undoToSequence(before, a.params.trackId),
+    fold: () => [],
+  }),
+} satisfies Handlers;

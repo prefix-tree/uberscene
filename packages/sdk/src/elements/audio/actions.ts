@@ -1,4 +1,5 @@
 // The action that adds a sound to a track.
-import { addMedia } from "../../actions/handlers/clip-structure";
+import { mediaHandler } from "../../actions/handlers/clip-structure";
+import type { Handlers } from "../../actions/registry";
 
-addMedia("audio/add", "audio");
+export const audioHandlers = { "audio/add": mediaHandler("audio/add", "audio") } satisfies Handlers;

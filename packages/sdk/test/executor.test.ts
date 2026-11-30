@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { type ActionInput, Executor, ok, type PatchLog } from "@uberscene/sdk";
 
-import { registerHandler } from "../src/actions/registry";
-import { fixtureExecutor, fixtureTree, manifest, serialize } from "./helpers";
+import { addTestHandler, fixtureExecutor, fixtureTree, manifest, serialize } from "./helpers";
 
 describe("Executor", () => {
   it("records nothing and leaves no patches when validation fails", () => {
@@ -16,7 +15,7 @@ describe("Executor", () => {
   });
 
   it("rolls back patches when apply throws", () => {
-    registerHandler({
+    addTestHandler({
       type: "test/throws",
       validate: () => ok,
       apply: (_a: unknown, log: PatchLog) => {
@@ -99,7 +98,7 @@ describe("Executor", () => {
   });
 
   describe("refuses an action that leaves the file with new errors", () => {
-    registerHandler({
+    addTestHandler({
       type: "test/setSrc",
       validate: () => ok,
       apply: (a: { params: { id: string; src: string } }, log: PatchLog) =>

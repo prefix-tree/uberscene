@@ -6,7 +6,7 @@ import { isKeyList } from "../resolve/expand";
 import { hasNodeIn, nodeIn } from "../resolve/overlay";
 import type { Placement as ResolvedPlacement, ResolvedState } from "../resolve/resolve";
 import { type CollectedNode, INTERIOR_PREFIX } from "../resolve/tree";
-import { type ActionHandler, type ElementTarget, registerHandler } from "./registry";
+import type { ActionHandler, ElementTarget } from "./registry";
 import {
   type Action,
   type ActionError,
@@ -314,9 +314,11 @@ export function makePropHandler<T extends ActionType, P extends string = string>
   return handler;
 }
 
-/** Register a handler and return it, for one-line namespace files. */
+/**
+ * A handler, typed by its action: an entry of a file's handlers object, `"clip/setFit": define({ type: "clip/setFit",
+ * ... })`. The object is spread into `HANDLERS` (`handlers/index.ts`), whose type asks for one handler per action.
+ */
 export function define<T extends ActionType>(handler: ActionHandler<T>): ActionHandler<T> {
-  registerHandler(handler);
   return handler;
 }
 
