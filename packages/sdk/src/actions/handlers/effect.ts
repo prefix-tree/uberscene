@@ -23,6 +23,7 @@ import { isKeyList } from "../../resolve/expand";
 import type { ResolvedState } from "../../resolve/resolve";
 import { T } from "../../time";
 import { define, makePropHandler, onElement, rawNode, rawProp, readPath, writePath } from "../handler-kit";
+import type { Handlers } from "../registry";
 import { invalid, type KeyJson, ok, type ValidationResult } from "../types";
 
 /**
@@ -154,28 +155,6 @@ const all = (...results: ValidationResult[]): ValidationResult => results.find((
 
 // ── keys ────────────────────────────────────────────────────────────────────
 
-define(makePropHandler({
-  type: "key/add",
-  targets: keyTargets,
-  write: (p, state) => {
-    // A constant there becomes the first key, at 0, so the value before the new key is what it was.
-    const written = readPath(rawNode(state, p.id)?.props, keyPath(state, p.id, p.path));
-    const before: KeyJson[] =
-      written !== undefined && !isKeyList(written) && p.at > 0 ? [{ at: 0, value: written as Json }] : [];
-    const keys = [...before, ...keysAt(state, p.id, p.path)].filter((k) => Math.abs(k.at - p.at) > 1e-9);
-    return writeKeys(state, p.id, p.path, [
-      ...keys,
-      { at: p.at, value: p.value, ...(p.easing !== undefined ? { easing: p.easing } : {}) },
-    ]);
-  },
-  validate: (a, state) =>
-    all(
-      checkPath(state, a.params.id, a.params.path),
-      insideElement(state, a.params.id, a.params.at),
-      checkValue(state, a.params.id, a.params.path, a.params.value),
-    ),
-}));
-
 /** The key of `path` at `at`, or an error naming the times there are. */
 function requireKey(state: ResolvedState, id: string, path: string, at: number): ValidationResult {
   const keys = keysAt(state, id, path);
@@ -187,76 +166,6 @@ function requireKey(state: ResolvedState, id: string, path: string, at: number):
         path: "at",
       });
 }
-
-define(makePropHandler({
-  type: "key/update",
-  targets: onElement({ when: (item, state) => KEYABLE.has(item.kind) && hasKeys(state, item.id) }),
-  write: (p, state) =>
-    writeKeys(
-      state,
-      p.id,
-      p.path,
-      keysAt(state, p.id, p.path).map((k) =>
-        Math.abs(k.at - p.at) <= 1e-9
-          ? {
-              ...k,
-              ...("value" in p ? { value: p.value as Json } : {}),
-              ...(p.easing !== undefined ? { easing: p.easing } : {}),
-            }
-          : k,
-      ),
-    ),
-  validate: (a, state) =>
-    all(
-      requireKey(state, a.params.id, a.params.path, a.params.at),
-      checkValue(state, a.params.id, a.params.path, a.params.value),
-    ),
-}));
-
-define(makePropHandler({
-  type: "key/move",
-  targets: onElement({
-    onLocked: true,
-    onOpaque: true,
-    when: (item, state) => KEYABLE.has(item.kind) && hasKeys(state, item.id),
-  }),
-  write: (p, state) =>
-    writeKeys(
-      state,
-      p.id,
-      p.path,
-      keysAt(state, p.id, p.path)
-        .filter((k) => Math.abs(k.at - p.to) > 1e-9 || Math.abs(k.at - p.at) <= 1e-9)
-        .map((k) => (Math.abs(k.at - p.at) <= 1e-9 ? { ...k, at: p.to } : k)),
-    ),
-  validate: (a, state) =>
-    all(requireKey(state, a.params.id, a.params.path, a.params.at), insideElement(state, a.params.id, a.params.to)),
-}));
-
-define(makePropHandler({
-  type: "key/remove",
-  targets: onElement({ when: (item, state) => KEYABLE.has(item.kind) && hasKeys(state, item.id) }),
-  write: (p, state) =>
-    writeKeys(
-      state,
-      p.id,
-      p.path,
-      keysAt(state, p.id, p.path).filter((k) => Math.abs(k.at - p.at) > 1e-9),
-    ),
-  validate: (a, state) => requireKey(state, a.params.id, a.params.path, a.params.at),
-}));
-
-define(makePropHandler({
-  type: "key/setAll",
-  targets: keyTargets,
-  write: (p, state) => writeKeys(state, p.id, p.path, p.keys),
-  validate: (a, state) =>
-    all(
-      checkPath(state, a.params.id, a.params.path),
-      ...a.params.keys.map((k) => insideElement(state, a.params.id, k.at)),
-      ...a.params.keys.map((k) => checkValue(state, a.params.id, a.params.path, k.value)),
-    ),
-}));
 
 /** Whether the element has any key: an item the resolver made from a key list. */
 function hasKeys(state: ResolvedState, id: string): boolean {
@@ -279,115 +188,7 @@ function requireIndex(state: ResolvedState, id: string, index: number): Validati
       });
 }
 
-define(makePropHandler({
-  type: "effect/add",
-  // Only kinds whose schema has effects of their own.
-  props: ["effects"],
-  write: (p, state) => {
-    const effects = effectsOf(state, p.id);
-    effects.splice(Math.min(p.index ?? effects.length, effects.length), 0, { ...p.effect });
-    return { effects };
-  },
-  validate: (a, state) => {
-    const type = a.params.effect?.type;
-    return typeof type === "string" &&
-      ((VIDEO_EFFECT_TYPES as readonly string[]).includes(type) || shaderFor(state.shaders, "effect", type))
-      ? ok
-      : invalid({ code: "INVALID_PARAMS", message: `unknown effect type "${String(type)}"`, path: "effect.type" });
-  },
-}));
-
-define(makePropHandler({
-  type: "effect/remove",
-  targets: onElement({ when: (item, state) => hasEffects(state, item.id) }),
-  write: (p, state) => {
-    const effects = effectsOf(state, p.id);
-    effects.splice(p.index, 1);
-    return { effects: effects.length > 0 ? effects : undefined };
-  },
-  validate: (a, state) => requireIndex(state, a.params.id, a.params.index),
-}));
-
-define(makePropHandler({
-  type: "effect/update",
-  targets: onElement({ when: (item, state) => hasEffects(state, item.id) }),
-  write: (p, state) => {
-    const effects = effectsOf(state, p.id);
-    const merged: Record<string, Json> = { ...effects[p.index] };
-    for (const [k, v] of Object.entries(p.params)) {
-      if (v === null) delete merged[k];
-      else merged[k] = v;
-    }
-    effects[p.index] = merged;
-    return { effects };
-  },
-  validate: (a, state) =>
-    all(
-      requireIndex(state, a.params.id, a.params.index),
-      ...Object.entries(a.params.params).map(([k, v]) =>
-        v === null || isKeyList(v) ? ok : checkValue(state, a.params.id, `effects.${a.params.index}.${k}`, v),
-      ),
-    ),
-}));
-
-define(makePropHandler({
-  type: "effect/toggle",
-  targets: onElement({ when: (item, state) => hasEffects(state, item.id) }),
-  write: (p, state) => {
-    const effects = effectsOf(state, p.id);
-    const { enabled: _, ...rest } = effects[p.index] ?? {};
-    effects[p.index] = p.enabled ? rest : { ...rest, enabled: false };
-    return { effects };
-  },
-  validate: (a, state) => requireIndex(state, a.params.id, a.params.index),
-}));
-
-define(makePropHandler({
-  type: "effect/setOrder",
-  targets: onElement({ when: (item, state) => effectsOf(state, item.id).length > 1 }),
-  write: (p, state) => {
-    const effects = effectsOf(state, p.id);
-    return { effects: p.order.map((i) => effects[i] as Record<string, Json>) };
-  },
-  validate: (a, state) => {
-    const n = effectsOf(state, a.params.id).length;
-    const sorted = [...a.params.order].sort((x, y) => x - y);
-    return sorted.length === n && sorted.every((v, i) => v === i)
-      ? ok
-      : invalid({
-          code: "INVALID_PARAMS",
-          message: `order must name each of the ${n} effects once, by index`,
-          path: "order",
-        });
-  },
-}));
-
-define(makePropHandler({
-  type: "effect/setStack",
-  props: ["effects"],
-  write: (p) => ({ effects: p.effects.length > 0 ? p.effects.map((e) => ({ ...e })) : undefined }),
-}));
-
 // ── holds ───────────────────────────────────────────────────────────────────
-
-define(makePropHandler({
-  type: "freeze/setAll",
-  props: ["freezes"],
-  write: (p) => ({
-    freezes:
-      p.freezes.length > 0
-        ? p.freezes.map((f) => ({ start: f.start, duration: f.duration, source: f.source }))
-        : undefined,
-  }),
-  validate: (a) =>
-    a.params.freezes.every((f) => f.start >= 0 && f.duration > 0 && f.source >= 0)
-      ? ok
-      : invalid({
-          code: "INVALID_PARAMS",
-          message: "a hold has start ≥ 0, duration > 0 and source ≥ 0",
-          path: "freezes",
-        }),
-}));
 
 // ── generators ──────────────────────────────────────────────────────────────
 
@@ -410,42 +211,258 @@ const GENERABLE: ReadonlySet<Kind> = new Set(
   KINDS.filter((kind) => keyPathsOf(kind).some((k) => k.generated) || kindTakes(kind, "effects")),
 );
 
-define(makePropHandler({
-  type: "generator/set",
-  targets: onElement({ when: (item) => GENERABLE.has(item.kind) && !item.range.isEmpty() }),
-  write: (p, state) => {
-    const props = rawNode(state, p.id)?.props;
-    const written = readPath(props, p.path);
-    // What the value is without a generator: what is written there, or what the generator there is over.
-    const under = isGenerator(written) ? (written.type === "loop" ? written.keys : written.base) : written;
-    if (p.generator === null) return one(writePath(props, p.path, under));
-    const next =
-      p.generator.type === "loop" || p.generator.base !== undefined || under === undefined
-        ? p.generator
-        : { ...p.generator, base: under };
-    return one(writePath(props, p.path, next));
-  },
-  validate: (a, state) => {
-    const g = a.params.generator;
-    if (g !== null && !(GENERATOR_TYPES as readonly string[]).includes(g.type))
-      return invalid({
-        code: "INVALID_PARAMS",
-        message: `"${String(g.type)}" is not a generator; use one of ${GENERATOR_TYPES.join(", ")}`,
-        path: "generator",
-      });
-    if (NOT_GENERATED.has(a.params.path))
-      return invalid({
-        code: "INVALID_PARAMS",
-        message: `${a.params.path} cannot be generated: it takes a number or keys`,
-        path: "path",
-      });
-    const linked = linkProblem(state, a.params.id, a.params.path);
-    if (linked) return invalid({ code: "INVALID_PARAMS", message: linked, path: "path" });
-    // A camera's push sets keys on these paths; a generator goes on top of them, so the push does not refuse it.
-    const camera = state.items.get(a.params.id);
-    if (camera?.kind === "camera" && a.params.path in CAMERA_FIELDS) return ok;
-    return checkPath(state, a.params.id, a.params.path);
-  },
-}));
-
 const one = (w: { readonly prop: string; readonly value: Json | undefined }) => ({ [w.prop]: w.value });
+
+export const effectHandlers = {
+  "key/add": define(
+    makePropHandler({
+      type: "key/add",
+      targets: keyTargets,
+      write: (p, state) => {
+        // A constant there becomes the first key, at 0, so the value before the new key is what it was.
+        const written = readPath(rawNode(state, p.id)?.props, keyPath(state, p.id, p.path));
+        const before: KeyJson[] =
+          written !== undefined && !isKeyList(written) && p.at > 0 ? [{ at: 0, value: written as Json }] : [];
+        const keys = [...before, ...keysAt(state, p.id, p.path)].filter((k) => Math.abs(k.at - p.at) > 1e-9);
+        return writeKeys(state, p.id, p.path, [
+          ...keys,
+          { at: p.at, value: p.value, ...(p.easing !== undefined ? { easing: p.easing } : {}) },
+        ]);
+      },
+      validate: (a, state) =>
+        all(
+          checkPath(state, a.params.id, a.params.path),
+          insideElement(state, a.params.id, a.params.at),
+          checkValue(state, a.params.id, a.params.path, a.params.value),
+        ),
+    }),
+  ),
+  "key/update": define(
+    makePropHandler({
+      type: "key/update",
+      targets: onElement({ when: (item, state) => KEYABLE.has(item.kind) && hasKeys(state, item.id) }),
+      write: (p, state) =>
+        writeKeys(
+          state,
+          p.id,
+          p.path,
+          keysAt(state, p.id, p.path).map((k) =>
+            Math.abs(k.at - p.at) <= 1e-9
+              ? {
+                  ...k,
+                  ...("value" in p ? { value: p.value as Json } : {}),
+                  ...(p.easing !== undefined ? { easing: p.easing } : {}),
+                }
+              : k,
+          ),
+        ),
+      validate: (a, state) =>
+        all(
+          requireKey(state, a.params.id, a.params.path, a.params.at),
+          checkValue(state, a.params.id, a.params.path, a.params.value),
+        ),
+    }),
+  ),
+  "key/move": define(
+    makePropHandler({
+      type: "key/move",
+      targets: onElement({
+        onLocked: true,
+        onOpaque: true,
+        when: (item, state) => KEYABLE.has(item.kind) && hasKeys(state, item.id),
+      }),
+      write: (p, state) =>
+        writeKeys(
+          state,
+          p.id,
+          p.path,
+          keysAt(state, p.id, p.path)
+            .filter((k) => Math.abs(k.at - p.to) > 1e-9 || Math.abs(k.at - p.at) <= 1e-9)
+            .map((k) => (Math.abs(k.at - p.at) <= 1e-9 ? { ...k, at: p.to } : k)),
+        ),
+      validate: (a, state) =>
+        all(requireKey(state, a.params.id, a.params.path, a.params.at), insideElement(state, a.params.id, a.params.to)),
+    }),
+  ),
+  "key/remove": define(
+    makePropHandler({
+      type: "key/remove",
+      targets: onElement({ when: (item, state) => KEYABLE.has(item.kind) && hasKeys(state, item.id) }),
+      write: (p, state) =>
+        writeKeys(
+          state,
+          p.id,
+          p.path,
+          keysAt(state, p.id, p.path).filter((k) => Math.abs(k.at - p.at) > 1e-9),
+        ),
+      validate: (a, state) => requireKey(state, a.params.id, a.params.path, a.params.at),
+    }),
+  ),
+  "key/setAll": define(
+    makePropHandler({
+      type: "key/setAll",
+      targets: keyTargets,
+      write: (p, state) => writeKeys(state, p.id, p.path, p.keys),
+      validate: (a, state) =>
+        all(
+          checkPath(state, a.params.id, a.params.path),
+          ...a.params.keys.map((k) => insideElement(state, a.params.id, k.at)),
+          ...a.params.keys.map((k) => checkValue(state, a.params.id, a.params.path, k.value)),
+        ),
+    }),
+  ),
+  "effect/add": define(
+    makePropHandler({
+      type: "effect/add",
+      // Only kinds whose schema has effects of their own.
+      props: ["effects"],
+      write: (p, state) => {
+        const effects = effectsOf(state, p.id);
+        effects.splice(Math.min(p.index ?? effects.length, effects.length), 0, { ...p.effect });
+        return { effects };
+      },
+      validate: (a, state) => {
+        const type = a.params.effect?.type;
+        return typeof type === "string" &&
+          ((VIDEO_EFFECT_TYPES as readonly string[]).includes(type) || shaderFor(state.shaders, "effect", type))
+          ? ok
+          : invalid({ code: "INVALID_PARAMS", message: `unknown effect type "${String(type)}"`, path: "effect.type" });
+      },
+    }),
+  ),
+  "effect/remove": define(
+    makePropHandler({
+      type: "effect/remove",
+      targets: onElement({ when: (item, state) => hasEffects(state, item.id) }),
+      write: (p, state) => {
+        const effects = effectsOf(state, p.id);
+        effects.splice(p.index, 1);
+        return { effects: effects.length > 0 ? effects : undefined };
+      },
+      validate: (a, state) => requireIndex(state, a.params.id, a.params.index),
+    }),
+  ),
+  "effect/update": define(
+    makePropHandler({
+      type: "effect/update",
+      targets: onElement({ when: (item, state) => hasEffects(state, item.id) }),
+      write: (p, state) => {
+        const effects = effectsOf(state, p.id);
+        const merged: Record<string, Json> = { ...effects[p.index] };
+        for (const [k, v] of Object.entries(p.params)) {
+          if (v === null) delete merged[k];
+          else merged[k] = v;
+        }
+        effects[p.index] = merged;
+        return { effects };
+      },
+      validate: (a, state) =>
+        all(
+          requireIndex(state, a.params.id, a.params.index),
+          ...Object.entries(a.params.params).map(([k, v]) =>
+            v === null || isKeyList(v) ? ok : checkValue(state, a.params.id, `effects.${a.params.index}.${k}`, v),
+          ),
+        ),
+    }),
+  ),
+  "effect/toggle": define(
+    makePropHandler({
+      type: "effect/toggle",
+      targets: onElement({ when: (item, state) => hasEffects(state, item.id) }),
+      write: (p, state) => {
+        const effects = effectsOf(state, p.id);
+        const { enabled: _, ...rest } = effects[p.index] ?? {};
+        effects[p.index] = p.enabled ? rest : { ...rest, enabled: false };
+        return { effects };
+      },
+      validate: (a, state) => requireIndex(state, a.params.id, a.params.index),
+    }),
+  ),
+  "effect/setOrder": define(
+    makePropHandler({
+      type: "effect/setOrder",
+      targets: onElement({ when: (item, state) => effectsOf(state, item.id).length > 1 }),
+      write: (p, state) => {
+        const effects = effectsOf(state, p.id);
+        return { effects: p.order.map((i) => effects[i] as Record<string, Json>) };
+      },
+      validate: (a, state) => {
+        const n = effectsOf(state, a.params.id).length;
+        const sorted = [...a.params.order].sort((x, y) => x - y);
+        return sorted.length === n && sorted.every((v, i) => v === i)
+          ? ok
+          : invalid({
+              code: "INVALID_PARAMS",
+              message: `order must name each of the ${n} effects once, by index`,
+              path: "order",
+            });
+      },
+    }),
+  ),
+  "effect/setStack": define(
+    makePropHandler({
+      type: "effect/setStack",
+      props: ["effects"],
+      write: (p) => ({ effects: p.effects.length > 0 ? p.effects.map((e) => ({ ...e })) : undefined }),
+    }),
+  ),
+  "freeze/setAll": define(
+    makePropHandler({
+      type: "freeze/setAll",
+      props: ["freezes"],
+      write: (p) => ({
+        freezes:
+          p.freezes.length > 0
+            ? p.freezes.map((f) => ({ start: f.start, duration: f.duration, source: f.source }))
+            : undefined,
+      }),
+      validate: (a) =>
+        a.params.freezes.every((f) => f.start >= 0 && f.duration > 0 && f.source >= 0)
+          ? ok
+          : invalid({
+              code: "INVALID_PARAMS",
+              message: "a hold has start ≥ 0, duration > 0 and source ≥ 0",
+              path: "freezes",
+            }),
+    }),
+  ),
+  "generator/set": define(
+    makePropHandler({
+      type: "generator/set",
+      targets: onElement({ when: (item) => GENERABLE.has(item.kind) && !item.range.isEmpty() }),
+      write: (p, state) => {
+        const props = rawNode(state, p.id)?.props;
+        const written = readPath(props, p.path);
+        // What the value is without a generator: what is written there, or what the generator there is over.
+        const under = isGenerator(written) ? (written.type === "loop" ? written.keys : written.base) : written;
+        if (p.generator === null) return one(writePath(props, p.path, under));
+        const next =
+          p.generator.type === "loop" || p.generator.base !== undefined || under === undefined
+            ? p.generator
+            : { ...p.generator, base: under };
+        return one(writePath(props, p.path, next));
+      },
+      validate: (a, state) => {
+        const g = a.params.generator;
+        if (g !== null && !(GENERATOR_TYPES as readonly string[]).includes(g.type))
+          return invalid({
+            code: "INVALID_PARAMS",
+            message: `"${String(g.type)}" is not a generator; use one of ${GENERATOR_TYPES.join(", ")}`,
+            path: "generator",
+          });
+        if (NOT_GENERATED.has(a.params.path))
+          return invalid({
+            code: "INVALID_PARAMS",
+            message: `${a.params.path} cannot be generated: it takes a number or keys`,
+            path: "path",
+          });
+        const linked = linkProblem(state, a.params.id, a.params.path);
+        if (linked) return invalid({ code: "INVALID_PARAMS", message: linked, path: "path" });
+        // A camera's push sets keys on these paths; a generator goes on top of them, so the push does not refuse it.
+        const camera = state.items.get(a.params.id);
+        if (camera?.kind === "camera" && a.params.path in CAMERA_FIELDS) return ok;
+        return checkPath(state, a.params.id, a.params.path);
+      },
+    }),
+  ),
+} satisfies Handlers;

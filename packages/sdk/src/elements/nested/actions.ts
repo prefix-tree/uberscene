@@ -11,6 +11,7 @@ import {
   uniqueId,
   validateTarget,
 } from "../../actions/handler-kit";
+import type { Handlers } from "../../actions/registry";
 import { type ActionInput, invalid, type NodeSpec, nodeSpecOf, ok } from "../../actions/types";
 import type { Json } from "../../patches/types";
 import type { Placement, ResolvedState } from "../../resolve/resolve";
@@ -22,88 +23,6 @@ import { placed } from "../placement";
 const EPS = T(1e-6);
 /** Nested props that re-time or re-draw the scene as a whole; the extracted elements could not carry them. */
 const EXTRACT_BLOCKERS = ["in", "out", "loop", "transform", "fit", "blend", "blendOpacity", "emphasis"] as const;
-
-/**
- * Write the scene's tracks into the file: one free track per inner track,
- * inserted after the nested element's track, every item at the time it
- * played. On a sequence track a <Gap> keeps the slot so later items stay put.
- */
-define({
-  type: "nested/extract",
-  targets: onElement({
-    kinds: ["nested"],
-    when: (item, state) => typeof rawNode(state, item.id)?.props.of === "function",
-  }),
-  validate: (a, state) => {
-    const base = validateTarget(state, a.params.id, []);
-    if (!base.valid) return base;
-    const item = state.items.get(a.params.id) as Placement;
-    if (item.kind !== "nested")
-      return invalid({ code: "INVALID_PARAMS", message: `"${a.params.id}" is not a <Nested>` });
-    const node = rawNode(state, a.params.id)!;
-    if (typeof node.props.of !== "function")
-      return invalid({ code: "INVALID_PARAMS", message: "only a scene given as a function can be extracted" });
-    const blocker = EXTRACT_BLOCKERS.find((p) => node.props[p] !== undefined);
-    if (blocker)
-      return invalid({
-        code: "INVALID_PARAMS",
-        message: `"${a.params.id}.${blocker}" would re-time or re-draw the scene; remove it before extracting`,
-      });
-    const scene = sceneOf(state, item);
-    if (scene.errors.length > 0)
-      return invalid({
-        code: "INVALID_PARAMS",
-        message: `the scene has ${scene.errors[0]?.code}; fix it before extracting`,
-      });
-    if (scene.tracks.length === 0) return invalid({ code: "INVALID_PARAMS", message: "the scene has no tracks" });
-    const unsupported = scene.tracks
-      .flatMap((t) => t.items)
-      .map((id) => scene.items.get(id))
-      .find((p) => p && (p.kind === "transition" || p.kind === "multicam"));
-    if (unsupported)
-      return invalid({
-        code: "INVALID_PARAMS",
-        message: `the scene's <${unsupported.kind}> "${unsupported.id}" cannot be extracted yet`,
-      });
-    return ok;
-  },
-  apply: (a, log, ctx) => {
-    const state = ctx.before;
-    const trackId = rawNode(state, a.params.id)?.parent as string;
-    const plan = extractionPlan(state, a.params.id);
-    let after = trackId;
-    for (const track of plan.tracks) {
-      // Beside the track the scene was on: inside the camera when that track is.
-      insertNode(log, rawNode(state, trackId)?.parent ?? state.tree.root.id, after, track);
-      after = track.id;
-    }
-    if (plan.gap) insertNode(log, trackId, siblingAfter(state, a.params.id), plan.gap);
-    log.append({ op: "remove", id: a.params.id });
-  },
-  invert: (a, before) => {
-    const node = rawNode(before, a.params.id)!;
-    const plan = extractionPlan(before, a.params.id);
-    const spec = nodeSpecOf(node);
-    const { id: _id, start: _s, anchor: _an, offset: _o, ...rest } = spec.props;
-    return [
-      ...plan.tracks.map((t): ActionInput => ({ type: "track/remove", params: { trackId: t.id } })),
-      ...(plan.gap ? [{ type: "element/remove", params: { id: plan.gap.id } } as ActionInput] : []),
-      {
-        type: "element/create",
-        params: {
-          id: a.params.id,
-          kind: "nested",
-          trackId: node.parent as string,
-          place: placementOf(before, a.params.id),
-          props: rest,
-          children: spec.children ?? [],
-          after: siblingAfter(before, a.params.id),
-        },
-      },
-    ];
-  },
-  fold: () => [],
-});
 
 function sceneOf(state: ResolvedState, item: Placement): ResolvedState {
   const nested = placed(item, "nested");
@@ -172,3 +91,87 @@ function extractionPlan(state: ResolvedState, id: string): { tracks: NodeSpec[];
     gap: gapId ? { id: gapId, kind: "gap", props: { id: gapId, duration: lengthSeconds(item) } } : null,
   };
 }
+
+export const nestedHandlers = {
+  /**
+   * Write the scene's tracks into the file: one free track per inner track,
+   * inserted after the nested element's track, every item at the time it
+   * played. On a sequence track a <Gap> keeps the slot so later items stay put.
+   */
+  "nested/extract": define({
+    type: "nested/extract",
+    targets: onElement({
+      kinds: ["nested"],
+      when: (item, state) => typeof rawNode(state, item.id)?.props.of === "function",
+    }),
+    validate: (a, state) => {
+      const base = validateTarget(state, a.params.id, []);
+      if (!base.valid) return base;
+      const item = state.items.get(a.params.id) as Placement;
+      if (item.kind !== "nested")
+        return invalid({ code: "INVALID_PARAMS", message: `"${a.params.id}" is not a <Nested>` });
+      const node = rawNode(state, a.params.id)!;
+      if (typeof node.props.of !== "function")
+        return invalid({ code: "INVALID_PARAMS", message: "only a scene given as a function can be extracted" });
+      const blocker = EXTRACT_BLOCKERS.find((p) => node.props[p] !== undefined);
+      if (blocker)
+        return invalid({
+          code: "INVALID_PARAMS",
+          message: `"${a.params.id}.${blocker}" would re-time or re-draw the scene; remove it before extracting`,
+        });
+      const scene = sceneOf(state, item);
+      if (scene.errors.length > 0)
+        return invalid({
+          code: "INVALID_PARAMS",
+          message: `the scene has ${scene.errors[0]?.code}; fix it before extracting`,
+        });
+      if (scene.tracks.length === 0) return invalid({ code: "INVALID_PARAMS", message: "the scene has no tracks" });
+      const unsupported = scene.tracks
+        .flatMap((t) => t.items)
+        .map((id) => scene.items.get(id))
+        .find((p) => p && (p.kind === "transition" || p.kind === "multicam"));
+      if (unsupported)
+        return invalid({
+          code: "INVALID_PARAMS",
+          message: `the scene's <${unsupported.kind}> "${unsupported.id}" cannot be extracted yet`,
+        });
+      return ok;
+    },
+    apply: (a, log, ctx) => {
+      const state = ctx.before;
+      const trackId = rawNode(state, a.params.id)?.parent as string;
+      const plan = extractionPlan(state, a.params.id);
+      let after = trackId;
+      for (const track of plan.tracks) {
+        // Beside the track the scene was on: inside the camera when that track is.
+        insertNode(log, rawNode(state, trackId)?.parent ?? state.tree.root.id, after, track);
+        after = track.id;
+      }
+      if (plan.gap) insertNode(log, trackId, siblingAfter(state, a.params.id), plan.gap);
+      log.append({ op: "remove", id: a.params.id });
+    },
+    invert: (a, before) => {
+      const node = rawNode(before, a.params.id)!;
+      const plan = extractionPlan(before, a.params.id);
+      const spec = nodeSpecOf(node);
+      const { id: _id, start: _s, anchor: _an, offset: _o, ...rest } = spec.props;
+      return [
+        ...plan.tracks.map((t): ActionInput => ({ type: "track/remove", params: { trackId: t.id } })),
+        ...(plan.gap ? [{ type: "element/remove", params: { id: plan.gap.id } } as ActionInput] : []),
+        {
+          type: "element/create",
+          params: {
+            id: a.params.id,
+            kind: "nested",
+            trackId: node.parent as string,
+            place: placementOf(before, a.params.id),
+            props: rest,
+            children: spec.children ?? [],
+            after: siblingAfter(before, a.params.id),
+          },
+        },
+      ];
+    },
+    fold: () => [],
+  }),
+} satisfies Handlers;

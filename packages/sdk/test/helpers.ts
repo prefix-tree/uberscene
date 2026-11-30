@@ -16,6 +16,8 @@ import {
 } from "@uberscene/sdk";
 
 import * as sample from "../fixtures/sample";
+import { HANDLERS } from "../src/actions/handlers";
+import type { ActionHandler } from "../src/actions/registry";
 
 export const fixturesDir = join(import.meta.dirname, "..", "fixtures");
 export const fixtureText = readFileSync(join(fixturesDir, "sample.tsx"), "utf8");
@@ -23,6 +25,15 @@ export const manifest = JSON.parse(readFileSync(join(fixturesDir, "sample.manife
 
 export function fixtureTree(withIndex = true): CollectedTree {
   return collectModule(sample, {}, withIndex ? { index: buildSourceIndex(fixtureText) } : {});
+}
+
+/**
+ * Put a handler for an action only a test knows (`test/throws`) into the table, for this test file's run. The table
+ * is typed over the real actions, so this is the one place it is written to.
+ */
+export function addTestHandler(handler: ActionHandler): void {
+  if (Object.hasOwn(HANDLERS, handler.type)) throw new Error(`a handler for ${handler.type} exists`);
+  (HANDLERS as Record<string, ActionHandler>)[handler.type] = handler;
 }
 
 export function fixtureExecutor(): Executor {

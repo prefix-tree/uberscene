@@ -1,8 +1,6 @@
 // Build tools on UberScene files: resolve a file to the exact placement of every element, edit it with undoable
 // actions an editor or an agent runs, write those edits back into the file's text, lint it, and read it as rows and
 // moments. A video file is written with `@uberscene/kit`; this package reads and changes it.
-import "./actions/handlers";
-
 export { type Affordances, actionTarget, affordances, type PropAccess } from "./actions/affordances";
 export { type ActionResult, type CanResult, Executor, type ExecutorOptions } from "./actions/executor";
 export { ActionHistory, type HistoryEntry, type HistorySnapshot } from "./actions/history";

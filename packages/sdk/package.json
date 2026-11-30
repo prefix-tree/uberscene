@@ -23,7 +23,6 @@
   },
   "type": "module",
   "sideEffects": [
-    "./src/actions/handlers/index.ts",
     "./dist/**"
   ],
   "exports": {

@@ -48,10 +48,9 @@ focused pull request with a test.
 
 ## Adding an action
 
-1. Params type in `src/actions/types/index.ts`; add it to `AUTO_GROUP_TYPES` if a drag produces it.
-2. Handler in `src/actions/handlers/*.ts` with all four faces; `invert` is never null.
-3. A row in `test/handlers/cases.ts` so the round-trip test covers it, plus a focused test if timing is involved.
-4. A row in `scripts/parity.ts` and `pnpm parity`.
+What an action needs (its params type, its handler in the typed table, its conformance params and its round trip
+case) is in [AGENTS.md](AGENTS.md#adding-an-action). Add it to `AUTO_GROUP_TYPES` (`src/actions/types/index.ts`) if a
+drag produces it, and write a focused test if timing is involved.
 
 ## Conventions
 
