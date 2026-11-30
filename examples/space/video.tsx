@@ -9,7 +9,8 @@
 //   beats 12–32  launches in a band behind the title, a cut every two beats, the band widening; the title leaves on
 //                beat 28
 //   beats 32–50  the band opens to full frame on the drop, a boom on its first shot, a cut every two beats: the climb,
-//                the boosters separating and landing, and a booster caught by the tower last
+//                Starship's booster falling back, the side boosters separating and landing, and the booster caught by
+//                the tower last
 //
 // It ends on a hard stop: picture and sound cut together on beat 50. The footage plays silent; the only sounds laid
 // over the score are the whooshes and hits, made by UberScene's sound kit. Media: scripts/prepare.ts (sources.ts,
@@ -31,7 +32,7 @@ const H = 880;
 const BAR = 240 / 125;
 const BEAT = BAR / 4;
 const at = (beat: number) => beat * BEAT;
-/** The cues' level under the music: the strips' whooshes at a quarter of it, the hits at half. */
+/** The cues under the music, set by the mix check: the whooshes at a seventh, the hits at a fifth to a third. */
 const CUE = 0.15;
 
 const condensed = googleFont("Barlow Condensed", { weights: [800] });
@@ -39,12 +40,12 @@ const ORANGE = "#ff6a1a";
 
 /** The six strips, left to right, landing one every half beat from beat 1. `in` is where each starts in its clip. */
 const STRIPS = [
-  { src: "helo", in: 3 },
-  { src: "causeway", in: 12 },
-  { src: "heavy-lift", in: 4 },
-  { src: "flight5", in: 2 },
-  { src: "starlink", in: 3 },
-  { src: "ift3", in: 10 },
+  { src: "heavy-lift", in: 2 },
+  { src: "return", in: 15 },
+  { src: "heavy-climb", in: 6 },
+  { src: "catch", in: 2 },
+  { src: "heavy-land", in: 4 },
+  { src: "return", in: 40 },
 ] as const;
 const STRIP_W = W / STRIPS.length;
 const LANDS = 1;
@@ -63,29 +64,29 @@ const DROP = 32;
 const LAST = 46;
 const END = 50;
 
-/** The band's shots, two beats each: pads lighting, towers cleared, the climb. */
+/** The band's shots, two beats each: the tower cleared, the climb, the booster's trail. */
 const BAND_SHOTS = [
-  { src: "starlink", in: 1 },
-  { src: "causeway", in: 14 },
-  { src: "heavy-lift", in: 7 },
-  { src: "helo", in: 9 },
-  { src: "ift3", in: 4 },
-  { src: "heavy-climb", in: 6 },
-  { src: "flight5", in: 8 },
-  { src: "roman", in: 15 },
-  { src: "starlink", in: 14 },
-  { src: "helo", in: 26 },
+  { src: "heavy-lift", in: 5 },
+  { src: "roman", in: 14 },
+  { src: "heavy-climb", in: 8 },
+  { src: "return", in: 5 },
+  { src: "heavy-lift", in: 9 },
+  { src: "heavy-climb", in: 12 },
+  { src: "roman", in: 17 },
+  { src: "return", in: 20 },
+  { src: "heavy-climb", in: 16 },
+  { src: "heavy-land", in: 3 },
 ] as const;
 
 /** The full-frame shots from the drop, a cut every two beats; the catch holds to the end. */
 const DROP_SHOTS = [
   { id: "roman-drop", src: "roman", beat: DROP, in: 18 },
-  { id: "climb-drop", src: "heavy-climb", beat: 34, in: 10 },
-  { id: "ship-drop", src: "ift3", beat: 36, in: 20 },
+  { id: "climb-drop", src: "heavy-climb", beat: 34, in: 14 },
+  { id: "descent-drop", src: "return", beat: 36, in: 33 },
   { id: "staging-drop", src: "heavy-climb", beat: 38, in: 23 },
-  { id: "streak-drop", src: "starlink", beat: 40, in: 16 },
+  { id: "boosters-drop", src: "heavy-climb", beat: 40, in: 26 },
   { id: "landing-drop", src: "heavy-land", beat: 42, in: 11 },
-  { id: "return-drop", src: "flight5", beat: 44, in: 33 },
+  { id: "return-drop", src: "return", beat: 44, in: 47 },
   { id: "catch-last", src: "catch", beat: LAST, in: 12.5 },
 ] as const;
 
@@ -252,13 +253,13 @@ export default function Video(props: z.infer<typeof schema>) {
             anchor={`strip-${i + 1}`}
             align="onset"
             duration={0.7}
-            // Six in a second and a half: each at a quarter of a cue.
-            volume={CUE / 4}
+            // Six in a second and a half, over the quiet hook: each at a seventh of a cue.
+            volume={CUE / 7}
           />
         ))}
-        <Audio id="title-hit" src="asset:hit" anchor={`liftoff-${STEPS.length}`} align="onset" volume={CUE / 2} />
-        <Audio id="drop-boom" src="asset:boom" anchor="roman-drop" align="onset" volume={CUE / 2} />
-        <Audio id="catch-hit" src="asset:hit" anchor="catch-last" align="onset" volume={CUE / 2} />
+        <Audio id="title-hit" src="asset:hit" anchor={`liftoff-${STEPS.length}`} align="onset" volume={CUE / 5} />
+        <Audio id="drop-boom" src="asset:boom" anchor="roman-drop" align="onset" volume={CUE / 3} />
+        <Audio id="catch-hit" src="asset:hit" anchor="catch-last" align="onset" volume={CUE / 3} />
       </Track>
     </Composition>
   );

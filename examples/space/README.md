@@ -13,7 +13,7 @@ timeline for nine seconds, then `video.tsx` until the drop, then the timeline to
 | 8–10 (3.8–4.8) | the collage closes into a thin band, then black | |
 | 10–12 (4.8–5.8) | LIFTOFF in engine orange, its letters settling one a sixteenth | a hit on the last letter |
 | 12–32 (5.8–15.4) | launches in a band behind the title, a cut every two beats, the band widening; the title leaves on beat 28 | the build, then a riser or swell; the last beat before the drop is silent |
-| 32–50 (15.4–24) | full frame on the drop: the climb, the boosters separating and landing, Starship's booster coming home, and a booster caught by the tower last | a boom on the drop, a hit on the catch, to a hard stop on beat 50 |
+| 32–50 (15.4–24) | full frame on the drop: the climb, Starship's booster falling back, the side boosters separating and landing, and the booster caught by the tower last | a boom on the drop, a hit on the catch, to a hard stop on beat 50 |
 
 ## Two scores
 
@@ -41,11 +41,18 @@ pnpm --filter @uberscene/example-space prepare-media
 pnpm --filter @uberscene/example-space music      # both scores again, after a change to score-*.ts
 ```
 
-It reads the stretches named in `sources.ts` from Wikimedia Commons: launches filmed by NASA and the U.S. Space Force
-(public domain) and by people at the launch sites (CC BY 3.0), at 1080 high. It needs no key. It also makes the cues,
-renders both scores with Strudel (fetched on first use, AGPL-3.0-or-later; `UBERSCENE_ACCEPT_LICENCE=strudel` accepts
-it) and writes `CREDITS.md`. Nothing fetched is committed.
+It reads the Falcon Heavy stretches named in `sources.ts` from Wikimedia Commons (NASA's films, public domain) at
+1080 high, one whole read per file (Commons refuses the many small reads of a seek), and needs no key. It also makes
+the cues, renders both scores with Strudel (fetched on first use, AGPL-3.0-or-later; `UBERSCENE_ACCEPT_LICENCE=strudel`
+accepts it) and writes `CREDITS.md`. Nothing fetched is committed.
 
-One clip is not on Commons: `catch`, a Super Heavy booster caught by the tower, filmed vertically. Put your own as
-`media/catch.webm` (the liftoff film's copy is taken when it is there). To try other shots, add a source to
-`sources.ts` (`file: "local"` for a clip of your own) and name its id in `video.tsx`.
+Two clips are not on Commons: `return` and `catch`, Starship's booster coming home to the tower and caught by its arms,
+filmed vertically. Put your own as `media/return.webm` and `media/catch.webm` (the liftoff film's copies are taken when
+they are there). To try other shots, add a source to `sources.ts` (`file: "local"` for a clip of your own) and name its
+id in `video.tsx`. Commons has more modern launches to try, all free to use:
+
+- `NASA's SpaceX Crew-11 Isolated Launch View - Helicopter 4K 60fps (…).webm`: a Falcon 9 lifting off, from a helicopter
+- `SpaceX Crew-13 High Speed Launch Footage From NASA Causeway (…).webm`: a Falcon 9 lighting, high speed
+- `Falcon 9 - Starlink 10-31 Launch (1007898).webm`: a night launch and its streak
+- `Starship IFT-3 Liftoff.webm` and `SpaceX Starship integrated flight test -5 - launch and catch - 13 October 2024.webm`
+  (CC BY 3.0): Starship climbing, and its fifth flight's catch

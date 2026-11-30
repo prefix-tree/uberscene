@@ -1,6 +1,7 @@
-// LIFTOFF's footage, from Wikimedia Commons: launches filmed by NASA and the U.S. Space Force (public domain), and by
-// people at the launch sites (CC BY 3.0). Each asset is a stretch of one original, `from` and `to` in its seconds.
-// `local` is a clip supplied by hand: put it in media/ as <id>.webm. The cues are made by UberScene's sound kit.
+// LIFTOFF's footage: SpaceX's Falcon Heavy from Wikimedia Commons (NASA's films, public domain), each asset a stretch of
+// one original, `from` and `to` in its seconds; and two vertical clips of Starship's booster coming home, `local`:
+// supplied by hand, as media/<id>.webm (the liftoff film's copies are taken when they are there). The cues are made by
+// UberScene's sound kit.
 
 /** A stretch of a file on Commons, or a clip supplied by hand. */
 export interface Source {
@@ -43,39 +44,11 @@ export const FOOTAGE: readonly Source[] = [
     what: "the two side boosters landing side by side",
   },
   {
-    id: "helo",
-    file: "NASA's SpaceX Crew-11 Isolated Launch View - Helicopter 4K 60fps (KSC-20250801-MH-MTD01-0001-SpaceX Crew 11 Isolated Launch View Helo 4K 60fps-M14833).webm",
-    from: 11,
-    to: 49,
-    what: "Crew-11's Falcon 9 lifting off and climbing, from a helicopter",
-  },
-  {
-    id: "causeway",
-    file: "SpaceX Crew-13 High Speed Launch Footage From NASA Causeway (KSC-20261001-MH-CSH02-0001-CCP SpaceX Crew 13 High Speed Launch Footage Causeway-WON M26153).webm",
-    from: 15,
-    to: 45,
-    what: "Crew-13's Falcon 9 lighting and clearing the tower, high speed, from the causeway",
-  },
-  {
-    id: "flight5",
-    file: "SpaceX Starship integrated flight test -5 - launch and catch - 13 October 2024.webm",
-    from: 5,
-    to: 45,
-    what: "Starship's fifth flight lifting off, and its booster coming home to the tower (28–38 s)",
-  },
-  {
-    id: "ift3",
-    file: "Starship IFT-3 Liftoff.webm",
-    from: 60,
-    to: 104,
-    what: "Starship's third flight climbing, close, at half speed",
-  },
-  {
-    id: "starlink",
-    file: "Falcon 9 - Starlink 10-31 Launch (1007898).webm",
-    from: 8,
-    to: 46,
-    what: "a Falcon 9 lifting off at night, then its streak up the sky",
+    id: "return",
+    file: "local",
+    from: 0,
+    to: 60,
+    what: "a Super Heavy booster coming back from launch to the tower, vertical",
   },
   {
     id: "catch",
