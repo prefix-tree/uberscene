@@ -318,6 +318,22 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  examples/ocean:
+    dependencies:
+      '@uberscene/render':
+        specifier: workspace:*
+        version: link:../../packages/render
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.5
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
   examples/orbit:
     dependencies:
       '@uberscene/kit':
