@@ -17,7 +17,7 @@ export const nestedOps = footageOps<"nested">(({ ctx, item, common, transform, b
   return {
     ...common,
     kind: "nested",
-    nested: { state: nested, time: nestedSourceTime(p, ctx.t, nested.composition.duration) },
+    nested: { state: nested, time: nestedSourceTime(p, ctx.t) },
     rect: layout.rect,
     matrix: shift(layout.matrix),
     ...(layout.crop ? { crop: layout.crop } : {}),

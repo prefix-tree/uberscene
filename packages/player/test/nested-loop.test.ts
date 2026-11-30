@@ -1,5 +1,6 @@
 import { buildSourceIndex, collectModule, loadModule, type ResolvedState, resolve } from "@uberscene/sdk";
 
+import { buildAudioPlan } from "../src/model/audio-plan";
 import { buildFramePlan } from "../src/model/frame-plan";
 import { makeNestedResolver } from "../src/nested";
 import { fixtureManifest } from "./helpers/state";
@@ -61,7 +62,62 @@ describe("a looped nested scene", () => {
     expect(c).toBe(0.25);
   });
 
-  it("runs on past the scene's end without loop, as before", () => {
-    expect(sceneTimes("", [0.25, 1.25, 5.25])).toEqual([0.25, 1.25, 5.25]);
+  it("starts the scene at its in, and folds the pass from there", () => {
+    expect(sceneTimes("in={0.5} out={1} loop", [0, 0.25, 0.5, 0.75])).toEqual([0.5, 0.75, 0.5, 0.75]);
+  });
+});
+
+// A nested scene is heard: its sound plays through its stretch of the timeline, once per pass when it loops.
+const sounding = (loop: string) => `import { Audio, Composition, Nested, Track } from "@uberscene/kit";
+function Beat() {
+  return <Track id="t"><Audio id="hit" src="asset:bed" in={10} out={11} /></Track>;
+}
+export default function Video() {
+  return (
+    <Composition fps={24} width={200} height={200}>
+      <Track id="main"><Nested id="walk" of={Beat} ${loop} /></Track>
+    </Composition>
+  );
+}
+`;
+
+function heard(loop: string) {
+  const text = sounding(loop);
+  const state: ResolvedState = resolve(
+    collectModule(loadModule(text) as never, {}, { index: buildSourceIndex(text) }),
+    fixtureManifest,
+  );
+  expect(state.errors).toEqual([]);
+  return buildAudioPlan(
+    state,
+    0,
+    10,
+    makeNestedResolver(() => state),
+  );
+}
+
+describe("a nested scene's sound", () => {
+  it("is heard, over the scene's own length", () => {
+    const plan = heard("");
+    expect(plan.map((o) => [o.id, o.compStart, o.compEnd])).toEqual([["walk/hit", 0, 1]]);
+  });
+
+  it("is heard once per pass of a loop", () => {
+    const plan = heard("duration={6} loop");
+    expect(plan.map((o) => [o.compStart, o.compEnd])).toEqual([
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+    ]);
+    expect(new Set(plan.map((o) => o.id)).size).toBe(6);
+    expect(plan.every((o) => o.reverse === undefined)).toBe(true);
+  });
+
+  it("plays backward on pingpong's way back", () => {
+    const plan = heard('duration={3} loop={{ mode: "pingpong" }}');
+    expect(plan.map((o) => o.reverse === true)).toEqual([false, true, false]);
   });
 });

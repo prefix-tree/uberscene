@@ -13,7 +13,6 @@ import {
   hasProp,
   lengthSeconds,
   loopedSeconds,
-  loopModeOf,
   type Placement,
   rampAdvance,
   secondsSinceStart,
@@ -74,16 +73,12 @@ export function placementSourceTime(p: Placement, children: readonly Placement[]
 }
 
 // shortcut: a nested placement plays at its constant speed, its own speed keys and freezes are ignored; use placementSourceTime's mapping if nested ramps are wanted.
-/**
- * The scene second a `<Nested>` shows at composition time `t`. With `loop`, it folds into the scene's length
- * (`sceneLength`, the scene's own duration), starting over each pass or, for `pingpong`, going back on every other.
- */
-export function nestedSourceTime(p: Placement, t: number, sceneLength?: number): number {
+/** The scene second a `<Nested>` shows at composition time `t`: from its `in`, at its speed, folded into its pass when looped. */
+export function nestedSourceTime(p: Placement, t: number): number {
   const src = p.source;
   const elapsed = Math.max(0, secondsSinceStart(p, t));
-  const loop = hasProp(p, "loop") ? loopModeOf(p.props.loop) : undefined;
-  if (!src) return loop && sceneLength ? loopedSeconds({ in: 0, out: sceneLength, loop }, elapsed) : elapsed;
-  return clampSource(loopedSeconds(loop ? { ...src, loop } : src, elapsed * src.speed), src);
+  if (!src) return elapsed;
+  return clampSource(loopedSeconds(src, elapsed * src.speed), src);
 }
 
 function clampSource(v: number, src: { in: number; out: number }): number {
