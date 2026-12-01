@@ -1490,7 +1490,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/player/engine`
 
-53 exports.
+55 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1535,6 +1535,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `MediaHandle` | type | Where an asset's bytes come from. |
 | `MediaResolver` | interface |  |
 | `OVERLAY_KINDS` | const | Kinds the overlay plane draws (as DOM, in the preview and the export) rather than the canvas. |
+| `overlayPlacement` | function | Where the overlay `id` is drawn at composition time `t`, as the player's DOM layer draws it. |
+| `OverlayPlacement` | interface | Where an overlay is drawn on screen at one moment, for a tool that draws over the picture (an editor's handles). |
 | `paramsAt` | function | An effect's params, with the ones its keys animate evaluated at element-relative `rel`. |
 | `PICK_EPS` | const | Container timestamps are often rounded to the millisecond, so the frame for the exact time n/fps can sit a fraction of a millisecond after it. |
 | `placementSourceTime` | function | Source seconds a media placement shows at composition time `t`. |
