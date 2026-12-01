@@ -6,6 +6,7 @@ import { capabilitiesOf, knobsOf, SCHEMAS_BY_KIND } from "@uberscene/kit/schema"
 import { type ActionInput, lengthSeconds, startSeconds, trimValue } from "@uberscene/sdk";
 
 import { type Access, fail, Group, NumberField, Row, TextField } from "./fields";
+import { KeyInspector } from "./key-inspector";
 import { Typography } from "./typography";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,8 @@ const isScalar = (v: unknown): v is Scalar => ["string", "number", "boolean"].in
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * The selected element: its timing, its text, and every prop its schema lists, as fields. A change is one undoable
+ * The selected element: the key picked on the timeline, if any, then its timing, its text, and every prop its schema
+ * lists, as fields. A change is one undoable
  * edit. Props written as an expression in the file are locked, and props bound to a value the file declares are shown
  * but not written; the field says which.
  */
@@ -46,7 +48,11 @@ export function Inspector({ className }: { className?: string }) {
   const [selected, select] = useSelection();
   const edit = useEdit();
   const [error, setError] = useState<string | null>(null);
-  const run = (input: ActionInput) => setError(fail(edit.execute(input)));
+  const run = (input: ActionInput) => {
+    const problem = fail(edit.execute(input));
+    setError(problem);
+    return problem === null;
+  };
   const item = selected ? state.items.get(selected) : undefined;
   const raw = (selected && state.tree.byId.get(selected)?.props) || {};
   const access = (prop: string): Access =>
@@ -99,6 +105,7 @@ export function Inspector({ className }: { className?: string }) {
               <Badge variant="secondary">{item.kind}</Badge>
               <span className="truncate font-mono text-xs text-muted-foreground">{item.id}</span>
             </div>
+            <KeyInspector id={item.id} run={run} />
             {item.kind === "camera" && item.props.push !== undefined && (
               <div className="flex flex-col gap-2 rounded-md border p-2 text-xs text-muted-foreground">
                 <span>

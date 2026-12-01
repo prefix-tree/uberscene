@@ -172,3 +172,88 @@ test("the Source tab shows the changed line and downloads the file", async ({ pa
   const saved = readFileSync((await download.path())!, "utf8");
   expect(saved).toBe(await source(page));
 });
+
+// ── keys ────────────────────────────────────────────────────────────────────
+
+const key = (page: Page, path: string, at: number) => page.locator(`[data-editor-key="${path}@${at}"]`);
+/** The intro's whole element, as the file now writes it. */
+const intro = async (page: Page) => {
+  const out = await source(page);
+  const start = out.lastIndexOf("<Title", out.indexOf('id="intro"'));
+  return out.slice(start, out.indexOf(">", out.indexOf("transform=", start)) + 1);
+};
+/** Seeks by a press on the ruler, `seconds` from its start. */
+async function seekTo(page: Page, seconds: number) {
+  const ruler = page.locator("[data-editor-timeline] .cursor-pointer").first();
+  const box = (await ruler.boundingBox())!;
+  await page.mouse.click(box.x + seconds * 80, box.y + box.height / 2);
+}
+
+test("a selected element shows a lane per keyed value, a diamond per key", async ({ page }) => {
+  await bar(page, "intro").click();
+  await expect(page.locator('[data-editor-lane="transform.opacity"]')).toBeVisible();
+  await expect(key(page, "transform.opacity", 0)).toBeVisible();
+  await expect(key(page, "transform.opacity", 0.5)).toBeVisible();
+  await bar(page, "file").click();
+  await expect(page.locator('[data-editor-lane="transform.opacity"]')).toHaveCount(0);
+});
+
+test("dragging a key moves it, on a frame", async ({ page }) => {
+  await bar(page, "intro").click();
+  const box = (await key(page, "transform.opacity", 0.5).boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y, { steps: 8 }); // half a second at 80 px a second
+  await page.mouse.up();
+  expect(await intro(page)).toContain("{ at: 1, value: 1 }");
+  await expect(key(page, "transform.opacity", 1)).toHaveAttribute("aria-pressed", "true");
+  await agrees(page);
+});
+
+test("+ adds a key at the playhead holding the value there", async ({ page }) => {
+  await bar(page, "intro").click();
+  await seekTo(page, 2);
+  await page.locator('[data-editor-add-key="transform.opacity"]').click();
+  expect(await intro(page)).toContain("{ at: 2, value: 1 }");
+  await agrees(page);
+});
+
+test("the inspector re-eases a picked key, and Delete removes it, not the element", async ({ page }) => {
+  await bar(page, "intro").click();
+  await key(page, "transform.opacity", 0.5).click();
+  const panel = page.locator('[data-editor-key-panel="transform.opacity@0.5"]');
+  await panel.getByRole("combobox", { name: "easing" }).click();
+  await page.getByRole("option", { name: "easeOut", exact: true }).click();
+  expect(await intro(page)).toContain('{ at: 0.5, value: 1, easing: "easeOut" }');
+  await key(page, "transform.opacity", 0.5).click();
+  await page.keyboard.press("Delete");
+  await expect(key(page, "transform.opacity", 0.5)).toHaveCount(0);
+  await expect(bar(page, "intro")).toBeVisible();
+  expect(await intro(page)).not.toContain("at: 0.5");
+  await agrees(page);
+});
+
+test("a value with no keys gets a lane from the menu", async ({ page }) => {
+  await bar(page, "file").click();
+  await seekTo(page, 4);
+  await page.getByRole("combobox", { name: "Key a value" }).click();
+  await page.getByRole("option", { name: "transform.rotation", exact: true }).click();
+  await expect(page.locator('[data-editor-lane="transform.rotation"]')).toBeVisible();
+  const lines = await changed(page);
+  expect(lines.join("\n")).toContain("rotation: [");
+  await agrees(page);
+});
+
+test("a generator shows as a marked lane, its params edited in the inspector", async ({ page }) => {
+  await bar(page, "credit").click();
+  await page.locator('[data-editor-generator="transform.rotation"]').click();
+  const panel = page.locator('[data-editor-generator-panel="transform.rotation"]');
+  const amount = panel.locator('[data-editor-field="amount"] input');
+  await amount.fill("3");
+  await amount.press("Enter");
+  expect(await source(page)).toContain('rotation: { type: "wiggle", amount: 3, frequency: 0.5 }');
+  await panel.getByRole("button", { name: "Remove the wiggle" }).click();
+  expect(await source(page)).not.toContain("wiggle");
+  await agrees(page);
+});
