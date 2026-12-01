@@ -30,6 +30,7 @@ resizable, tabs, select and a few more), and installs `@uberscene/editor`, `@ube
 | `layers.tsx` | `editor-layers` | Every element, grouped by track. A click selects it. |
 | `transport.tsx` | `editor-transport` | Play and pause, a scrubber, the time, the speed and mute. |
 | `inspector.tsx`, `key-inspector.tsx`, `typography.tsx`, `fields.tsx` | `editor-inspector` | The key picked on the timeline (its value and easing), or a generator's params. The selected element's timing, text and every prop its schema lists, as fields. Titles and captions get a typography panel laid out as a design tool's: preset, font, weight, size, line height, letter spacing, alignment, italic and decoration, colour, background, stroke and shadow, each showing the value the text has now. A prop written as code in the file shows locked. |
+| `handles.tsx`, `handles-math.ts`, `use-auto-key.ts` | `editor-handles` | A frame over the selected overlay on the picture, where it is drawn: drag inside to move it, a corner to scale it, the grip above it to turn it (see [Move, scale and rotate on the picture](#move-scale-and-rotate-on-the-picture)). The Auto-key toggle above the picture. |
 | `source.tsx` | `editor-source` | The file with every edit written in, the changed lines marked, to copy or download. |
 
 <img src="/readme/editor-typography.webp" width="360" alt="The typography panel: preset h1, Space Grotesk, Bold 700 at 96, line height 1.05, letter spacing 6, centred, italic, colour #ffcf5a">
@@ -52,6 +53,23 @@ Select an element and its keys show under its bar, one lane per value that has t
 A value a generator moves (a wiggle, a drift, a loop) shows as a dashed lane. Pick it to edit the generator's
 params, or to remove it, which leaves the value it was added to. Each of these is one undoable edit, written into the
 file.
+
+## Move, scale and rotate on the picture
+
+Select a title, a shape, an SVG, a sticker or a layer while the playhead is inside it, and a frame shows over it on
+the picture around what it draws (a title's words, not the box they sit in), turned and scaled as it is drawn, under
+the camera and whatever it follows.
+
+- **Drag inside** the frame to move it. Its `box.x` and `box.y` change in its own numbers, so under a zoomed or turned
+  camera it still follows the pointer. A box that was centred gets the place it was drawn at, its `origin` kept.
+- **Drag a corner** to scale it about its anchor (`transform.scale`). Hold Shift to scale one axis only.
+- **Drag the grip above it** to turn it about its anchor (`transform.rotation`). Hold Shift to turn by 15° steps.
+
+The frame shows the result while you drag, and letting go makes one edit, which one undo takes back. With
+**Auto-key** on (the toggle above the picture, or K), a drag writes a key at the playhead, on its frame, instead of a
+new value; a value that already has keys always gets a key there, whatever the toggle says. A value written as code,
+bound to a name the file declares, or moved by a generator keeps its grip hidden. A click inside the frame that does
+not drag selects what is under it, as a click on the picture does.
 
 ## Put it in a page
 
@@ -83,6 +101,7 @@ titles, so it needs none.
 | Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | Undo, redo. |
 | Delete | Remove the selection. |
 | Left, Right | Move the selection by a frame; with Shift, by a second. |
+| K | Turn auto-key on or off: a drag on the picture writes keys at the playhead. |
 
 ## Make it yours
 
