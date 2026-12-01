@@ -30,7 +30,7 @@
       "name": "editor-timeline",
       "type": "registry:component",
       "title": "Timeline",
-      "description": "A row per track and a bar per element: click to select, drag to move, drag an end to trim. Under the selected element, a lane per keyed value: drag a key to move it, + to add one at the playhead. Each drag is one undoable edit.",
+      "description": "A row per track and a bar per element: click to select, drag to move, drag an end to trim. Video and image bars show a filmstrip of what they play, and bars with sound their waveform. Under the selected element, a lane per keyed value: drag a key to move it, + to add one at the playhead. Each drag is one undoable edit.",
       "dependencies": ["@uberscene/editor", "@uberscene/kit", "@uberscene/player", "@uberscene/sdk", "lucide-react"],
       "registryDependencies": ["scroll-area", "slider", "select"],
       "files": [
@@ -43,6 +43,21 @@
           "path": "registry/editor/key-lanes.tsx",
           "type": "registry:component",
           "target": "components/editor/key-lanes.tsx"
+        },
+        {
+          "path": "registry/editor/bar-media.tsx",
+          "type": "registry:component",
+          "target": "components/editor/bar-media.tsx"
+        },
+        {
+          "path": "registry/editor/bar-media-math.ts",
+          "type": "registry:lib",
+          "target": "components/editor/bar-media-math.ts"
+        },
+        {
+          "path": "registry/editor/use-thumbnails.ts",
+          "type": "registry:hook",
+          "target": "components/editor/use-thumbnails.ts"
         },
         {
           "path": "registry/editor/use-rows.ts",
