@@ -8,7 +8,18 @@ export default function Video() {
   return (
     <Composition fps={30} width={1280} height={720} theme={{ extends: "midnight" }}>
       <Track id="headlines" name="Headlines" layout="free">
-        <Title id="intro" start={0} duration={2.5} style={{ preset: "h1", size: 96 }}>
+        <Title
+          id="intro"
+          start={0}
+          duration={2.5}
+          style={{ preset: "h1", size: 96 }}
+          transform={{
+            opacity: [
+              { at: 0, value: 0 },
+              { at: 0.5, value: 1 },
+            ],
+          }}
+        >
           Premiere Pro as code
         </Title>
         <Title id="file" start={3} duration={2.5} style={{ preset: "h1", size: 96 }}>
@@ -22,7 +33,14 @@ export default function Video() {
         <Title id="hint" start={1} duration={4} style={{ size: 36 }} box={{ x: 640, y: 560, origin: "center" }}>
           Drag a bar, then open Source
         </Title>
-        <Title id="credit" start={6.5} duration={2} style={{ size: NOTE }} box={{ x: 640, y: 620, origin: "center" }}>
+        <Title
+          id="credit"
+          start={6.5}
+          duration={2}
+          style={{ size: NOTE }}
+          box={{ x: 640, y: 620, origin: "center" }}
+          transform={{ rotation: { type: "wiggle", amount: 1, frequency: 0.5 } }}
+        >
           Every part is a shadcn component
         </Title>
       </Track>
