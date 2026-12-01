@@ -26,7 +26,7 @@ resizable, tabs, select and a few more), and installs `@uberscene/editor`, `@ube
 | File | Part | What it does |
 |---|---|---|
 | `editor.tsx` | `editor` | The whole editor: layers, the picture and its transport, the inspector, then the timeline and the file in tabs. Keyboard shortcuts. |
-| `timeline.tsx`, `key-lanes.tsx` | `editor-timeline` | A row per track and a bar per element. Click to select, drag to move, drag an end to trim. Under the selected element, a lane per keyed value with a diamond per key, and a marked lane for a value a generator moves (see [Keys](#keys)). Each drag is one undoable edit. |
+| `timeline.tsx`, `key-lanes.tsx`, `bar-media.tsx`, `use-thumbnails.ts` | `editor-timeline` | A row per track and a bar per element. Click to select, drag to move, drag an end to trim. Video and image bars show a filmstrip of what they play, and bars with sound their waveform (see [Footage on the bars](#footage-on-the-bars)). Under the selected element, a lane per keyed value with a diamond per key, and a marked lane for a value a generator moves (see [Keys](#keys)). Each drag is one undoable edit. |
 | `layers.tsx` | `editor-layers` | Every element, grouped by track. A click selects it. |
 | `transport.tsx` | `editor-transport` | Play and pause, a scrubber, the time, the speed and mute. |
 | `inspector.tsx`, `key-inspector.tsx`, `typography.tsx`, `fields.tsx` | `editor-inspector` | The key picked on the timeline (its value and easing), or a generator's params. The selected element's timing, text and every prop its schema lists, as fields. Titles and captions get a typography panel laid out as a design tool's: preset, font, weight, size, line height, letter spacing, alignment, italic and decoration, colour, background, stroke and shadow, each showing the value the text has now. A prop written as code in the file shows locked. |
@@ -36,6 +36,15 @@ resizable, tabs, select and a few more), and installs `@uberscene/editor`, `@ube
 
 Each part is its own item, so you can take one: `npx shadcn add https://uberscene.prefixtree.xyz/r/editor-timeline.json`
 gives you the timeline alone.
+
+## Footage on the bars
+
+A video bar shows a strip of its frames at the zoom you are at: the stretch of the file it plays, from its `in` at its
+`speed`, run backwards when it is reversed, so a trim or a slip changes the strip as you drag. An image bar shows its
+picture. A sound, and a clip with sound, shows its waveform under its label, read from the `waveform` that
+`uberscene add` measured, or decoded once in the browser when the manifest has none. Each row draws on one canvas
+behind its bars, for the part in view only, and keeps the pictures it decoded (`createThumbnailer` in
+`@uberscene/player`), so scrolling back decodes nothing.
 
 ## Keys
 
