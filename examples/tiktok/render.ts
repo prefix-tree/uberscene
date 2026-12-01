@@ -57,6 +57,11 @@ interface Film {
      * timeline, each element's line lit while it is on screen. The timeline comes back after each.
      */
     readonly code?: readonly { readonly from: number; readonly to: number }[];
+    /** The film from the top edge (0) instead of under the app's buttons, the pixels left under the timeline, and the
+     * seconds across it (the view scrolls): breakdown.tsx's `filmTop`, `bottom` and `window`. */
+    readonly filmTop?: number;
+    readonly bottom?: number;
+    readonly window?: number;
   };
 }
 
@@ -80,8 +85,10 @@ const FILMS: Record<string, Film> = {
   space: {
     file: "space/video.tsx",
     needs: "pnpm --filter @uberscene/example-space prepare-media",
-    // As the ocean film: the timeline for nine seconds, the film's code until the drop, the timeline to the end.
-    breakdown: { code: [{ from: 8.64, to: 15.36 }] },
+    // As the ocean film: the timeline for nine seconds, the film's code until the drop, the timeline to the end. The
+    // square film fills the top from the edge, and the timeline under it shows six seconds at a time, its lanes thick
+    // and its clips named, as an editor's screen does.
+    breakdown: { code: [{ from: 8.64, to: 15.36 }], filmTop: 0, bottom: 40, window: 6 },
   },
   reel: { file: "interview/reel.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
   cards: { file: "interview/cards.tsx", needs: "bash examples/interview/scripts/prepare.sh" },

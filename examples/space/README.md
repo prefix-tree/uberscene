@@ -1,19 +1,20 @@
-# LIFTOFF, scored twice
+# LIFTOFF, up beside down
 
-Twenty-four seconds of modern launches, 1080x880, on the score's grid (125 BPM, a bar of 1.92 s): the third film the
+Twenty-four seconds of SpaceX launches, 1080x1080, on the score's grid (125 BPM, a bar of 1.92 s), cut as a split
+screen: a launch climbing in the left half while a booster comes home in the right. The third film the
 [sound-breakdown post](../tiktok/breakdown.tsx) shows above its own timeline (`pnpm --filter @uberscene/example-tiktok
-render space`, with `POSTS=breakdown` for that post alone). It is built like [the swell](../ocean): a hook on the
-first frame, a collage, a title over a band, and a drop to full frame. In the post the panel under the film shows the
-timeline for nine seconds, then `video.tsx` until the drop, then the timeline to the end.
+render space`, with `POSTS=breakdown` for that post alone). In that post the square film fills the top from its edge,
+and the timeline under it scrolls six seconds at a time, so its clips are wide enough to name; the panel shows
+`video.tsx` from nine seconds until the drop.
 
 | Beats (s) | Picture | Sound |
 |---|---|---|
-| 0–1 (0–0.5) | a Falcon Heavy lighting at sunrise, full frame | the score's hook from the first note |
-| 1–8 (0.5–3.8) | six tall strips slide in, one every half beat | a whoosh on each (`align="onset"`) |
-| 8–10 (3.8–4.8) | the collage closes into a thin band, then black | |
-| 10–12 (4.8–5.8) | LIFTOFF in engine orange, its letters settling one a sixteenth | a hit on the last letter |
-| 12–32 (5.8–15.4) | launches in a band behind the title, a cut every two beats, the band widening; the title leaves on beat 28 | the build, then a riser or swell; the last beat before the drop is silent |
-| 32–50 (15.4–24) | full frame on the drop: the climb, Starship's booster falling back, the side boosters separating and landing, and the booster caught by the tower last | a boom on the drop, a hit on the catch, to a hard stop on beat 50 |
+| 0–8 (0–3.8) | up \| down: the left half rises in from below, the Falcon Heavy lighting; the right half drops in from above on beat 1, a booster falling back; both cut every two beats, an orange line between | a whoosh on each half's entry (`align="onset"`) |
+| 8–12 (3.8–5.8) | the halves slide apart, out of the frame; LIFTOFF settles in the black between them | a hit on the last letter |
+| 12–31 (5.8–14.9) | the halves come back with the title across them, both cutting every two beats; the title leaves on beat 28, and the halves squeeze into the line | the build, then a riser or swell; the last beat before the drop is silent |
+| 32–40 (15.4–19.2) | the drop: a 2x2 grid, one cell changing on each beat in turn, round the grid with the kick | a boom on the drop |
+| 40–46 (19.2–22.1) | up \| down again: the side boosters separating beside them landing | |
+| 46–50 (22.1–24) | the booster caught by the tower, full frame, to a hard stop on beat 50 | a hit on the catch |
 
 ## Two scores
 

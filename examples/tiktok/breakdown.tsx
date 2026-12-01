@@ -65,6 +65,14 @@ export const schema = z.object({
       }),
     )
     .default([]),
+  /** Where the film starts, in pixels from the top, when there is no heading: under the app's buttons by default; 0
+   * draws it from the top edge, as an editor's screen recording does. */
+  filmTop: z.number().default(140),
+  /** Pixels left free under the timeline (the app's caption). */
+  bottom: z.number().default(120),
+  /** Seconds of the film across the timeline: left out, the whole film; with it, the view scrolls with the playhead and
+   * its clips are wide enough to read. */
+  window: z.number().positive().optional(),
   /** A heading above the film, and a line under it; left empty, no heading, and the film moves up. */
   title: z.string().default(""),
   subtitle: z.string().default(""),
@@ -78,6 +86,8 @@ export const defaults: z.infer<typeof schema> = {
   lanes: [],
   markers: [],
   pages: [],
+  filmTop: 140,
+  bottom: 120,
   title: "",
   subtitle: "",
 };
@@ -87,7 +97,6 @@ const H = 1920;
 /** The heading, when there is one, then the film, then the timeline. Without a heading the film starts under the
  * band the app's own buttons take at the top. */
 const FILM_TOP_UNDER_HEADING = 270;
-const FILM_TOP_ALONE = 140;
 const GAP = 24;
 /** How long a page of code takes to fade in over the timeline. */
 const FADE_IN = 0.15;
@@ -130,10 +139,11 @@ function CodePage(props: { page: Page; top: number; height: number; length: numb
 }
 
 export default function Breakdown(props: z.infer<typeof schema>) {
-  const { film, width, height, length, lanes, markers, pages, title, subtitle } = props;
+  const { film, width, height, length, lanes, markers, pages, filmTop, bottom, window, title, subtitle } = props;
   const filmH = Math.round((W * height) / width);
-  const FILM_TOP = title ? FILM_TOP_UNDER_HEADING : FILM_TOP_ALONE;
+  const FILM_TOP = title ? FILM_TOP_UNDER_HEADING : filmTop;
   const timelineTop = FILM_TOP + filmH + GAP;
+  const panelH = H - timelineTop - bottom;
   return (
     <Composition fps={30} width={W} height={H} background={{ type: "color", color: "#000000" }}>
       {title ? (
@@ -179,8 +189,10 @@ export default function Breakdown(props: z.infer<typeof schema>) {
           markers={markers}
           box={{ x: 24, y: timelineTop }}
           width={W - 48}
-          height={H - timelineTop - 120}
-          ruler={false}
+          height={panelH}
+          {...(window !== undefined ? { window } : {})}
+          // A scrolling view numbers its seconds, as an editor's ruler does; the whole film needs no numbers.
+          ruler={window !== undefined}
           ground
         />
       </Track>
@@ -188,7 +200,7 @@ export default function Breakdown(props: z.infer<typeof schema>) {
         <Track id="code" layout="free">
           {pages.map((page, i) => (
             <Layer key={`code-${i}`} id={`code-${i + 1}`} start={page.from} duration={page.to - page.from} ground>
-              <CodePage page={page} top={timelineTop} height={H - timelineTop - 120} length={length} />
+              <CodePage page={page} top={timelineTop} height={panelH} length={length} />
             </Layer>
           ))}
         </Track>
