@@ -6,6 +6,7 @@ import { frameStartSeconds, nearestFrame } from "@uberscene/kit/schema";
 import { useCompositionTime, usePlayer } from "@uberscene/player";
 import { affordances, type ElementRow, trimValue } from "@uberscene/sdk";
 
+import { KeyLanes } from "./key-lanes";
 import { useRows } from "./use-rows";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
@@ -37,7 +38,8 @@ const EDGE = 6;
 
 /**
  * A row per track and a bar per element. Click a bar to select it and seek to it; drag it to move it; drag either end
- * to trim it. Each drag is one undoable edit, run when the pointer is let go.
+ * to trim it. Under the selected element, a lane per keyed value (`KeyLanes`). Each drag is one undoable edit, run
+ * when the pointer is let go.
  */
 export function Timeline({ className }: { className?: string }) {
   const { state } = useEditor();
@@ -206,6 +208,9 @@ export function Timeline({ className }: { className?: string }) {
                   );
                 })}
               </div>
+              {selected && rows.some((row) => row.id === selected) && (
+                <KeyLanes id={selected} zoom={zoom} width={width} />
+              )}
             </div>
           ))}
         </div>

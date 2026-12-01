@@ -10,6 +10,7 @@ import { Layers } from "./layers";
 import { Source } from "./source";
 import { Timeline } from "./timeline";
 import { Transport } from "./transport";
+import { useKeySelection } from "./use-key-selection";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -94,14 +95,16 @@ export function VideoEditor({
 }
 
 /**
- * Space plays and pauses; Cmd/Ctrl+Z undoes and Shift+Cmd/Ctrl+Z redoes; Delete removes the selection; the arrows
- * move it by a frame, or a second with Shift. Keys typed into a field are left to the field.
+ * Space plays and pauses; Cmd/Ctrl+Z undoes and Shift+Cmd/Ctrl+Z redoes; Delete removes the key picked on the
+ * timeline, or else the selection; the arrows move it by a frame, or a second with Shift. Keys typed into a field are
+ * left to the field.
  */
 function Shortcuts() {
   const core = usePlayer();
   const { state } = useEditor();
   const [selected, select] = useSelection();
   const edit = useEdit();
+  const [pick, setPick] = useKeySelection();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -121,6 +124,11 @@ function Shortcuts() {
         e.preventDefault();
         if (e.shiftKey) edit.redo();
         else edit.undo();
+      } else if ((e.key === "Delete" || e.key === "Backspace") && pick && "at" in pick && pick.element === selected) {
+        // A key picked on the timeline goes, not its element.
+        e.preventDefault();
+        const result = edit.execute({ type: "key/remove", params: { id: pick.element, path: pick.path, at: pick.at } });
+        if (result.ok) setPick(null);
       } else if ((e.key === "Delete" || e.key === "Backspace") && item) {
         e.preventDefault();
         const result = edit.execute({ type: "element/remove", params: { id: item.id } });
@@ -137,6 +145,6 @@ function Shortcuts() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [core, state, selected, select, edit]);
+  }, [core, state, selected, select, edit, pick, setPick]);
   return null;
 }
