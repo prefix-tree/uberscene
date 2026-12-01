@@ -20,7 +20,8 @@
         "https://uberscene.prefixtree.xyz/r/editor-transport.json",
         "https://uberscene.prefixtree.xyz/r/editor-inspector.json",
         "https://uberscene.prefixtree.xyz/r/editor-timeline.json",
-        "https://uberscene.prefixtree.xyz/r/editor-source.json"
+        "https://uberscene.prefixtree.xyz/r/editor-source.json",
+        "https://uberscene.prefixtree.xyz/r/editor-handles.json"
       ],
       "files": [
         {
@@ -216,6 +217,44 @@
           "path": "registry/editor/use-source.ts",
           "type": "registry:hook",
           "target": "components/editor/use-source.ts"
+        }
+      ]
+    },
+    {
+      "name": "editor-handles",
+      "type": "registry:component",
+      "title": "Handles",
+      "description": "A frame over the selected overlay on the picture: drag inside to move it, a corner to scale it, the grip above to turn it. Each drag is one undoable edit; with auto-key on, or on a value that has keys, it writes a key at the playhead.",
+      "dependencies": [
+        "@uberscene/editor@0.6.1",
+        "@uberscene/kit@0.6.1",
+        "@uberscene/player@0.6.1",
+        "@uberscene/sdk@0.6.1",
+        "lucide-react@^1.77.0"
+      ],
+      "registryDependencies": [
+        "toggle"
+      ],
+      "files": [
+        {
+          "path": "registry/editor/handles.tsx",
+          "type": "registry:component",
+          "target": "components/editor/handles.tsx"
+        },
+        {
+          "path": "registry/editor/handles-math.ts",
+          "type": "registry:lib",
+          "target": "components/editor/handles-math.ts"
+        },
+        {
+          "path": "registry/editor/use-auto-key.ts",
+          "type": "registry:hook",
+          "target": "components/editor/use-auto-key.ts"
+        },
+        {
+          "path": "registry/editor/keys.ts",
+          "type": "registry:lib",
+          "target": "components/editor/keys.ts"
         }
       ]
     }
