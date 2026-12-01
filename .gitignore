@@ -3,6 +3,7 @@ dist/
 coverage/
 *.tsbuildinfo
 packages/player/e2e/app/public/
+packages/editor/app/public/media/
 packages/player/test-results/
 packages/player/playwright-report/
 test-results/
