@@ -26,16 +26,32 @@ resizable, tabs, select and a few more), and installs `@uberscene/editor`, `@ube
 | File | Part | What it does |
 |---|---|---|
 | `editor.tsx` | `editor` | The whole editor: layers, the picture and its transport, the inspector, then the timeline and the file in tabs. Keyboard shortcuts. |
-| `timeline.tsx` | `editor-timeline` | A row per track and a bar per element. Click to select, drag to move, drag an end to trim. Each drag is one undoable edit. |
+| `timeline.tsx`, `key-lanes.tsx` | `editor-timeline` | A row per track and a bar per element. Click to select, drag to move, drag an end to trim. Under the selected element, a lane per keyed value with a diamond per key, and a marked lane for a value a generator moves (see [Keys](#keys)). Each drag is one undoable edit. |
 | `layers.tsx` | `editor-layers` | Every element, grouped by track. A click selects it. |
 | `transport.tsx` | `editor-transport` | Play and pause, a scrubber, the time, the speed and mute. |
-| `inspector.tsx`, `typography.tsx`, `fields.tsx` | `editor-inspector` | The selected element's timing, text and every prop its schema lists, as fields. Titles and captions get a typography panel laid out as a design tool's: preset, font, weight, size, line height, letter spacing, alignment, italic and decoration, colour, background, stroke and shadow, each showing the value the text has now. A prop written as code in the file shows locked. |
+| `inspector.tsx`, `key-inspector.tsx`, `typography.tsx`, `fields.tsx` | `editor-inspector` | The key picked on the timeline (its value and easing), or a generator's params. The selected element's timing, text and every prop its schema lists, as fields. Titles and captions get a typography panel laid out as a design tool's: preset, font, weight, size, line height, letter spacing, alignment, italic and decoration, colour, background, stroke and shadow, each showing the value the text has now. A prop written as code in the file shows locked. |
 | `source.tsx` | `editor-source` | The file with every edit written in, the changed lines marked, to copy or download. |
 
 <img src="/readme/editor-typography.webp" width="360" alt="The typography panel: preset h1, Space Grotesk, Bold 700 at 96, line height 1.05, letter spacing 6, centred, italic, colour #ffcf5a">
 
 Each part is its own item, so you can take one: `npx shadcn add https://uberscene.prefixtree.xyz/r/editor-timeline.json`
 gives you the timeline alone.
+
+## Keys
+
+Select an element and its keys show under its bar, one lane per value that has them (`transform.opacity`, `box.x`,
+`effects.0.radius`).
+
+- **Pick** a diamond to see its value and the easing into it in the inspector, and change either.
+- **Drag** a diamond to move the key. It lands on a frame.
+- **+** on a lane adds a key at the playhead, holding the value the picture shows there, so nothing moves until you
+  change it.
+- **Key a value**, under the lanes, starts a lane on a value that has no keys yet, from what the file writes.
+- **Delete** removes the picked key, not the element.
+
+A value a generator moves (a wiggle, a drift, a loop) shows as a dashed lane. Pick it to edit the generator's
+params, or to remove it, which leaves the value it was added to. Each of these is one undoable edit, written into the
+file.
 
 ## Put it in a page
 
