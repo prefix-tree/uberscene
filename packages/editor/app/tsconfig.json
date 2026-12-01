@@ -11,6 +11,7 @@
       "@uberscene/kit/schema": ["../../kit/src/schema.ts"],
       "@uberscene/sdk/resolver": ["../../sdk/src/resolver.ts"],
       "@uberscene/sdk": ["../../sdk/src/index.ts"],
+      "@uberscene/player/engine": ["../../player/src/engine.ts"],
       "@uberscene/player": ["../../player/src/index.ts"],
       "@uberscene/editor": ["../src/index.ts"]
     }
