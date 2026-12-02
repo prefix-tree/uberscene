@@ -18,6 +18,7 @@ import {
   MASK_NOT_RENDERED,
   MASKED_KINDS,
   NOT_RENDERED,
+  OVERLAY_ON_CANVAS,
   RENDERED_VALUES,
   TRANSITION_FAMILIES,
   TRANSITIONS,
@@ -719,6 +720,7 @@ function renderingPage(): string {
   lines.push(
     `- A \`<Mask>\` on an element other than ${on([...MASKED_KINDS])} ${why(MASK_NOT_RENDERED.kind)}; a second \`<Mask>\` ${why(MASK_NOT_RENDERED.second)}.`,
   );
+  lines.push(`- ${OVERLAY_ON_CANVAS}`);
   lines.push(
     "",
     "## Accepted but not rendered",

@@ -15,6 +15,11 @@ export interface CompositorDeps {
   /** The textures effect params name (a LUT, an image); without it such effects draw nothing. */
   readonly textures?: ShaderTextures | undefined;
   readonly resolveNested?: ResolveNested | undefined;
+  /**
+   * The pictures of the overlays drawn into the canvas, by id, as the DOM layer last drew them (`PaintInputs.overlays`).
+   * Read at each paint. A nested composition has none: its overlays are drawn as DOM inside the element that places it.
+   */
+  readonly overlays?: ReadonlyMap<string, AnyCanvas> | undefined;
   /** Called after a frame was painted with a new frame index. */
   readonly onFrame?: ((time: number, frame: number) => void) | undefined;
   /** Called once for each error that stopped a frame from being drawn (a frame that failed to decode). */
@@ -232,7 +237,14 @@ export class Compositor {
     if (refs.length > 0 && textures) await textures.load(this.state.manifest, refs);
     if (this.disposed) return;
     if (this.ctx) {
-      const inputs = { frames, mattes, nested: nestedCanvases, ...(textures ? { textures } : {}) };
+      const overlays = this.deps.overlays;
+      const inputs = {
+        frames,
+        mattes,
+        nested: nestedCanvases,
+        ...(textures ? { textures } : {}),
+        ...(overlays ? { overlays } : {}),
+      };
       const count = plan.bands ?? 1;
       let split = count > 1;
       for (let band = 1; band < count; band++) if (!this.upper.has(band)) split = false;
@@ -270,7 +282,7 @@ export class Compositor {
       existing?.compositor.dispose();
       const inner = op.nested.state;
       const canvas = this.deps.createCanvas(inner.composition.width, inner.composition.height);
-      const compositor = new Compositor(inner, { ...this.deps, onFrame: undefined });
+      const compositor = new Compositor(inner, { ...this.deps, onFrame: undefined, overlays: undefined });
       compositor.attach(canvas.getContext("2d") as Ctx2D | null);
       this.nested.set(op.id, { compositor, canvas });
     }

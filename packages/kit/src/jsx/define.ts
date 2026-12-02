@@ -48,7 +48,10 @@ export interface ElementCapabilities {
   readonly freeCode: boolean;
   /** Lasts as long as the video does: its own range says nothing about one frame. */
   readonly spansVideo: boolean;
-  /** Takes a `<Mask>` that is drawn. */
+  /**
+   * Takes a `<Mask>` that is drawn. On an overlay it also means the overlay is drawn into the canvas when it needs to
+   * be (a blend, a mask, a vignette or grain), so the canvas gives it what footage gets.
+   */
   readonly masked: boolean;
   /**
    * How a theme styles it. `look`: `style` is a text look (a preset name, or fields with `preset`). `props`: `style`

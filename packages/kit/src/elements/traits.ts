@@ -28,13 +28,17 @@ export const FOOTAGE_CHILDREN = ["effect", "keyframe", "mask", "speedKey", "free
 /** What everything placed on a track for a stretch of time has. */
 export const ITEM = { timed: true, sequenceRole: "item", placementScope: "track" } as const;
 
-/** An overlay: drawn on the DOM plane over the canvas, holding its effects, keys and a mask. */
+/**
+ * An overlay: drawn on the DOM plane over the canvas, holding its effects, keys and a mask. One with a blend other
+ * than `normal`, a mask or a vignette or grain is drawn into its track's canvas instead (masked), as footage is.
+ */
 const OVERLAY = {
   ...ITEM,
   visual: true,
   childKinds: ["effect", "keyframe", "mask"],
   plane: "dom",
   elementActions: true,
+  masked: true,
 } as const;
 
 /** A kind's row: every trait off, but those in `over`. */

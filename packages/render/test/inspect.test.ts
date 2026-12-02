@@ -67,6 +67,16 @@ describe("describeAt", () => {
     expect(view?.seen[0]).toMatchObject({ kind: "title", text: "The point", progress: 0 });
   });
 
+  it("lists a title drawn into the canvas (a blend) where it lists a plain one, above the footage", async () => {
+    const blended = join(dir, "blended.tsx");
+    writeFileSync(blended, VIDEO.replace("duration={1.5}>The point", 'duration={1.5} blend="multiply">The point'));
+    const { state } = await loadVideo(blended);
+    const { moments } = resolveMoments(state, parseMoments("1"));
+    const view = describeAt(state, moments[0]!);
+    expect(view.seen.map((s) => s.id)).toEqual(["point", "hook"]);
+    expect(view.seen[0]).toMatchObject({ kind: "title", text: "The point", progress: 0 });
+  });
+
   it("says what is heard and at what gain, the word being said and nothing for a silent clip", async () => {
     const [early, later, broll] = await viewAt("0.5,1.5,5");
     // The clip fades in over its first second; the music plays at half volume throughout.

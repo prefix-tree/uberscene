@@ -71,6 +71,8 @@ declare global {
 }
 
 const SETTLE_TIMEOUT_MS = 10_000;
+/** How long a frame waits for the pictures of the overlays drawn into the canvas. */
+const OVERLAY_WAIT_MS = 3_000;
 
 const QUALITY = {
   "very-low": QUALITY_VERY_LOW,
@@ -215,6 +217,12 @@ async function start(): Promise<void> {
       ran = clock.flush();
     });
     if (ran) await settle();
+    // An overlay drawn into the canvas (a blend, a mask) hands its picture over once its DOM has painted, and the canvas
+    // is painted again with it: wait for that picture of this moment, never one left from the frame before. One that
+    // never hands one over (it draws nothing) is not waited for past OVERLAY_WAIT_MS.
+    stage = "overlays";
+    const until = performance.now() + OVERLAY_WAIT_MS;
+    while (!core.overlayPicturesAt(t) && performance.now() < until) await tick();
     stage = "paint";
     await painted(cap);
     // A face is fetched only when layout first sets text in it, which can be this paint: `settle` looked before the
@@ -374,19 +382,26 @@ async function start(): Promise<void> {
         try {
           // drawElementImage draws only into the canvas that holds the element, so the capture canvas measures.
           await painted(cap);
-          ctx.clearRect(0, 0, width, height);
+          // An overlay drawn into the player's canvas (a blend, a mask) lives in a box of its own, which shows
+          // nothing: that box is the canvas that holds it, so it draws it alone, as the capture canvas would.
+          const own = el.closest<HTMLCanvasElement>("canvas[data-on-canvas]");
+          const into = (own?.getContext("2d") as typeof ctx | null) ?? ctx;
+          const drawn = own && into !== ctx ? (own.firstElementChild ?? root) : root;
+          into.clearRect(0, 0, width, height);
           // An overlay that paints nothing just now (captions between two lines, an empty layer) leaves the browser
           // with no picture of the page to draw, and it says so by throwing. Nothing painted is no ink.
           try {
-            ctx.drawElementImage(root, 0, 0);
+            into.drawElementImage(drawn, 0, 0);
           } catch (e) {
             if (!(e instanceof DOMException) || e.name !== "InvalidStateError") throw e;
           }
+          const pixels = into.getImageData(0, 0, width, height).data;
+          if (into !== ctx) into.clearRect(0, 0, width, height);
           const r = el.getBoundingClientRect();
           const o = root.getBoundingClientRect();
           const k = width / o.width;
           const box = { x: (r.left - o.left) * k, y: (r.top - o.top) * k, w: r.width * k, h: r.height * k };
-          const seen = inkOf(ctx.getImageData(0, 0, width, height).data, width, height);
+          const seen = inkOf(pixels, width, height);
           return seen ? pastEdges(seen, box, width, height) : offFrame(box, width, height);
         } finally {
           el.style.visibility = before;
@@ -465,12 +480,16 @@ async function start(): Promise<void> {
             : null;
           const before = target?.style.visibility ?? "";
           if (target) target.style.visibility = "hidden";
+          // One drawn into the canvas (a blend, a mask) is painted there, whatever its DOM shows.
+          const hidden = cell.without?.overlay;
+          if (hidden) await core.hideOverlay(hidden, true);
           try {
             // Measured first: measuring draws each thing alone into the capture canvas, so the frame is drawn after.
             if (r.zone) keptBounds[i] = await api.bounds(cell.t, { parts: true });
             await frame(cell.t);
           } finally {
             if (target) target.style.visibility = before;
+            if (hidden) await core.hideOverlay(hidden, false);
           }
           g.fillStyle = TILE_GROUND;
           g.fillRect(0, 0, tile.width, tile.height);

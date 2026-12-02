@@ -4,13 +4,17 @@
  * reports, so a file that checks clean renders as written.
  */
 import type { Kind } from "../elements";
-import { isDomOverlay, KINDS, kindsWhere } from "./capabilities";
+import { kindsWhere } from "./capabilities";
 
 /** Masks render on these kinds, one per element. */
 export const MASKED_KINDS = kindsWhere((kind) => kind.masked);
 
-/** The kinds drawn on the player's DOM overlay plane, over the canvas (a Motion or Three element is a layer). */
-const OVERLAY_KINDS = KINDS.filter(isDomOverlay);
+/**
+ * How an overlay with a blend, a mask, a vignette or grain is drawn, and where it is not: said once in the rendering
+ * reference.
+ */
+export const OVERLAY_ON_CANVAS =
+  "An overlay with a `blend` other than `normal`, a `<Mask>`, a `vignette` or `grain` is drawn into the canvas of its track, as footage is; a browser without HTML-in-Canvas (Chrome before 157, or without its CanvasDrawElement feature) draws it as a plain overlay, unblended, unmasked and without them, and says so once in the console.";
 
 /** An enum prop where only some values render: a written value outside `values` gets `reason`. */
 export interface RenderedValues {
@@ -21,15 +25,7 @@ export interface RenderedValues {
   readonly reason: string;
 }
 
-export const RENDERED_VALUES: readonly RenderedValues[] = [
-  // shortcut: the player's DOM overlay plane is its own stacking context (scaled, z-indexed), so CSS blends never reach the canvas, in the preview or the export; un-isolate it to drop these rows.
-  ...OVERLAY_KINDS.map((kind) => ({
-    kind,
-    prop: "blend",
-    values: ["normal"],
-    reason: "is drawn unblended over the footage, in the preview and the export",
-  })),
-];
+export const RENDERED_VALUES: readonly RenderedValues[] = [];
 
 /**
  * Accepted but not rendered, on elements of `kind`. No `prop` is the
@@ -66,21 +62,11 @@ export interface EffectNotRendered {
   readonly reason: string;
 }
 
-export const EFFECTS_NOT_RENDERED: readonly EffectNotRendered[] = [
-  // shortcut: vignette and grain are painted on the canvas (painter.ts paintPost); an overlay's effects run in the DOM
-  // plane or HTML-in-Canvas, which has no pass for them yet. Drop these when an overlay draws them.
-  ...OVERLAY_KINDS.flatMap((kind) =>
-    (["vignette", "grain"] as const).map((type) => ({
-      kind,
-      type,
-      reason: "is not drawn on an overlay yet: put it on the clip, or on an <Adjustment> to cover everything beneath",
-    })),
-  ),
-];
+export const EFFECTS_NOT_RENDERED: readonly EffectNotRendered[] = [];
 
 export const MASK_NOT_RENDERED = {
   /** On a kind outside MASKED_KINDS. */
-  kind: "is ignored: masks render on clips and nested sequences only, the element shows unmasked",
+  kind: "is ignored: masks render on footage and overlays only, the element shows unmasked",
   second: "is ignored: only the first <Mask> on an element renders",
 } as const;
 

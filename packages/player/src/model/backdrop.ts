@@ -2,7 +2,9 @@ import { capabilitiesOf, isDomOverlay, KINDS, type Kind, onOverlayPlane } from "
 import type { Placement, ResolvedState } from "@uberscene/sdk/resolver";
 
 import { sceneOf } from "../elements";
+import { childrenOf } from "../overlays/size";
 import type { ResolveNested } from "./frame-plan";
+import { drawnOnCanvas } from "./overlay-ops";
 
 /** Kinds the overlay plane draws (as DOM, in the preview and the export) rather than the canvas. */
 export const OVERLAY_KINDS: ReadonlySet<Kind> = new Set(KINDS.filter(onOverlayPlane));
@@ -11,6 +13,14 @@ export const OVERLAY_KINDS: ReadonlySet<Kind> = new Set(KINDS.filter(onOverlayPl
 const isFootage = (kind: Kind | undefined): boolean => kind !== undefined && capabilitiesOf(kind).footage;
 /** Whether a kind is drawn as DOM alone, over the canvas. */
 const isOverlay = (kind: Kind | undefined): boolean => kind !== undefined && isDomOverlay(kind);
+/** Whether an overlay is painted on its track's canvas, as footage is (`drawnOnCanvas`). */
+const onCanvas = (state: ResolvedState, p: Placement | undefined): boolean =>
+  p !== undefined && drawnOnCanvas(p, childrenOf(state, p));
+/** Whether an item paints on the canvas of its track: footage, or an overlay drawn into the canvas. */
+const paintsCanvas = (state: ResolvedState, id: string): boolean => {
+  const p = state.items.get(id);
+  return isFootage(p?.kind) || onCanvas(state, p);
+};
 
 const memo = new WeakMap<ResolvedState, ReadonlySet<string>>();
 
@@ -25,9 +35,9 @@ const memo = new WeakMap<ResolvedState, ReadonlySet<string>>();
 export function backdropTracks(state: ResolvedState): ReadonlySet<string> {
   const hit = memo.get(state);
   if (hit) return hit;
-  const footage = state.tracks.filter((t) => !t.hidden && t.items.some((id) => isFootage(state.items.get(id)?.kind)));
+  const footage = state.tracks.filter((t) => !t.hidden && t.items.some((id) => paintsCanvas(state, id)));
   const lowest = footage.length ? Math.min(...footage.map((t) => t.order)) : -1;
-  const drawn = (id: string) => isOverlay(state.items.get(id)?.kind);
+  const drawn = (id: string) => isOverlay(state.items.get(id)?.kind) && !onCanvas(state, state.items.get(id));
   const below = state.tracks.filter((t) => t.order < lowest && !t.hidden && t.items.some(drawn));
   const set: ReadonlySet<string> = new Set(below.map((t) => t.id));
   memo.set(state, set);
@@ -84,7 +94,8 @@ function drawsOverlay(p: Placement | undefined, resolveNested: ResolveNested | u
  * overlays are DOM, so a file that puts an overlay track between two footage tracks (a card under a cut-out
  * speaker) needs a second canvas above the card: each run of footage tracks is a band with a canvas of its own,
  * and the overlays between two bands sit between their canvases. A file with its footage in one run has one band,
- * and draws as it always did.
+ * and draws as it always did. An overlay drawn into the canvas (a blended or masked title, `drawnOnCanvas`) is
+ * canvas content of its track, as footage is: it paints in its track's band, and does not split the bands.
  *
  * With `resolveNested`, an element that places a scene with overlays in it (a nested sequence) counts as an overlay
  * too, above its own footage: its scene's overlays are drawn over its picture, so footage on a higher track starts a
@@ -104,14 +115,16 @@ export function trackBands(state: ResolvedState, resolveNested?: ResolveNested):
   if (hit) return hit;
   const bandOf = new Map<string, number>();
   const slotOf = new Map<string, number>();
-  const kindOf = (id: string) => state.items.get(id)?.kind;
   let band = 0;
   let footageSeen = false;
   let overlaySinceFootage = false;
   for (const track of [...state.tracks].sort((a, b) => a.order - b.order)) {
     if (track.hidden) continue;
-    const hasFootage = track.items.some((id) => isFootage(kindOf(id)));
-    const hasOverlay = track.items.some((id) => drawsOverlay(state.items.get(id), resolveNested));
+    const hasFootage = track.items.some((id) => paintsCanvas(state, id));
+    const drawnOn = track.items.some((id) => onCanvas(state, state.items.get(id)));
+    const hasOverlay = track.items.some(
+      (id) => drawsOverlay(state.items.get(id), resolveNested) && !onCanvas(state, state.items.get(id)),
+    );
     if (hasFootage) {
       // Footage above an overlay that is itself above footage: a new canvas, over that overlay.
       if (footageSeen && overlaySinceFootage) band++;
@@ -119,11 +132,10 @@ export function trackBands(state: ResolvedState, resolveNested?: ResolveNested):
       overlaySinceFootage = false;
     }
     bandOf.set(track.id, band);
-    // A track with both: its overlays are above its own footage.
-    if (hasOverlay) {
-      slotOf.set(track.id, footageSeen ? band : -1);
-      if (footageSeen) overlaySinceFootage = true;
-    }
+    // A track with both: its overlays are above its own footage. An overlay drawn into the canvas keeps its DOM
+    // (hidden, or shown where the browser cannot draw it into the canvas) above its band, and splits nothing.
+    if (hasOverlay || drawnOn) slotOf.set(track.id, footageSeen ? band : -1);
+    if (hasOverlay && footageSeen) overlaySinceFootage = true;
   }
   // With no footage there is nothing to be beneath: every overlay is above the one canvas, as `backdropTracks` has it.
   if (!footageSeen) for (const id of slotOf.keys()) slotOf.set(id, 0);
