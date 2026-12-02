@@ -1,10 +1,10 @@
-composition composition 30/1 frames 448
-band clip 0-448 source 13-461 x1
-band.effects.0 effect 0-448
-band.effects.1 effect 0-448
-band.effects.2 effect 0-448
-band.effects.3 effect 0-448
-title layer 0-448
+composition composition 30/1 frames 718
+band clip 0-718 source 13-731 x1
+band.effects.0 effect 0-718
+band.effects.1 effect 0-718
+band.effects.2 effect 0-718
+band.effects.3 effect 0-718
+title layer 0-718
 phrase-1 layer 0-35
 phrase-5 layer 35-51
 phrase-9 layer 65-84
@@ -22,9 +22,20 @@ phrase-41 layer 327-371
 phrase-46 layer 371-391
 phrase-50 layer 391-409
 phrase-53 layer 409-448
-lofi audio 0-448 source 0-448 x1
-picture track 0-448
-headline track 0-448
-captions track 0-448
-music track 0-448
-composition composition 0-448
+phrase-57 layer 448-470
+phrase-64 layer 507-534
+phrase-68 layer 534-546
+phrase-70 layer 546-565
+phrase-73 layer 565-584
+phrase-76 layer 584-609
+phrase-80 layer 609-630
+phrase-83 layer 630-669
+phrase-89 layer 669-684
+phrase-93 layer 684-703
+phrase-95 layer 703-718
+lofi audio 0-718 source 0-718 x1
+picture track 0-718
+headline track 0-718
+captions track 0-718
+music track 0-718
+composition composition 0-718

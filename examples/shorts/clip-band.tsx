@@ -23,7 +23,7 @@ interface Phrase {
 const SHOW = {
   src: "asset:hundred-videos",
   from: 1,
-  to: 56,
+  to: 97,
   headline: "MrBeast on",
   highlight: "Making 100 Videos",
   phrases: [
@@ -44,6 +44,17 @@ const SHOW = {
     { text: "is the tricky one", from: 46, to: 49, big: false },
     { text: "how do you", from: 50, to: 52, big: true },
     { text: "improve something each time", from: 53, to: 56, big: false },
+    { text: "the second one", from: 57, to: 59, big: false },
+    { text: "put more effort into", from: 64, to: 67, big: false },
+    { text: "the script", from: 68, to: 69, big: true },
+    { text: "the third one", from: 70, to: 72, big: false },
+    { text: "try to learn", from: 73, to: 75, big: false },
+    { text: "a new editing trick", from: 76, to: 79, big: true },
+    { text: "the fourth one", from: 80, to: 82, big: false },
+    { text: "try to figure out a way", from: 83, to: 88, big: false },
+    { text: "that you can have", from: 89, to: 92, big: false },
+    { text: "better inflections", from: 93, to: 94, big: true },
+    { text: "in your voice", from: 95, to: 97, big: false },
   ] satisfies readonly Phrase[],
 } as const;
 
