@@ -444,7 +444,7 @@ export interface MarkerActions {
 export interface MaskActions {
   /** Adds a mask to the visual element `parentId`. */
   "mask/create": { id: Id; parentId: Id; props: Props };
-  /** Sets literal props on a mask. */
+  /** Sets literal props on a mask: its `shape`, `mode` (add, subtract or intersect), `feather`, `inverted` or `opacity`. */
   "mask/update": { id: Id; props: Props };
   /** Deletes a mask. */
   "mask/remove": { id: Id };
