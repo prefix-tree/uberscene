@@ -8,7 +8,7 @@
 
 import { z } from "zod";
 
-import { Clip, Composition, Layer, Track, useLayer } from "@uberscene/kit";
+import { Audio, Clip, Composition, Layer, Track, useLayer } from "@uberscene/kit";
 
 import { ChatReveal } from "./blocks/chat-reveal";
 import { END, PARTS, MOVE as REFRAME } from "./hundred-videos-framing";
@@ -26,6 +26,8 @@ export const schema = z.object({
   prompt: z.boolean(),
   /** The edit's parts as a timeline at the bottom, with a playhead. */
   timeline: z.boolean(),
+  /** A quiet lo-fi loop under the voice (`score-lofi.ts`). */
+  music: z.boolean(),
 });
 export const defaults: z.infer<typeof schema> = {
   before: "Raw video",
@@ -34,7 +36,11 @@ export const defaults: z.infer<typeof schema> = {
   crop: true,
   prompt: true,
   timeline: true,
+  music: true,
 };
+
+/** The loop's level under the voice: about 20 LU under it, heard in the pauses, never over a word. */
+const MUSIC = 0.06;
 
 const FRAME = { width: 1080, height: 1920 };
 const PAPER = "#f3f1ea";
@@ -254,14 +260,14 @@ export default function Video(props: z.infer<typeof schema>) {
           <Card {...props} />
         </Layer>
       </Track>
-      {/* The source, with its sound. */}
+      {/* The source, silent here: the edit carries the same voice, with its sound cues. */}
       <Track id="before">
         <Clip
           id="raw"
           src="asset:hundred-videos"
           in={FROM}
           out={TO}
-          volume={0.9}
+          volume={0}
           box={{ ...middle(BEFORE), origin: "center" }}
           transform={{
             scale: BEFORE.width / SOURCE_FITTED.width,
@@ -303,16 +309,22 @@ export default function Video(props: z.infer<typeof schema>) {
           </Layer>
         </Track>
       ) : null}
-      {/* The edit, silent here: it carries the same sound. In its card, or filling the frame. */}
+      {/* The edit, with its sound: the voice and its cues, a little under full scale so nothing clips. In its card, or filling the frame. */}
       <Track id="after">
         <Clip
           id="edit"
           src="asset:hundred-videos-short"
-          volume={0}
+          volume={0.85}
           box={{ x: keyed(card.x, FRAME.width / 2), y: keyed(card.y, FRAME.height / 2), origin: "center" }}
           transform={{ scale: keyed(EDIT_SCALE, 1), borderRadius: keyed(AFTER.radius / EDIT_SCALE, 0) }}
         />
       </Track>
+      {/* Under the voice: the lo-fi loop, faded in and out, cut to the reel's length. */}
+      {props.music ? (
+        <Track id="music" role="music" layout="free">
+          <Audio id="lofi" src="asset:lofi" start={0} out={T(END)} volume={MUSIC} fade={{ in: 1.5, out: 2.5 }} />
+        </Track>
+      ) : null}
       {/* Over everything, in both views: the edit's parts and where it is in them. Under the phone's caption. */}
       {props.timeline ? (
         <Track id="structure" layout="free">
