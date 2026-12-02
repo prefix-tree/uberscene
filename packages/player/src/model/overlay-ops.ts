@@ -5,7 +5,7 @@
 import { capabilitiesOf, effectEntry, isDomOverlay } from "@uberscene/kit/schema";
 import { hasProp, type Placement, secondsSinceStart } from "@uberscene/sdk/resolver";
 
-import { maskOf } from "../elements/footage/canvas";
+import { masksOf } from "../elements/footage/canvas";
 import { overlayGeometry } from "../overlays/geometry";
 import { overlaySize } from "../overlays/size";
 import { blendOf } from "./blend";
@@ -15,6 +15,9 @@ import type { DrawOp } from "./frame-plan";
 import { frameIndex } from "./time";
 import type { VisibleItem } from "./visible";
 
+/** Whether an overlay has masks asks only which it has, not their values at a time: no keys are read. */
+const NO_ITEMS: ReadonlyMap<string, Placement> = new Map();
+
 /**
  * Whether an overlay is drawn into the canvas: a kind on the DOM plane that takes a mask (`masked`), with a blend
  * other than normal, a `<Mask>`, or a vignette or grain. The same for the whole of its stretch, so its track's band
@@ -23,7 +26,7 @@ import type { VisibleItem } from "./visible";
 export function drawnOnCanvas(p: Placement, children: readonly Placement[]): boolean {
   if (!isDomOverlay(p.kind) || !capabilitiesOf(p.kind).masked) return false;
   if (blendOf(hasProp(p, "blend") ? p.props.blend : undefined) !== "source-over") return true;
-  if (maskOf(children, []) !== undefined) return true;
+  if (masksOf(children, NO_ITEMS, 0).length > 0) return true;
   return children.some(
     (c) => c.kind === "effect" && c.props.enabled !== false && effectEntry(c.props.type)?.draw.kind === "post",
   );
@@ -48,7 +51,7 @@ export function overlayOps(ctx: PlanContext, item: VisibleItem): readonly DrawOp
     warnings.push(
       `"${p.id}" blends with the footage on its own run of tracks only: an overlay track sits between it and the footage beneath`,
     );
-  const mask = maskOf(item.children, warnings);
+  const masks = masksOf(item.children, state.items, rel);
   const post = postEffects(state.items, item.children, frameIndex(t, state.composition.rate), rel);
   return [
     {
@@ -61,7 +64,7 @@ export function overlayOps(ctx: PlanContext, item: VisibleItem): readonly DrawOp
       blend,
       filter: "",
       borderRadius: 0,
-      ...(mask ? { mask } : {}),
+      ...(masks.length > 0 ? { masks } : {}),
       ...(post ? { post } : {}),
     },
   ];
