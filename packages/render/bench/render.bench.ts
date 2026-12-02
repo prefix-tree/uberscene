@@ -123,6 +123,14 @@ const EFFECT_CASES: readonly { readonly key: string; readonly label: string; rea
           { type: "halftone", inks: "cmyk", size: 10 },
           { type: "fractalNoise", octaves: 8, opacity: 0.4 }`,
   },
+  {
+    key: "lens",
+    label:
+      "lens, 5 s 1080p30 (a 24 px bokeh blur of 120 taps in two passes, then a twirl: the heaviest blur and a warp)",
+    effects: `
+          { type: "bokehBlur", radius: 24 },
+          { type: "twirl", angle: 90, radius: 500 }`,
+  },
 ];
 
 /** A size-17 LUT that warms, for the grade case. */

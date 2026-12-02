@@ -9,21 +9,21 @@ A param's name says what kind of value it is, and each kind has one scale:
 | Kind | Scale | Params |
 |---|---|---|
 | strength, mix or share | a fraction, 0 to 1, or -1 to 1 when it goes both ways | `amount`, `opacity`, `softness`, `tolerance`, `tint`, `temperature`, `shadows`, `highlights`, `threshold`, `spill`, `black`, `white`, `smear`, `coverage` (a share of the spacing), `roundness`, `star`, `spread` (of the frame's diagonal) |
-| gain | a multiplier | `intensity`, `scale`, `contrast` |
+| gain | a multiplier | `intensity`, `scale`, `contrast`, `strength` |
 | exponent | a power, 1 changes nothing | `gamma` |
-| distance | pixels of the composition; a blur's `radius`, a shadow's `blur` (and `bevel`'s `size`) is its Gaussian's standard deviation, as CSS `blur()` reads it | `radius`, `blur`, `thickness`, `feather`, `length`, `distance`, `size`, `spacing`, `edge`, `x`, `y` |
+| distance | pixels of the composition; a blur's `radius`, a shadow's `blur` (and `bevel`'s `size`) is its Gaussian's standard deviation, as CSS `blur()` reads it | `radius`, `blur`, `thickness`, `feather`, `length`, `distance`, `size`, `spacing`, `gap`, `amplitude`, `wavelength`, `edge`, `x`, `y` |
 | angle | degrees, clockwise from up | `angle`, `rotation`, `startAngle` |
-| position | fractions of the frame, `[x, y]` from the top left | `center`, `box`, the corners |
+| position | fractions of the frame, `[x, y]` from the top left (one fraction for a line's `position`) | `center`, `box`, the corners, `position` |
 | colour | `"#rgb"` or `"#rrggbb"` | `color`, `dark`, `light`, `ink`, `paper` |
 | exposure | stops | `stops` |
 | duration | seconds | `holdDuration` |
 | rate | per second: pixels for `speed`, changes of the pattern for `evolution` | `speed`, `evolution` |
-| count | a whole number | `sides`, `slats`, `columns`, `rows`, `samples`, `octaves` |
+| count | a whole number | `sides`, `slats`, `columns`, `rows`, `samples`, `octaves`, `levels`, `segments` |
 | seed | a whole number; the same seed draws the same pattern | `seed` |
-| switch | `true` or `false` | `fade`, `inverted`, `outlineOnly`, `pushOut`, `radial` |
+| switch | `true` or `false` | `fade`, `inverted`, `outlineOnly`, `pushOut`, `radial`, `flip`, `grey` |
 | curve | `[input, output]` points, 0 to 1 | `rgb`, `red`, `green`, `blue` |
 | asset | `"asset:<id>"` from the manifest | `src` |
-| choice | a string | `direction`, `curve`, `type`, `blend` |
+| choice | a string | `direction`, `curve`, `type`, `blend`, `axis` |
 
 ## `brightness`
 
@@ -569,6 +569,213 @@ Drawn as a shader.
 | `blend` | "normal" \| "multiply" \| "screen" \| "overlay" \| "softLight" | `"overlay"` | How the noise is blended onto the picture, as a W3C blend mode. |
 | `opacity` | number (0..1) | `0.5` | How much of the blended noise to mix in: 0 leaves the picture as it was, 1 is the full blend. |
 | `seed` | integer (0..∞) | `0` | Picks the pattern; the same seed draws the same noise. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `directionalBlur`
+
+Smears the picture along one direction, as fast motion does. For a radial blur, use `zoomBlur`.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `angle` | number | `90` | The direction of the streaks, in degrees clockwise from up: 90 smears sideways, 0 up and down. |
+| `length` | number (0..1000) | `30` | How long the streaks are, in pixels. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `bokehBlur`
+
+Throws the picture out of focus as a lens does, its highlights blooming into discs.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `radius` | number (0..200) | `12` | How far each point spreads: the radius of the lens's disc, in pixels. |
+| `highlights` | number (0..1) | `0.5` | How much the bright parts bloom into discs: 0 weighs every point alike, 1 the most. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `ripple`
+
+Sends rings out from a point across the picture, as ripples on water.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `amplitude` | number (0..200) | `8` | How far the rings push the picture in and out, in pixels. |
+| `wavelength` | number (2..2000) | `60` | The distance from one ring to the next, in pixels. |
+| `speed` | number (-2000..2000) | `60` | How fast the rings travel outward, in pixels per second; negative moves them inward. |
+| `center` | [number, number] | `[0.5,0.5]` | Where the rings start from, as `[x, y]` fractions of the frame from the top left. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `twirl`
+
+Turns the middle of the picture about a point, less and less toward the edge of its reach.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `angle` | number (-3600..3600) | `120` | How far the picture turns at the centre, in degrees clockwise; negative turns it the other way. |
+| `radius` | number (0..4000) | `300` | How far from the centre the twirl reaches, in pixels. |
+| `center` | [number, number] | `[0.5,0.5]` | The point the picture turns about, as `[x, y]` fractions of the frame from the top left. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `bulge`
+
+Swells the picture around a point, as through a lens, or pinches it inward.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `amount` | number (-1..1) | `0.5` | How much the centre swells: 1 the most, negative pinches it instead, 0 leaves the picture as it was. |
+| `radius` | number (0..4000) | `200` | How far from the centre the bulge reaches, in pixels. |
+| `center` | [number, number] | `[0.5,0.5]` | The middle of the bulge, as `[x, y]` fractions of the frame from the top left. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `waveWarp`
+
+Bends the picture in travelling waves, as a flag or a heat haze.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `amplitude` | number (0..200) | `10` | How far the waves push the picture, in pixels. |
+| `wavelength` | number (2..4000) | `120` | The distance from one wave to the next, in pixels. |
+| `angle` | number | `90` | The direction the waves travel, in degrees clockwise from up: 90 runs them left to right. |
+| `speed` | number (-2000..2000) | `40` | How fast the waves travel, in pixels per second; 0 holds them still. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `displacementMap`
+
+Moves the picture's pixels by the colours of a map image: glass, water or heat.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `src` | string |  | The map, as `"asset:<id>"`: an image in the manifest. Its red moves the picture sideways, its green up and down. |
+| `x` | number (-1000..1000) | `20` | How far full red (right) or no red (left) moves the picture, in pixels. |
+| `y` | number (-1000..1000) | `20` | How far full green (down) or no green (up) moves the picture, in pixels. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `mirror`
+
+Reflects one side of the picture onto the other.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `axis` | "vertical" \| "horizontal" | `"vertical"` | Which way the mirror's line runs: `vertical` reflects left and right, `horizontal` top and bottom. |
+| `position` | number (0..1) | `0.5` | Where the line sits, as a fraction across the frame (down it, for `horizontal`). |
+| `flip` | boolean | `false` | Keep the right (or bottom) side and reflect it, instead of the left (or top). |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `kaleidoscope`
+
+Repeats a wedge of the picture around a point, mirrored, as a kaleidoscope does.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `segments` | integer (1..64) | `6` | How many wedges the circle is cut into; even counts join all the way round, 1 leaves the picture as it was. |
+| `angle` | number | `0` | Where the first wedge starts, in degrees clockwise from up: turning it turns the pattern. |
+| `center` | [number, number] | `[0.5,0.5]` | The middle of the pattern, as `[x, y]` fractions of the frame from the top left. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `posterize`
+
+Cuts each channel's tones into a few flat bands, as a screen print.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `levels` | integer (2..256) | `6` | How many levels each channel keeps, black and full included; 256 leaves the picture as it was. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `emboss`
+
+Lights the picture's brightness as a raised relief, from one side.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `angle` | number | `315` | Where the light comes from, in degrees clockwise from up: 315 is the top left. |
+| `strength` | number (0..10) | `2` | How deep the relief looks, as a multiplier; 0 leaves the picture as it was (unless `grey`). |
+| `distance` | number (0.5..50) | `1.5` | How far apart the brightness is compared, in pixels: wider gives broader, softer edges. |
+| `grey` | boolean | `false` | Show the relief alone on mid-grey, as a stamped metal plate, instead of over the picture's colours. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `findEdges`
+
+Keeps only the picture's outlines, light on black or dark on white.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `strength` | number (0..10) | `1.5` | How bright the edges are drawn, as a multiplier. |
+| `inverted` | boolean | `false` | Draw dark edges on white, as a pencil sketch, instead of light edges on black. |
+| `amount` | number (0..1) | `1` | How much of the result to mix in: 0 leaves the picture as it was, 1 is edges alone. |
+
+[All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
+
+## `tiles`
+
+Lays the picture out as square tiles with grout between them.
+
+### Params
+
+Drawn as a shader.
+
+| param | type | default | description |
+|---|---|---|---|
+| `size` | number (1..400) | `24` | How far apart the tiles are, grout included, in pixels. |
+| `gap` | number (0..100) | `2` | How wide the grout between tiles is, in pixels. |
+| `color` | string | `"#1a1a1a"` | The colour of the grout. |
 
 [All effects and transitions](https://uberscene.prefixtree.xyz/reference/effects/) · [Units](https://uberscene.prefixtree.xyz/reference/effects/#units)
 

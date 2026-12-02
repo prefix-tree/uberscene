@@ -276,6 +276,97 @@ export const EFFECT_DEMOS: Readonly<Record<keyof typeof EFFECTS, EffectDemo>> = 
     params: { blend: "screen", size: 140, contrast: 1.6, evolution: 0.5 },
     animate: [{ param: "opacity", from: 0, to: 0.6 }],
   },
+  directionalBlur: {
+    text: "Smears the picture along one direction, as fast motion does. For a radial blur, use `zoomBlur`.",
+    on: "shot",
+    shot: ESPRESSO,
+    animate: [{ param: "length", from: 0, to: 40 }],
+  },
+  bokehBlur: {
+    text: "Throws the picture out of focus as a lens does, its highlights blooming into discs.",
+    on: "shot",
+    shot: ESPRESSO,
+    params: { highlights: 0.8 },
+    animate: [{ param: "radius", from: 0, to: 16 }],
+  },
+  ripple: {
+    text: "Sends rings out from a point across the picture, as ripples on water.",
+    on: "shot",
+    params: { wavelength: 48, speed: 80 },
+    animate: [{ param: "amplitude", from: 0, to: 6 }],
+  },
+  twirl: {
+    text: "Turns the middle of the picture about a point, less and less toward the edge of its reach.",
+    on: "shot",
+    shot: RED,
+    params: { radius: 220 },
+    animate: [{ param: "angle", from: 0, to: 180 }],
+  },
+  bulge: {
+    text: "Swells the picture around a point, as through a lens, or pinches it inward.",
+    on: "shot",
+    shot: RED,
+    params: { radius: 170 },
+    animate: [{ param: "amount", from: 0, to: 0.7 }],
+  },
+  waveWarp: {
+    text: "Bends the picture in travelling waves, as a flag or a heat haze.",
+    on: "shot",
+    shot: WIDE,
+    params: { wavelength: 90, speed: 60 },
+    animate: [{ param: "amplitude", from: 0, to: 8 }],
+  },
+  displacementMap: {
+    text: "Moves the picture's pixels by the colours of a map image: glass, water or heat.",
+    on: "shot",
+    params: { src: "asset:ripples" },
+    animate: [
+      { param: "x", from: 0, to: 14 },
+      { param: "y", from: 0, to: 14 },
+    ],
+  },
+  mirror: {
+    text: "Reflects one side of the picture onto the other.",
+    on: "shot",
+    shot: WIDE,
+    animate: [{ param: "position", from: 1, to: 0.5 }],
+  },
+  kaleidoscope: {
+    text: "Repeats a wedge of the picture around a point, mirrored, as a kaleidoscope does.",
+    on: "shot",
+    shot: RED,
+    params: { segments: 8 },
+    animate: [{ param: "angle", from: 0, to: 45 }],
+  },
+  posterize: {
+    text: "Cuts each channel's tones into a few flat bands, as a screen print.",
+    on: "shot",
+    shot: RED,
+    animate: [{ param: "levels", from: 64, to: 4 }],
+  },
+  emboss: {
+    text: "Lights the picture's brightness as a raised relief, from one side.",
+    on: "shot",
+    shot: ESPRESSO,
+    params: { distance: 3 },
+    animate: [{ param: "strength", from: 0, to: 6 }],
+  },
+  findEdges: {
+    text: "Keeps only the picture's outlines, light on black or dark on white.",
+    on: "shot",
+    params: { strength: 3 },
+    animate: [{ param: "amount", from: 0, to: 1 }],
+  },
+  tiles: {
+    text: "Lays the picture out as square tiles with grout between them.",
+    on: "shot",
+    shot: RED,
+    params: { color: "#20160f" },
+    animate: [
+      { param: "size", from: 1, to: 24 },
+      { param: "gap", from: 0, to: 3 },
+    ],
+  },
 };
 
 export const TRANSITION_TEXT: Readonly<Record<keyof typeof TRANSITIONS, string>> = {
