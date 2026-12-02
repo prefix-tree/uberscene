@@ -169,7 +169,10 @@ const LISTED_ELEMENTS: Record<ElementGroup, readonly (readonly [element: string,
   ],
   "Effects and colour": [
     ["Adjustment"],
-    ["Mask", "Shows only a shape of its clip, with a feathered edge or inverted."],
+    [
+      "Mask",
+      "Shows only a shape of its element, with a feathered edge or inverted. Several on one element join in file order by their `mode`, and a drawn outline, its feather and its opacity take keys.",
+    ],
   ],
   Structure: [
     ["Nested"],
@@ -717,9 +720,7 @@ function renderingPage(): string {
       : "no value renders; any value";
     lines.push(`- ${code(r.prop)} on ${on(kinds)}: ${only} ${why(r.reason)}.`);
   }
-  lines.push(
-    `- A \`<Mask>\` on an element other than ${on([...MASKED_KINDS])} ${why(MASK_NOT_RENDERED.kind)}; a second \`<Mask>\` ${why(MASK_NOT_RENDERED.second)}.`,
-  );
+  lines.push(`- A \`<Mask>\` on an element other than ${on([...MASKED_KINDS])} ${why(MASK_NOT_RENDERED.kind)}.`);
   lines.push(`- ${OVERLAY_ON_CANVAS}`);
   lines.push(
     "",

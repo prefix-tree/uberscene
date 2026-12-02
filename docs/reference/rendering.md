@@ -10,7 +10,7 @@ The check's `not-rendered` warning reports everything outside these lists, so a 
 
 ## Values that render
 
-- A `<Mask>` on an element other than `<Clip>`, `<Title>`, `<Shape>`, `<Svg>`, `<Sticker>`, `<Nested>`, `<Layer>` is ignored: masks render on footage and overlays only, the element shows unmasked; a second `<Mask>` is ignored: only the first `<Mask>` on an element renders.
+- A `<Mask>` on an element other than `<Clip>`, `<Title>`, `<Shape>`, `<Svg>`, `<Sticker>`, `<Nested>`, `<Layer>` is ignored: masks render on footage and overlays only, the element shows unmasked.
 - An overlay with a `blend` other than `normal`, a `<Mask>`, a `vignette` or `grain` is drawn into the canvas of its track, as footage is; a browser without HTML-in-Canvas (Chrome before 157, or without its CanvasDrawElement feature) draws it as a plain overlay, unblended, unmasked and without them, and says so once in the console.
 
 ## Accepted but not rendered

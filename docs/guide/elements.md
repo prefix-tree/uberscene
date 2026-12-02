@@ -141,6 +141,10 @@ Children are written inside the element. They are things with a time and a shape
 | `<Mask>` | Shows only a shape of the element. | Clips, nested sequences and overlays (titles, shapes, SVG, stickers, layers) |
 | `<Caption>` | One line of captions, written by hand. | Captions |
 
+An element may hold several `<Mask>`es: they join in file order by their `mode` (`add`, `subtract`, `intersect`), from
+nothing when the first adds and from the whole element when it subtracts or intersects, and
+a drawn outline, its feather and its opacity take keys ([Masks that move](./animation#masks)).
+
 A title's text and a layer's React are children too. The [capabilities table](/reference/elements/#capabilities)
 lists exactly which children each element takes.
 

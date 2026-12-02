@@ -536,7 +536,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit/schema`
 
-442 exports.
+443 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -758,9 +758,10 @@ Every name each entry exports, read from the code. The sections above explain th
 | `MarkProps` | type |  |
 | `markSchema` | const | How a marked stretch of a title's text differs from the rest. |
 | `Mask` | const | The `<Mask>` element ([reference](/reference/elements/mask)). |
+| `MASK_MODES` | const | How a mask joins the masks before it on its element, in file order. |
 | `MASK_NOT_RENDERED` | const |  |
 | `MASK_TYPES` | const |  |
-| `MASKED_KINDS` | const | Masks render on these kinds, one per element. |
+| `MASKED_KINDS` | const | Masks render on these kinds, as many on one element as it holds, joined by their `mode` in file order. |
 | `MaskProps` | interface | The props of a `<Mask>`, as its schema parses them. |
 | `MAX_SECONDS` | const | The longest time ticks hold exactly as a JavaScript number. |
 | `maxTicks` | const | The later of two times, or the longer of two lengths. |

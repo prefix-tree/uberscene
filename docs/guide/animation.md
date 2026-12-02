@@ -70,6 +70,7 @@ The title fades in over its first 0.4 seconds, fast at first and slowing down at
 | `speed` | A clip's playback rate. |
 | Every param of every effect | A blur that clears, a LUT that comes in. |
 | A shape's `width`, `height`, `fill`, `points`, `stroke.color`, `stroke.thickness`, `stroke.dashOffset` | Its size, colour, outline and corners. See [Shapes that change](#shapes). |
+| A mask's `path.points`, `feather`, `opacity` | Its drawn outline, its soft edge, how much it lets through. See [Masks that move](#masks). |
 
 Anything else is a constant: a font, a title's colour, a fit.
 
@@ -115,6 +116,28 @@ A point with no handles is a corner. A `path` is open unless it has `closed`; a 
 Keys on a curve move its handles with its points, so a circle written as four curved points can become any other
 four-point shape. Give every key the same number of points: `uberscene lint` warns when two keys differ, since the
 shape then jumps at the key instead of morphing.
+
+### Masks that move {#masks}
+
+A [`<Mask>`](/reference/elements/mask) takes keys on its drawn outline, its `feather` and its `opacity`. The outline's
+keys go on `points` inside `path`, a list of point lists as a shape's `points` takes, and move point by point and handle
+by handle when two keys have as many points; `closed` stays one value. `feather` and `opacity` take keys and
+generators. A `shape` (a rect, an ellipse or a polygon) stays as written: draw the outline to move it.
+
+```tsx
+<Clip id="pour" src="asset:redCup" in={30} out={33}>
+  <Mask id="opening" type="drawn"
+    path={{ points: [{ at: 0, value: slot, easing: "easeInOut" }, { at: 2.5, value: wide }], closed: true }}
+    opacity={[{ at: 0, value: 0.3 }, { at: 1, value: 1 }]} />
+</Clip>
+```
+
+An element may hold several masks. They join in file order, each by its `mode`: `add` (the default) shows what it
+covers as well, `subtract` hides what it covers, `intersect` keeps only where it and the masks before it both show.
+The area starts empty when the first mask adds, and whole when it subtracts or intersects, as in After Effects: one
+`subtract` mask cuts a hole, and one `intersect` mask shows its region as an `add` mask would. Each mask is
+`inverted`, softened and faded on its own before it joins. A `shape` is in fractions of the element's box; a drawn
+`path` is in its pixels.
 
 ### Easing
 
