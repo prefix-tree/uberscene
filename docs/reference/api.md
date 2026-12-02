@@ -536,7 +536,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit/schema`
 
-438 exports.
+441 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -747,6 +747,9 @@ Every name each entry exports, read from the code. The sections above explain th
 | `layerFramesPending` | function | How many holds are open. |
 | `LayerProps` | type | A layer's props. |
 | `Link` | interface | A value read from another element's. |
+| `LOOP_DIRECTIONS` | const | Which way a loop plays its keys, in CSS's words (`animation-direction`). |
+| `LOOP_MODE_MOVED` | const | What a schema says of a loop written with the `mode` it took before `direction`. |
+| `LoopDirection` | type | One of the four ways a loop plays its keys (`LOOP_DIRECTIONS`). |
 | `MAIN_TRACK_ID` | const | The id of the track made of the clips written straight in a `<Composition>`. |
 | `MAIN_TRACK_KINDS` | const | What may be written straight in a `<Composition>` to make its main track. |
 | `Marker` | const | The `<Marker>` element ([reference](/reference/elements/marker)). |
@@ -1293,7 +1296,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk/resolver`
 
-143 exports.
+152 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1302,6 +1305,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `AssetManifest` | interface | What the ingest service knows about an asset. |
 | `assetPlay` | function | The play of one clip or audio placement. |
 | `AssetPlay` | interface | Where an asset plays on the timeline. |
+| `backwardPass` | function | Whether pass `index` (from 0) plays backward. |
 | `Beat` | interface | A beat of music. |
 | `buildRefGraph` | function | Reads every reference of the tree into a graph, and reports what the kinds with a `report` find wrong. |
 | `collect` | function | Walk the element tree the file's default export returned and index every vocabulary element by id. |
@@ -1345,6 +1349,13 @@ Every name each entry exports, read from the code. The sections above explain th
 | `lengthSeconds` | const | How long a placement is, in seconds. |
 | `lengthTicks` | const | How long a placement is, as a count of ticks. |
 | `lookupAsset` | function |  |
+| `Loop` | interface | How a source repeats. |
+| `LoopDirection` | type | Which way each pass plays, as CSS's `animation-direction`, in camelCase. |
+| `loopedSeconds` | function | The source second shown `advance` source seconds after `in`. |
+| `LoopedSource` | interface | What `loopedSeconds` and `loopPasses` read of a source. |
+| `loopOf` | function | The loop a `loop` prop writes (`true`, or `{ iterationCount, direction }`), or undefined for none. |
+| `LoopPass` | interface | One pass of a looped source over a stretch of it, in source seconds after `in`. |
+| `loopPasses` | function | The passes a stretch `from` to `to` (source seconds after `in`) crosses; one pass from 0 for a source with no loop. |
 | `Maker` | interface | What a kind that makes elements of its own is handed (`SdkElement.makes`), while its track is placed. |
 | `Makes` | type | How a kind makes elements of its own. |
 | `makesOnTrack` | function | Whether a kind makes elements of its own as its track is placed (a multicam's clips), which stand for it there. |
@@ -1417,6 +1428,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `resolveScene` | function | Resolve a `<Nested of={Scene}>` interior. |
 | `resolveTimeRef` | function | Turn a reference into seconds. |
 | `sameAsset` | function |  |
+| `sameLoop` | function | Whether two loops are the same. |
 | `samePlacement` | function | Whether two placements would render and edit the same; used to hand back the previous object. |
 | `SceneFn` | type |  |
 | `SceneUse` | interface | A scene a clip plays, and the moments the clip hands in, in scene seconds. |
@@ -1443,7 +1455,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/player`
 
-28 exports.
+33 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1452,6 +1464,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `CaptureSheetOptions` | interface |  |
 | `captureWarnings` | function |  |
 | `Controls` | function | Play/pause, scrubber, time readout, mute and rate. |
+| `createThumbnailer` | function | A thumbnailer over `media` (the player's `media` option, or `{ resolve: (id) => core.resolveMedia(id) }`). |
 | `devWarn` | function | Warn once per key. |
 | `FontFaceSource` | interface | A face to add to the page's fonts, from a URL or the file's bytes. |
 | `MediaHandle` | type | Where an asset's bytes come from. |
@@ -1467,6 +1480,10 @@ Every name each entry exports, read from the code. The sections above explain th
 | `PlayerRef` | type |  |
 | `PlayerView` | const | The picture of the enclosing `<PlayerProvider>`. |
 | `PlayerViewProps` | interface |  |
+| `Thumbnail` | interface | A small picture of one moment of an asset, as a timeline strip draws it. |
+| `Thumbnailer` | interface | Pictures and sound levels of media for a timeline, decoded in the background and kept. |
+| `ThumbnailerOptions` | interface | How tall a thumbnailer makes its pictures and how many it keeps. |
+| `ThumbnailRequest` | interface | One picture a strip wants. |
 | `TimeSnapshot` | interface |  |
 | `trackBands` | function | Tracks draw in the order the file writes them, the first at the bottom. |
 | `TrackBands` | interface | Where each track draws, when footage and overlays are stacked in the order the file writes its tracks. |
@@ -1478,7 +1495,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/player/engine`
 
-53 exports.
+55 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1523,6 +1540,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `MediaHandle` | type | Where an asset's bytes come from. |
 | `MediaResolver` | interface |  |
 | `OVERLAY_KINDS` | const | Kinds the overlay plane draws (as DOM, in the preview and the export) rather than the canvas. |
+| `overlayPlacement` | function | Where the overlay `id` is drawn at composition time `t`, as the player's DOM layer draws it. |
+| `OverlayPlacement` | interface | Where an overlay is drawn on screen at one moment, for a tool that draws over the picture (an editor's handles). |
 | `paramsAt` | function | An effect's params, with the ones its keys animate evaluated at element-relative `rel`. |
 | `PICK_EPS` | const | Container timestamps are often rounded to the millisecond, so the frame for the exact time n/fps can sit a fraction of a millisecond after it. |
 | `placementSourceTime` | function | Source seconds a media placement shows at composition time `t`. |

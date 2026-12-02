@@ -44,7 +44,7 @@ export default function Video() {
           transform={{
             opacity: {
               type: "loop",
-              mode: "pingpong",
+              direction: "alternate",
               keys: [
                 { at: 0, value: 1, easing: "easeInOut" },
                 { at: 0.6, value: 0.25 },

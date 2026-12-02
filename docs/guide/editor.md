@@ -26,16 +26,59 @@ resizable, tabs, select and a few more), and installs `@uberscene/editor`, `@ube
 | File | Part | What it does |
 |---|---|---|
 | `editor.tsx` | `editor` | The whole editor: layers, the picture and its transport, the inspector, then the timeline and the file in tabs. Keyboard shortcuts. |
-| `timeline.tsx` | `editor-timeline` | A row per track and a bar per element. Click to select, drag to move, drag an end to trim. Each drag is one undoable edit. |
+| `timeline.tsx`, `key-lanes.tsx`, `bar-media.tsx`, `use-thumbnails.ts` | `editor-timeline` | A row per track and a bar per element. Click to select, drag to move, drag an end to trim. Video and image bars show a filmstrip of what they play, and bars with sound their waveform (see [Footage on the bars](#footage-on-the-bars)). Under the selected element, a lane per keyed value with a diamond per key, and a marked lane for a value a generator moves (see [Keys](#keys)). Each drag is one undoable edit. |
 | `layers.tsx` | `editor-layers` | Every element, grouped by track. A click selects it. |
 | `transport.tsx` | `editor-transport` | Play and pause, a scrubber, the time, the speed and mute. |
-| `inspector.tsx`, `typography.tsx`, `fields.tsx` | `editor-inspector` | The selected element's timing, text and every prop its schema lists, as fields. Titles and captions get a typography panel laid out as a design tool's: preset, font, weight, size, line height, letter spacing, alignment, italic and decoration, colour, background, stroke and shadow, each showing the value the text has now. A prop written as code in the file shows locked. |
+| `inspector.tsx`, `key-inspector.tsx`, `typography.tsx`, `fields.tsx` | `editor-inspector` | The key picked on the timeline (its value and easing), or a generator's params. The selected element's timing, text and every prop its schema lists, as fields. Titles and captions get a typography panel laid out as a design tool's: preset, font, weight, size, line height, letter spacing, alignment, italic and decoration, colour, background, stroke and shadow, each showing the value the text has now. A prop written as code in the file shows locked. |
+| `handles.tsx`, `handles-math.ts`, `use-auto-key.ts` | `editor-handles` | A frame over the selected overlay on the picture, where it is drawn: drag inside to move it, a corner to scale it, the grip above it to turn it (see [Move, scale and rotate on the picture](#move-scale-and-rotate-on-the-picture)). The Auto-key toggle above the picture. |
 | `source.tsx` | `editor-source` | The file with every edit written in, the changed lines marked, to copy or download. |
 
 <img src="/readme/editor-typography.webp" width="360" alt="The typography panel: preset h1, Space Grotesk, Bold 700 at 96, line height 1.05, letter spacing 6, centred, italic, colour #ffcf5a">
 
 Each part is its own item, so you can take one: `npx shadcn add https://uberscene.prefixtree.xyz/r/editor-timeline.json`
 gives you the timeline alone.
+
+## Footage on the bars
+
+A video bar shows a strip of its frames at the zoom you are at: the stretch of the file it plays, from its `in` at its
+`speed`, run backwards when it is reversed, so a trim or a slip changes the strip as you drag. An image bar shows its
+picture. A sound, and a clip with sound, shows its waveform under its label, read from the `waveform` that
+`uberscene add` measured, or decoded once in the browser when the manifest has none. Each row draws on one canvas
+behind its bars, for the part in view only, and keeps the pictures it decoded (`createThumbnailer` in
+`@uberscene/player`), so scrolling back decodes nothing.
+
+## Keys
+
+Select an element and its keys show under its bar, one lane per value that has them (`transform.opacity`, `box.x`,
+`effects.0.radius`).
+
+- **Pick** a diamond to see its value and the easing into it in the inspector, and change either.
+- **Drag** a diamond to move the key. It lands on a frame.
+- **+** on a lane adds a key at the playhead, holding the value the picture shows there, so nothing moves until you
+  change it.
+- **Key a value**, under the lanes, starts a lane on a value that has no keys yet, from what the file writes.
+- **Delete** removes the picked key, not the element.
+
+A value a generator moves (a wiggle, a drift, a loop) shows as a dashed lane. Pick it to edit the generator's
+params, or to remove it, which leaves the value it was added to. Each of these is one undoable edit, written into the
+file.
+
+## Move, scale and rotate on the picture
+
+Select a title, a shape, an SVG, a sticker or a layer while the playhead is inside it, and a frame shows over it on
+the picture around what it draws (a title's words, not the box they sit in), turned and scaled as it is drawn, under
+the camera and whatever it follows.
+
+- **Drag inside** the frame to move it. Its `box.x` and `box.y` change in its own numbers, so under a zoomed or turned
+  camera it still follows the pointer. A box that was centred gets the place it was drawn at, its `origin` kept.
+- **Drag a corner** to scale it about its anchor (`transform.scale`). Hold Shift to scale one axis only.
+- **Drag the grip above it** to turn it about its anchor (`transform.rotation`). Hold Shift to turn by 15° steps.
+
+The frame shows the result while you drag, and letting go makes one edit, which one undo takes back. With
+**Auto-key** on (the toggle above the picture, or K), a drag writes a key at the playhead, on its frame, instead of a
+new value; a value that already has keys always gets a key there, whatever the toggle says. A value written as code,
+bound to a name the file declares, or moved by a generator keeps its grip hidden. A click inside the frame that does
+not drag selects what is under it, as a click on the picture does.
 
 ## Put it in a page
 
@@ -67,6 +110,7 @@ titles, so it needs none.
 | Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | Undo, redo. |
 | Delete | Remove the selection. |
 | Left, Right | Move the selection by a frame; with Shift, by a second. |
+| K | Turn auto-key on or off: a drag on the picture writes keys at the playhead. |
 
 ## Make it yours
 

@@ -32,7 +32,7 @@ export const SETUP: Partial<Record<ActionType, readonly ActionInput[]>> = {
 };
 
 /** One sample action per registered type, against fixtures/sample.tsx. */
-export const CASES: Partial<Record<ActionType, ActionInput>> = {
+export const CASES: Record<ActionType, ActionInput> = {
   "composition/updateSettings": { type: "composition/updateSettings", params: { fps: 25 } },
   "composition/setBackground": { type: "composition/setBackground", params: { type: "blur" } },
   "composition/setProps": { type: "composition/setProps", params: { defaults: { title: "New", accent: "#000000" } } },

@@ -12,6 +12,7 @@ import {
   isBetween,
   type Kind,
   keyPathOfProperty,
+  LOOP_MODE_MOVED,
   MAX_SECONDS,
   onMainTrack,
   parseRate,
@@ -38,6 +39,7 @@ import {
 
 import { completed, sdkElement } from "../elements";
 import { placeScene, type SceneUse, sceneAssetId, withSceneAssets } from "../elements/clip/scene";
+import type { MadeComposition } from "../elements/element";
 import { hasProp, type TypedPlacement } from "../elements/placement";
 import { resolveTimeRef } from "../manifest/timeref";
 import { type AssetEntry, type AssetManifest, lookupAsset } from "../manifest/types";
@@ -48,6 +50,7 @@ import type { ResolveError } from "./errors";
 import { derivedOrigin, expandedRoot, expandKeys, expansionOf } from "./expand";
 import type { PlacementFields } from "./fields";
 import { lowerLinks } from "./link";
+import { type Loop, loopOf, sameLoop } from "./loop";
 import { layersIn, nodeIn, overlay, sameIdsAsSource } from "./overlay";
 import { pushKeys } from "./push";
 import { graphOf, graphOfFile, type InFileOrder, REF_KINDS, type RefContext, type RefGraph } from "./refs";
@@ -68,6 +71,8 @@ export interface PlacementSource {
   readonly out: number;
   readonly speed: number;
   readonly asset: string;
+  /** Played pass after pass (`<Nested loop>`): `in` to `out` is one pass. */
+  readonly loop?: Loop;
   /** `[in, out)` of the source, as exact `Time`s. */
   readonly range: TimeRange;
 }
@@ -383,11 +388,16 @@ function endOf(p: Pending): Time | null {
 const sourceIdsUnique = new WeakMap<CollectedTree, boolean>();
 const sceneInside = new Cache<CollectedNode, boolean>();
 
-/** Whether a clip in `node` or under it plays a 3D scene. Kept by node, so an edit looks again only along its path. */
+/**
+ * Whether a clip in `node` or under it plays a 3D scene, or an element a source made for it (a nested sequence's scene):
+ * both need assets the manifest is given. Kept by node, so an edit looks again only along its path.
+ */
 function playsScene(node: CollectedNode, source?: ReadonlyMap<string, CollectedNode>): boolean {
   const known = sceneInside.get(node);
   if (known !== undefined) return known;
-  let found = capabilitiesOf(node.kind).playsAsset && isScene(node.props.src);
+  let found =
+    (capabilitiesOf(node.kind).playsAsset && isScene(node.props.src)) ||
+    sdkElement(node.kind)?.madeSource?.id(node) !== undefined;
   // A node made again from one with no scene inside has none in the children it kept: only the others are asked.
   const was = source?.get(node.id);
   const before = was ? expansionOf(was) : undefined;
@@ -410,7 +420,7 @@ function playsScene(node: CollectedNode, source?: ReadonlyMap<string, CollectedN
  * - the file gives each id to one node (`collect` reports a second use as `DUPLICATE_ID`), and the log only patches
  *   props and text, so the written tree has the file's ids;
  * - no track's id has a dot in it: an item made from a prop is named `<element>.<path>`, so none can take such an id;
- * - no clip plays a scene.
+ * - no clip plays a scene, and no element plays a source made for it (a nested sequence's scene).
  */
 function walkable(
   original: CollectedTree,
@@ -432,6 +442,20 @@ function walkable(
   });
   if (dotted) return null;
   return playsScene(root, source) ? null : root;
+}
+
+/** The manifest with the assets elements make for themselves (`SdkElement.madeSource`); the same one when none does. */
+function withMadeAssets(manifest: AssetManifest, tree: CollectedTree, composition: MadeComposition): AssetManifest {
+  let assets: Record<string, AssetEntry> | null = null;
+  for (const node of tree.byId.values()) {
+    const made = sdkElement(node.kind)?.madeSource;
+    if (!made || made.id(node) === undefined) continue;
+    const asset = made.asset(node, composition, manifest);
+    if (!asset) continue;
+    assets ??= { ...manifest.assets };
+    assets[asset.id] = asset;
+  }
+  return assets ? { ...manifest, assets } : manifest;
 }
 
 /**
@@ -696,13 +720,15 @@ function compute(
   const root = walked ?? (tree as CollectedTree).root;
   const theme = resolveTheme(root.props.theme);
   const compParsed = parseProps(root, errors, theme);
-  // A clip that plays a 3D scene reads its length from an asset made for it (`withSceneAssets`).
-  if (tree)
-    manifest = withSceneAssets(manifest, tree, {
+  // A clip that plays a 3D scene, or a nested sequence, reads its length from an asset made for it.
+  if (tree) {
+    const composition = {
       fps: rateValue(rateOf(compParsed.fps, root.id, [])),
       width: Number(compParsed.width ?? 1920),
       height: Number(compParsed.height ?? 1080),
-    });
+    };
+    manifest = withMadeAssets(withSceneAssets(manifest, tree, composition), tree, composition);
+  }
   const scenes = new Map<string, SceneUse>();
   const markers = new Map<string, number>();
   const pending = new Map<string, Pending>();
@@ -1236,7 +1262,7 @@ function compute(
   for (const p of waiting) {
     if (p.durationDep?.kind === "fill" && p.start !== undefined) {
       p.duration = Time.max(Time.ZERO, compositionEnd.minus(p.start));
-      if (p.source) {
+      if (p.source && !p.source.loop) {
         let out = p.source.in + sourceSpan(p.node, p.duration.toSeconds(), p.source.speed);
         // A file cannot fill more time than it holds: it plays to its end and stops there.
         const asset = lookupAsset(manifest, p.source.asset);
@@ -1909,6 +1935,8 @@ function movedKey(kind: Kind, issue: z.core.$ZodIssue, props: Readonly<Record<st
     return now !== undefined && issue.values.includes(now) ? `"${value}" is now "${now}"; ${fix}` : undefined;
   }
   if (issue.code !== "unrecognized_keys") return undefined;
+  // A loop's `mode`, wherever the loop is written: its schema already says where it went.
+  if (issue.message === LOOP_MODE_MOVED) return `${LOOP_MODE_MOVED}; ${fix}`;
   const at = issue.path.map(String).join(".");
   if (at === "" && issue.keys.includes("automation"))
     return `automation moved into volume and pan, as keys: volume={[{ at, value }]} pan={[{ at, value }]}; ${fix}`;
@@ -2071,15 +2099,16 @@ function intrinsicCompute(
   }
 
   const scene = isScene(props.src);
-  if (caps.trimSource && (typeof props.src === "string" || scene)) {
-    const ref = scene ? sceneAssetId(node.id) : (props.src as string);
+  const made = sdkElement(node.kind)?.madeSource?.id(node);
+  if (caps.trimSource && (typeof props.src === "string" || scene || made)) {
+    const ref = made ?? (scene ? sceneAssetId(node.id) : (props.src as string));
     const asset = lookupAsset(manifest, ref);
     if (!asset) {
       own.push({
         code: "MISSING_ASSET",
         id: node.id,
-        prop: "src",
-        message: `asset ${props.src} is not in the manifest`,
+        prop: made ? "of" : "src",
+        message: made ? `the scene of ${node.id} could not be read` : `asset ${props.src} is not in the manifest`,
       });
       p.duration = T(typeof dur === "number" ? dur : 0);
     } else if (asset.kind === "lut") {
@@ -2268,7 +2297,10 @@ function sourceRange(p: Pending, asset: AssetEntry, markers: ReadonlyMap<string,
   let outSec: number;
   /** Timeline seconds the source plays, when `duration` gave them exactly. */
   let played: number | undefined;
-  if (props.out !== undefined && dur !== undefined) {
+  // Looped, `in` to `out` (or the end) is one pass and `duration` is the element's length, so both may be written.
+  const loop = loopOf(props.loop);
+  const looped = loop ? { loop } : {};
+  if (props.out !== undefined && dur !== undefined && !loop) {
     p.errors.push({
       code: "AMBIGUOUS_DURATION",
       id: node.id,
@@ -2279,10 +2311,10 @@ function sourceRange(p: Pending, asset: AssetEntry, markers: ReadonlyMap<string,
   if (props.out !== undefined) {
     const o = resolveTimeRef(props.out, asset, markers, { id: node.id, prop: "out" });
     outSec = secondsOr(p, o, inSec);
-  } else if (typeof dur === "number") {
+  } else if (typeof dur === "number" && !loop) {
     played = dur;
     outSec = inSec + (keys.length > 0 ? rampAdvance(keys, dur) : dur * speed);
-  } else if (dur === "fill" || (typeof dur === "object" && dur !== null)) {
+  } else if ((dur === "fill" || (typeof dur === "object" && dur !== null)) && !loop) {
     p.durationDep = dur === "fill" ? { kind: "fill" } : otherDep(dur);
     p.source = { in: inSec, out: inSec, speed, asset: asset.id };
     return;
@@ -2304,7 +2336,26 @@ function sourceRange(p: Pending, asset: AssetEntry, markers: ReadonlyMap<string,
     outSec = inSec;
     played = undefined;
   }
-  p.source = { in: inSec, out: outSec, speed, asset: asset.id };
+  p.source = { in: inSec, out: outSec, speed, asset: asset.id, ...looped };
+  if (loop) {
+    // The pass is settled. A count of passes is the element's length; else it lasts as long as written, or as long as
+    // what it fills or matches, or one pass.
+    const pass = (outSec - inSec) / speed;
+    if (loop.iterationCount !== undefined) {
+      if (dur !== undefined)
+        p.errors.push({
+          code: "AMBIGUOUS_DURATION",
+          id: node.id,
+          prop: "duration",
+          message: "give either loop.iterationCount or duration, not both",
+        });
+      p.duration = T(pass * loop.iterationCount);
+    } else if (typeof dur === "number") p.duration = T(dur);
+    else if (dur === "fill" || (typeof dur === "object" && dur !== null))
+      p.durationDep = dur === "fill" ? { kind: "fill" } : otherDep(dur);
+    else p.duration = T(pass);
+    return;
+  }
   // Speed keys replace `speed`; freeze holds are inserted, so they lengthen the clip.
   const natural = played ?? (keys.length > 0 ? rampInverse(keys, outSec - inSec) : (outSec - inSec) / speed);
   const holds = reachedHolds(allHolds, natural);
@@ -2704,7 +2755,8 @@ function takeLength(p: Following, target: Pending, manifest: AssetManifest): boo
       });
     p.duration = none ? Time.ZERO : left;
   }
-  if (p.source)
+  // A looped source keeps its one pass; the element's length is how long it repeats.
+  if (p.source && !p.source.loop)
     p.source = {
       ...p.source,
       out: p.source.in + sourceSpan(p.node, p.duration.toSeconds(), p.source.speed),
@@ -2847,7 +2899,7 @@ export function samePlacement(a: Placement, b: Placement): boolean {
 
 function sameSource(a: PendingSource | undefined, b: PendingSource | undefined): boolean {
   if (!a || !b) return a === b;
-  return a.asset === b.asset && a.in === b.in && a.out === b.out && a.speed === b.speed;
+  return a.asset === b.asset && a.in === b.in && a.out === b.out && a.speed === b.speed && sameLoop(a.loop, b.loop);
 }
 
 function sameBetween(a: Placement["between"], b: Placement["between"]): boolean {

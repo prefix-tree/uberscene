@@ -1,6 +1,7 @@
 import type { AssetManifest } from "../manifest/types";
 import type { PatchLog } from "../patches/types";
 import type { Placement, ResolvedState } from "../resolve/resolve";
+import { HANDLERS } from "./handlers";
 import type { Action, ActionInput, ActionType, ValidationResult } from "./types";
 
 /** Handed to `apply`: the state before the action, and a way to re-resolve mid-way (batch, split). */
@@ -50,19 +51,21 @@ export interface ActionHandler<T extends ActionType = ActionType> {
   readonly targets?: ElementTarget;
 }
 
-const registry = new Map<ActionType, ActionHandler>();
+/** Handlers keyed by their action: what each area's handlers object is. A key holds the handler of that action. */
+export type Handlers = { readonly [T in ActionType]?: ActionHandler<T> };
 
-export function registerHandler<T extends ActionType>(handler: ActionHandler<T>): void {
-  if (registry.has(handler.type)) throw new Error(`handler for ${handler.type} registered twice`);
-  registry.set(handler.type, handler as unknown as ActionHandler);
-}
+/** Every action's handler: the type `HANDLERS` (`handlers/index.ts`) is held to. */
+export type HandlerTable = { readonly [T in ActionType]: ActionHandler<T> };
 
+// The table is read inside the functions only: the handlers import this module, so it is not built yet when this
+// module first runs.
 export function getHandler<T extends ActionType>(type: T): ActionHandler<T> | undefined {
-  return registry.get(type) as ActionHandler<T> | undefined;
+  // An action read from outside (an agent's JSON) can name anything; only the table's own keys are handlers.
+  return Object.hasOwn(HANDLERS, type) ? (HANDLERS[type] as ActionHandler<T>) : undefined;
 }
 
 export function listHandlers(): ActionType[] {
-  return [...registry.keys()].sort();
+  return (Object.keys(HANDLERS) as ActionType[]).sort();
 }
 
 export function inverseOf<T extends ActionType>(action: Action<T>, before: ResolvedState): ActionInput {

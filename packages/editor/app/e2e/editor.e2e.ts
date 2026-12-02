@@ -172,3 +172,236 @@ test("the Source tab shows the changed line and downloads the file", async ({ pa
   const saved = readFileSync((await download.path())!, "utf8");
   expect(saved).toBe(await source(page));
 });
+
+// ── keys ────────────────────────────────────────────────────────────────────
+
+const key = (page: Page, path: string, at: number) => page.locator(`[data-editor-key="${path}@${at}"]`);
+/** The intro's whole element, as the file now writes it. */
+const intro = async (page: Page) => {
+  const out = await source(page);
+  const start = out.lastIndexOf("<Title", out.indexOf('id="intro"'));
+  return out.slice(start, out.indexOf(">", out.indexOf("transform=", start)) + 1);
+};
+/** Seeks by a press on the ruler, `seconds` from its start. */
+async function seekTo(page: Page, seconds: number) {
+  const ruler = page.locator("[data-editor-timeline] .cursor-pointer").first();
+  const box = (await ruler.boundingBox())!;
+  await page.mouse.click(box.x + seconds * 80, box.y + box.height / 2);
+}
+
+test("a selected element shows a lane per keyed value, a diamond per key", async ({ page }) => {
+  await bar(page, "intro").click();
+  await expect(page.locator('[data-editor-lane="transform.opacity"]')).toBeVisible();
+  await expect(key(page, "transform.opacity", 0)).toBeVisible();
+  await expect(key(page, "transform.opacity", 0.5)).toBeVisible();
+  await bar(page, "file").click();
+  await expect(page.locator('[data-editor-lane="transform.opacity"]')).toHaveCount(0);
+});
+
+test("dragging a key moves it, on a frame", async ({ page }) => {
+  await bar(page, "intro").click();
+  const box = (await key(page, "transform.opacity", 0.5).boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y, { steps: 8 }); // half a second at 80 px a second
+  await page.mouse.up();
+  expect(await intro(page)).toContain("{ at: 1, value: 1 }");
+  await expect(key(page, "transform.opacity", 1)).toHaveAttribute("aria-pressed", "true");
+  await agrees(page);
+});
+
+test("+ adds a key at the playhead holding the value there", async ({ page }) => {
+  await bar(page, "intro").click();
+  await seekTo(page, 2);
+  await page.locator('[data-editor-add-key="transform.opacity"]').click();
+  expect(await intro(page)).toContain("{ at: 2, value: 1 }");
+  await agrees(page);
+});
+
+test("the inspector re-eases a picked key, and Delete removes it, not the element", async ({ page }) => {
+  await bar(page, "intro").click();
+  await key(page, "transform.opacity", 0.5).click();
+  const panel = page.locator('[data-editor-key-panel="transform.opacity@0.5"]');
+  await panel.getByRole("combobox", { name: "easing" }).click();
+  await page.getByRole("option", { name: "easeOut", exact: true }).click();
+  expect(await intro(page)).toContain('{ at: 0.5, value: 1, easing: "easeOut" }');
+  await key(page, "transform.opacity", 0.5).click();
+  await page.keyboard.press("Delete");
+  await expect(key(page, "transform.opacity", 0.5)).toHaveCount(0);
+  await expect(bar(page, "intro")).toBeVisible();
+  expect(await intro(page)).not.toContain("at: 0.5");
+  await agrees(page);
+});
+
+test("a value with no keys gets a lane from the menu", async ({ page }) => {
+  await bar(page, "file").click();
+  await seekTo(page, 4);
+  await page.getByRole("combobox", { name: "Key a value" }).click();
+  await page.getByRole("option", { name: "transform.rotation", exact: true }).click();
+  await expect(page.locator('[data-editor-lane="transform.rotation"]')).toBeVisible();
+  const lines = await changed(page);
+  expect(lines.join("\n")).toContain("rotation: [");
+  await agrees(page);
+});
+
+test("a generator shows as a marked lane, its params edited in the inspector", async ({ page }) => {
+  await bar(page, "credit").click();
+  await page.locator('[data-editor-generator="transform.rotation"]').click();
+  const panel = page.locator('[data-editor-generator-panel="transform.rotation"]');
+  const amount = panel.locator('[data-editor-field="amount"] input');
+  await amount.fill("3");
+  await amount.press("Enter");
+  expect(await source(page)).toContain('rotation: { type: "wiggle", amount: 3, frequency: 0.5 }');
+  await panel.getByRole("button", { name: "Remove the wiggle" }).click();
+  expect(await source(page)).not.toContain("wiggle");
+  await agrees(page);
+});
+
+// ── handles on the picture ──────────────────────────────────────────────────
+
+const grip = (page: Page, name: string) => page.locator(`[data-editor-grip="${name}"]`);
+/** The middle of a grip on the page. */
+async function centreOf(page: Page, name: string) {
+  const box = (await grip(page, name).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+/** Presses at (x, y), drags by (dx, dy) in steps, lets go; Shift held throughout when `shift`. */
+async function pull(page: Page, from: { x: number; y: number }, dx: number, dy: number, shift = false) {
+  if (shift) await page.keyboard.down("Shift");
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + dx, from.y + dy, { steps: 10 });
+  await page.mouse.up();
+  if (shift) await page.keyboard.up("Shift");
+}
+/** The "file" title's whole element, as the file now writes it. */
+const fileTitle = async (page: Page) => {
+  const out = await source(page);
+  const start = out.lastIndexOf("<Title", out.indexOf('id="file"'));
+  return out.slice(start, out.indexOf("</Title>", start));
+};
+/** Selects the "file" title with the playhead inside it, so its handles show. */
+async function pickFile(page: Page, seconds = 4) {
+  // A click on a bar puts the playhead at its start, where the title is still coming in: seek after it.
+  await bar(page, "file").click();
+  await seekTo(page, seconds);
+  await expect(page.locator("[data-player]")).toHaveAttribute("data-time", `${seconds.toFixed(4)}`);
+  await expect(page.locator('[data-editor-handles="file"]')).toBeAttached();
+  await expect(grip(page, "move")).toBeVisible();
+}
+
+test("dragging a title on the picture moves it, its box written where it was drawn", async ({ page }) => {
+  await pickFile(page);
+  const drawn = page.locator('[data-editor-preview] [data-el="file"]');
+  const before = (await drawn.boundingBox())!;
+  await pull(page, await centreOf(page, "move"), 60, -30);
+  expect(await fileTitle(page)).toMatch(/box=\{\{ x: -?\d+, y: -?\d+ \}\}/);
+  const after = (await drawn.boundingBox())!;
+  // Whole pixels of the composition: within a screen pixel of the drag.
+  expect(Math.abs(after.x - before.x - 60)).toBeLessThan(1.5);
+  expect(Math.abs(after.y - before.y + 30)).toBeLessThan(1.5);
+  await agrees(page);
+});
+
+test("dragging a corner scales the title, and Shift one axis only", async ({ page }) => {
+  await pickFile(page);
+  const corner = await centreOf(page, "scale-2");
+  const middle = await centreOf(page, "move");
+  // A quarter of the way in to the centre: three quarters of the size.
+  await pull(page, corner, (middle.x - corner.x) / 4, (middle.y - corner.y) / 4);
+  expect(await fileTitle(page)).toMatch(/transform=\{\{ scale: 0\.7[4-6]\d* \}\}/);
+  await agrees(page);
+  const edge = await centreOf(page, "scale-2");
+  await pull(page, edge, 0, -40, true);
+  expect(await fileTitle(page)).toMatch(/transform=\{\{ scale: \{ x: 0\.7[4-6]\d*, y: 0\.\d+ \} \}\}/);
+  await agrees(page);
+});
+
+test("the grip above the box turns the title, Shift on 15°", async ({ page }) => {
+  await pickFile(page);
+  const knob = await centreOf(page, "rotate");
+  const middle = await centreOf(page, "move");
+  // From straight above the centre to straight right of it: a quarter turn clockwise, snapped.
+  const reach = middle.y - knob.y;
+  await pull(page, knob, reach - 3, reach + 2, true);
+  expect(await fileTitle(page)).toContain("transform={{ rotation: 90 }}");
+  await agrees(page);
+});
+
+test("with auto-key on, a drag writes keys at the playhead", async ({ page }) => {
+  await pickFile(page);
+  await page.keyboard.press("k");
+  await expect(page.locator("[data-editor-autokey]")).toHaveAttribute("aria-pressed", "true");
+  await pull(page, await centreOf(page, "move"), 40, 20);
+  const title = await fileTitle(page);
+  // One second into the title (the playhead at 4 s, the title from 3 s), and the place before it kept at 0.
+  expect(title).toMatch(/x: \[\{ at: 0, value: -?\d+ \}, \{ at: 1, value: -?\d+ \}\]/);
+  expect(title).toMatch(/y: \[\{ at: 0, value: -?\d+ \}, \{ at: 1, value: -?\d+ \}\]/);
+  await expect(page.locator('[data-editor-lane="box.x"]')).toBeVisible();
+  await agrees(page);
+});
+
+test("a value that has keys is keyed even with auto-key off", async ({ page }) => {
+  await pickFile(page);
+  await page.locator("[data-editor-autokey]").click();
+  await pull(page, await centreOf(page, "move"), 40, 20);
+  await page.locator("[data-editor-autokey]").click();
+  await expect(page.locator("[data-editor-autokey]")).toHaveAttribute("aria-pressed", "false");
+  await seekTo(page, 5);
+  await expect(grip(page, "move")).toBeVisible();
+  await pull(page, await centreOf(page, "move"), 20, 40);
+  const title = await fileTitle(page);
+  expect(title).toMatch(/x: \[\{ at: 0, value: -?\d+ \}, \{ at: 1, value: -?\d+ \}, \{ at: 2, value: -?\d+ \}\]/);
+  expect(title).toMatch(/y: \[\{ at: 0, value: -?\d+ \}, \{ at: 1, value: -?\d+ \}, \{ at: 2, value: -?\d+ \}\]/);
+  await agrees(page);
+});
+
+test("a drag on the picture is one edit: undo puts the file back", async ({ page }) => {
+  await pickFile(page);
+  await pull(page, await centreOf(page, "move"), 50, 25);
+  expect(await source(page)).not.toBe(original);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await source(page)).toBe(original);
+});
+
+test("a click inside the frame without a drag selects what is under it, and edits nothing", async ({ page }) => {
+  await pickFile(page);
+  // The hint, on the track above, is drawn over the title's middle: the click picks it, as a click on the picture does.
+  await grip(page, "move").click();
+  await expect(bar(page, "hint")).toHaveAttribute("aria-pressed", "true");
+  expect(await changed(page)).toEqual([]);
+});
+
+test("the frame hugs a title's words, not its box as large as the frame", async ({ page }) => {
+  await bar(page, "hint").click();
+  await seekTo(page, 4);
+  await expect(page.locator("[data-player]")).toHaveAttribute("data-time", "4.0000");
+  await expect(page.locator('[data-editor-handles="hint"]')).toBeAttached();
+  const preview = (await page.locator("[data-editor-preview] [data-player]").boundingBox())!;
+  // The words' own box on the page: the text, not the box it is laid out in.
+  const words = await page.evaluate(() => {
+    const node = document.querySelector('[data-editor-preview] [data-el="hint"]')!;
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const first = walker.nextNode()!;
+    let last = first;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) last = n;
+    range.setStart(first, 0);
+    range.setEnd(last, last.textContent!.length);
+    const r = range.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  });
+  expect(words.w).toBeGreaterThan(0);
+  for (let i = 0; i < 4; i++) {
+    const c = await centreOf(page, `scale-${i}`);
+    expect(c.x).toBeGreaterThanOrEqual(preview.x);
+    expect(c.x).toBeLessThanOrEqual(preview.x + preview.width);
+    expect(c.y).toBeGreaterThanOrEqual(preview.y);
+    expect(c.y).toBeLessThanOrEqual(preview.y + preview.height);
+    // Each corner of the frame is near the matching corner of the words' box.
+    const near = { x: i === 1 || i === 2 ? words.x + words.w : words.x, y: i >= 2 ? words.y + words.h : words.y };
+    expect(Math.abs(c.x - near.x)).toBeLessThan(40);
+    expect(Math.abs(c.y - near.y)).toBeLessThan(40);
+  }
+});

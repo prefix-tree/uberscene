@@ -18,7 +18,9 @@ export const Preview = forwardRef<PlayerRef, PlayerViewProps>(function Preview(p
       const r = el.getBoundingClientRect();
       return r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     });
-    select(boxes.at(-1)?.dataset.el ?? null);
+    // An overlay inside a nested scene is named `<nested>/<inner>`; the file can only select the nested element, and an
+    // id holds no `/`, so its first part names it.
+    select(boxes.at(-1)?.dataset.el?.split("/")[0] ?? null);
   };
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: pointer shortcut; Layers is the keyboard path to selection.

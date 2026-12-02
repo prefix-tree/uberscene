@@ -12,10 +12,9 @@ import {
   type PatchLog,
 } from "@uberscene/sdk";
 
-import { registerHandler } from "../src/actions/registry";
 import { SAMPLE, sampleFile } from "./conformance/sample";
 import { executorFor } from "./editing/corpus";
-import { fixtureExecutor, manifest, propsOf, serialize } from "./helpers";
+import { addTestHandler, fixtureExecutor, manifest, propsOf, serialize } from "./helpers";
 
 describe("Executor.can", () => {
   it("answers yes for an edit execute would take, and changes nothing", () => {
@@ -38,7 +37,7 @@ describe("Executor.can", () => {
   });
 
   it("refuses an edit that would break the file, as execute does, and leaves nothing behind", () => {
-    registerHandler({
+    addTestHandler({
       type: "test/canSetSrc",
       validate: () => ok,
       apply: (a: { params: { src: string } }, log: PatchLog) =>

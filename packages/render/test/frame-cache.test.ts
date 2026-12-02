@@ -326,3 +326,30 @@ describe("the PNG reader and writer", () => {
     expect(() => decodePng(Uint8Array.from([1, 2, 3]))).toThrow("not a PNG");
   });
 });
+
+describe("a looped nested scene", () => {
+  const nested = (loop: string) => `
+import { Composition, Nested, Shape, Track } from "@uberscene/kit";
+${MANIFEST}
+function Cross() {
+  return <Track id="t" layout="free"><Shape id="dot" type="circle" start={0} duration={1} width={40} height={40} /></Track>;
+}
+export default function Video() {
+  return (
+    <Composition fps={30} width={640} height={360}>
+      <Track id="main"><Nested id="walk" of={Cross} ${loop} /></Track>
+    </Composition>
+  );
+}`;
+
+  it("keys frames apart from the same file without loop", async () => {
+    // Frame 15, half a second in: inside the scene's one pass with or without loop.
+    const [looped, once, ping] = [
+      await keysOf(nested("duration={1} loop"), [15]),
+      await keysOf(nested("duration={1}"), [15]),
+      await keysOf(nested('duration={1} loop={{ direction: "alternate" }}'), [15]),
+    ];
+    expect(looped[0]).not.toBe(once[0]);
+    expect(ping[0]).not.toBe(looped[0]);
+  });
+});

@@ -2,9 +2,9 @@ import { z } from "zod";
 
 import { isKeyframeProperty } from "../capabilities";
 import { zEasing, zVideoEffectType } from "../enums";
-import { GENERATOR_TYPES } from "../generators";
+import { GENERATOR_TYPES, LOOP_DIRECTIONS } from "../generators";
 import { refPattern } from "../ref";
-import { bezierPointSchema, idSchema, paramValue, vec2Schema } from "./common";
+import { bezierPointSchema, idSchema, loopModeMoved, paramValue, vec2Schema } from "./common";
 import { zMaskType } from "./enums-local";
 
 const paramsSchema = z.record(z.string(), paramValue);
@@ -39,27 +39,31 @@ export const keyframeSchema = z
  * becomes. Its `base` and a loop's `keys` are keys beside it.
  */
 export const generatorItemSchema = z
-  .strictObject({
-    property: zKeyframeProperty.optional(),
-    param: z.string().optional(),
-    // `link`: a value read from another element's, which the resolver replaces with that value's keys and generator.
-    type: z.enum([...GENERATOR_TYPES, "link"]),
-    link: z
-      .string()
-      .regex(refPattern(["prop"]), 'a link names an element and one of its values, as "logo.transform.rotation"')
-      .optional(),
-    scale: z.number().optional(),
-    offset: z.number().optional(),
-    delay: z.number().nonnegative().optional(),
-    /** Seconds added to the element's time before a wiggle or a drift is read: where a linked one stands in its own. */
-    shift: z.number().optional(),
-    amount: z.number().optional(),
-    frequency: z.number().positive().max(60).default(1),
-    seed: z.number().int().optional(),
-    speed: z.number().optional(),
-    mode: z.enum(["repeat", "pingpong"]).default("repeat"),
-    span: z.tuple([z.number(), z.number()]).optional(),
-  })
+  .strictObject(
+    {
+      property: zKeyframeProperty.optional(),
+      param: z.string().optional(),
+      // `link`: a value read from another element's, which the resolver replaces with that value's keys and generator.
+      type: z.enum([...GENERATOR_TYPES, "link"]),
+      link: z
+        .string()
+        .regex(refPattern(["prop"]), 'a link names an element and one of its values, as "logo.transform.rotation"')
+        .optional(),
+      scale: z.number().optional(),
+      offset: z.number().optional(),
+      delay: z.number().nonnegative().optional(),
+      /** Seconds added to the element's time before a wiggle or a drift is read: where a linked one stands in its own. */
+      shift: z.number().optional(),
+      amount: z.number().optional(),
+      frequency: z.number().positive().max(60).default(1),
+      seed: z.number().int().optional(),
+      speed: z.number().optional(),
+      direction: z.enum(LOOP_DIRECTIONS).default("normal"),
+      iterationCount: z.number().positive().optional(),
+      span: z.tuple([z.number(), z.number()]).optional(),
+    },
+    { error: loopModeMoved },
+  )
   .refine((g) => (g.property === undefined) !== (g.param === undefined))
   .refine((g) => g.type !== "wiggle" || g.amount !== undefined, {
     message: "a wiggle needs an `amount`",

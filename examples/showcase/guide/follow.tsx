@@ -19,7 +19,7 @@ export default function Video() {
             anchor: { x: 0.5, y: 0.05 },
             rotation: {
               type: "loop",
-              mode: "pingpong",
+              direction: "alternate",
               keys: [
                 { at: 0, value: -35 },
                 { at: 1.4, value: 35, easing: "easeInOut" },
@@ -43,7 +43,7 @@ export default function Video() {
             anchor: { x: 0.5, y: 0.05 },
             rotation: {
               type: "loop",
-              mode: "pingpong",
+              direction: "alternate",
               keys: [
                 { at: 0, value: 10 },
                 { at: 0.7, value: 70, easing: "easeInOut" },

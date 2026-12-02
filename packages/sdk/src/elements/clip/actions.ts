@@ -1,4 +1,5 @@
 // The action that adds a clip to a track.
-import { addMedia } from "../../actions/handlers/clip-structure";
+import { mediaHandler } from "../../actions/handlers/clip-structure";
+import type { Handlers } from "../../actions/registry";
 
-addMedia("clip/add", "clip");
+export const clipHandlers = { "clip/add": mediaHandler("clip/add", "clip") } satisfies Handlers;

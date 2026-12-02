@@ -40,7 +40,7 @@ export function Layer(p: ElementPropsOf<"layer"> & { readonly interior: ReactNod
     mounting.current = false;
   });
   return (
-    <div ref={ref} {...dataAttrs(p.placement)} style={{ ...themeVars(p.state.theme), ...style }}>
+    <div ref={ref} {...dataAttrs(p.placement, p.scope)} style={{ ...themeVars(p.state.theme), ...style }}>
       <LayerContext.Provider value={clock}>
         {p.placement.props.engine !== undefined ? (
           <Engine name={p.placement.props.engine} props={p.placement.props}>

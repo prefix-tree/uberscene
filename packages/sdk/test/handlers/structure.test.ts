@@ -386,7 +386,8 @@ describe("structure on free and sequence tracks", () => {
 
   it("refuses to extract a nested that re-times its scene", () => {
     const exec = fixtureExecutor();
-    expect(exec.execute({ type: "element/update", params: { id: "n1", props: { in: 1 } } }).ok).toBe(true);
+    // The scene is 3 s long: from 1 s in, two seconds of it are left.
+    expect(exec.execute({ type: "element/update", params: { id: "n1", props: { in: 1, duration: 2 } } }).ok).toBe(true);
     const r = exec.execute({ type: "nested/extract", params: { id: "n1" } });
     expect(r.errors?.[0]?.code).toBe("INVALID_PARAMS");
     expect(r.errors?.[0]?.message).toContain("n1.in");

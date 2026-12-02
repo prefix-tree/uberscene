@@ -115,7 +115,7 @@ export function buildFramePlan(state: ResolvedState, t: number, resolveNested?: 
   // shortcut: with overlays beneath the footage the background is a CSS ground under the canvas, so blur shows as its colour; paint the blur on that ground to drop this.
   if (blur && clear) warnings.push("background mode blur is drawn as a colour under backdrop overlays");
 
-  const bands = trackBands(state);
+  const bands = trackBands(state, resolveNested);
   /** An op on its track's canvas; the first canvas is not written, so a file with one band plans as it always did. */
   const banded = (op: DrawOp, track: string): DrawOp => {
     const band = bands.bandOf.get(track) ?? 0;

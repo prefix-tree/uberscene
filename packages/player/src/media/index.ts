@@ -8,3 +8,4 @@ export * from "./mediabunny-audio-source";
 export * from "./mediabunny-frame-source";
 export * from "./mediabunny-input";
 export * from "./resolver";
+export * from "./thumbnailer";

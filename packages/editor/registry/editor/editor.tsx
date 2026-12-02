@@ -5,11 +5,14 @@ import { frameStartSeconds, nearestFrame } from "@uberscene/kit/schema";
 import { usePlayer } from "@uberscene/player";
 import { type Executor, startSeconds } from "@uberscene/sdk";
 
+import { AutoKeyToggle, Handles } from "./handles";
 import { Inspector } from "./inspector";
 import { Layers } from "./layers";
 import { Source } from "./source";
 import { Timeline } from "./timeline";
 import { Transport } from "./transport";
+import { setAutoKey, useAutoKey } from "./use-auto-key";
+import { useKeySelection } from "./use-key-selection";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -60,8 +63,15 @@ export function VideoEditor({
               <ResizableHandle />
               <ResizablePanel defaultSize="58" minSize="30">
                 <div className="flex h-full flex-col justify-center gap-3 p-4">
-                  <div className="mx-auto w-full max-w-4xl overflow-hidden rounded-lg border bg-black">
-                    <Parts.Preview element={element} />
+                  <div className="mx-auto flex w-full max-w-4xl items-center justify-end">
+                    <AutoKeyToggle />
+                  </div>
+                  <div className="relative mx-auto w-full max-w-4xl">
+                    <div className="overflow-hidden rounded-lg border bg-black">
+                      <Parts.Preview element={element} />
+                    </div>
+                    {/* The frame and grips of the selected overlay, over the picture's own box (inside its border). */}
+                    <Handles className="inset-px" />
                   </div>
                   <Transport className="mx-auto w-full max-w-4xl" />
                 </div>
@@ -94,14 +104,17 @@ export function VideoEditor({
 }
 
 /**
- * Space plays and pauses; Cmd/Ctrl+Z undoes and Shift+Cmd/Ctrl+Z redoes; Delete removes the selection; the arrows
- * move it by a frame, or a second with Shift. Keys typed into a field are left to the field.
+ * Space plays and pauses; Cmd/Ctrl+Z undoes and Shift+Cmd/Ctrl+Z redoes; Delete removes the key picked on the
+ * timeline, or else the selection; the arrows move it by a frame, or a second with Shift; K turns auto-key on or off
+ * (handles.tsx). Keys typed into a field are left to the field.
  */
 function Shortcuts() {
   const core = usePlayer();
   const { state } = useEditor();
   const [selected, select] = useSelection();
   const edit = useEdit();
+  const [pick, setPick] = useKeySelection();
+  const [autoKey] = useAutoKey();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -121,6 +134,14 @@ function Shortcuts() {
         e.preventDefault();
         if (e.shiftKey) edit.redo();
         else edit.undo();
+      } else if (!mod && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setAutoKey(!autoKey);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && pick && "at" in pick && pick.element === selected) {
+        // A key picked on the timeline goes, not its element.
+        e.preventDefault();
+        const result = edit.execute({ type: "key/remove", params: { id: pick.element, path: pick.path, at: pick.at } });
+        if (result.ok) setPick(null);
       } else if ((e.key === "Delete" || e.key === "Backspace") && item) {
         e.preventDefault();
         const result = edit.execute({ type: "element/remove", params: { id: item.id } });
@@ -137,6 +158,6 @@ function Shortcuts() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [core, state, selected, select, edit]);
+  }, [core, state, selected, select, edit, pick, setPick, autoKey]);
   return null;
 }

@@ -32,6 +32,7 @@ import { motionSchema, threeSchema } from "../elements/layer/schema";
 import { capabilitiesOf } from "./capabilities";
 import { defineElement, type VocabularyComponent, type VocabularyMeta, type VocabularyProps } from "./define";
 import type { Easing, TransitionType, VideoEffectType } from "./enums";
+import type { LoopDirection } from "./generators";
 import {
   effectSchema,
   freezeSchema,
@@ -189,7 +190,14 @@ export type Generated =
       readonly seed?: number;
     }
   | { readonly type: "drift"; readonly base?: number | readonly Key<number>[]; readonly speed: number }
-  | { readonly type: "loop"; readonly keys: readonly Key<number>[]; readonly mode?: "repeat" | "pingpong" };
+  | {
+      readonly type: "loop";
+      readonly keys: readonly Key<number>[];
+      /** Which way each pass plays the keys, as CSS's `animation-direction`. Left out, `normal`. */
+      readonly direction?: LoopDirection;
+      /** How many passes it plays, then holds where the last ended. Left out, it loops forever. */
+      readonly iterationCount?: number;
+    };
 
 /** A value written as a constant, as keys over time, or, for a number, as a generator or a link to another value. */
 export type Animatable<V> = V | readonly Key<V>[] | (V extends number ? Generated | Readonly<Link> : never);

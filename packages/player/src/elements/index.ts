@@ -3,6 +3,7 @@
 import { isMigratedKind, type MigratedKind } from "@uberscene/kit/schema";
 import { type Placement, placed, type ResolvedState } from "@uberscene/sdk/resolver";
 
+import type { ResolveNested } from "../model/frame-plan";
 import type { IntrinsicSize } from "../overlays/size";
 import { adjustment } from "./adjustment";
 import { audio } from "./audio";
@@ -118,4 +119,15 @@ function shownAs<K extends MigratedKind>(
 /** What is drawn and heard in `p`'s place on its track: what its kind gives (a multicam's clips), or `p` itself. */
 export function shownFor(state: ResolvedState, p: Placement): readonly Placement[] {
   return (isMigratedKind(p.kind) ? shownAs(p.kind, state, p) : undefined) ?? [p];
+}
+
+function sceneAs<K extends MigratedKind>(kind: K, p: Placement, resolveNested: ResolveNested): ResolvedState | null {
+  const scene = PLAYER_ELEMENTS[kind].scene;
+  const placement = placed(p, kind);
+  return (scene && placement && scene(placement, resolveNested)) ?? null;
+}
+
+/** The scene `p` draws inside itself (a nested sequence's), or null for a kind that places none or with no resolver. */
+export function sceneOf(p: Placement, resolveNested: ResolveNested | undefined): ResolvedState | null {
+  return resolveNested && isMigratedKind(p.kind) ? sceneAs(p.kind, p, resolveNested) : null;
 }
