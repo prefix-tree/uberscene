@@ -33,7 +33,7 @@ const W = 320,
 
 /** A two-clip cut with a crossfade, a title over the first clip and an effect on it; parts can be left out. */
 const video = (
-  options: { effect?: boolean; title?: boolean; words?: string } = {},
+  options: { effect?: boolean; title?: boolean; words?: string; blended?: boolean } = {},
 ) => `import { Clip, Composition, Title, Track, Transition } from "@uberscene/kit";
 export const manifest = ${JSON.stringify({ assets: mediaManifest.assets })};
 export default function Video() {
@@ -45,7 +45,7 @@ export default function Video() {
         <Clip id="solid" src="asset:solid" in={0} out={1.4} fit="cover" />
       </Track>
       <Track id="text" layout="free">
-        ${options.title === false ? "" : `<Title id="point" start={0.2} duration={1} style={{ size: 40 }} enter={{ type: "none" }} exit={{ type: "none" }}>${options.words ?? "Point"}</Title>`}
+        ${options.title === false ? "" : `<Title id="point" start={0.2} duration={1} style={{ size: 40${options.blended ? `, color: "#ff2200"` : ""} }}${options.blended ? ` blend="multiply" transform={{ opacity: [{ at: 0, value: 0.3 }, { at: 1, value: 1 }] }} box={{ x: [{ at: 0, value: 60 }, { at: 1, value: 260 }], y: 90, origin: "center" }}` : ""} enter={{ type: "none" }} exit={{ type: "none" }}>${options.words ?? "Point"}</Title>`}
       </Track>
     </Composition>
   );
@@ -158,6 +158,43 @@ it("draws a frame with and without an overlay, and leaves it out of what the cel
   const sheet = readImage(out);
   expect(same(cellDifference(sheet, 0, 0, await still("title", video(), 0.7)))).toBe(true);
   expect(same(cellDifference(sheet, 1, 0, await still("title-none", video({ title: false }), 0.7)))).toBe(true);
+});
+
+describe("an overlay drawn into the canvas (a keyed, blended title)", () => {
+  it("draws each cell with the overlay's own picture at that moment, never one left from another", async () => {
+    const source = video({ blended: true });
+    const v = await load("blended", source);
+    const out = join(dir, "blended.png");
+    const result = await renderLook({
+      state: v.state,
+      source: v.source,
+      media: v.media,
+      out,
+      at: "0.3,0.6,0.9,1.1",
+      cell: W,
+    });
+    expect(result.errors).toEqual([]);
+    const sheet = readImage(out);
+    const cells = [];
+    for (const cell of result.cells)
+      cells.push({
+        cell: cell.label,
+        same: same(cellDifference(sheet, cell.column, 0, await still("blended", source, cell.time))),
+      });
+    expect(cells).toEqual(result.cells.map((c) => ({ cell: c.label, same: true })));
+    // The title moves and fades, so the cells differ from each other: a picture left from another moment would show.
+    const first = await still("blended", source, 0.3);
+    expect(same(cellDifference(sheet, 3, 0, first))).toBe(false);
+  });
+
+  it("leaves it out of a cell without it, though the canvas paints it", async () => {
+    const v = await load("blended-without", video({ blended: true }));
+    const out = join(dir, "blended-without.png");
+    await renderLook({ state: v.state, source: v.source, media: v.media, out, at: "0.7", without: "point", cell: W });
+    const sheet = readImage(out);
+    expect(same(cellDifference(sheet, 0, 0, await still("blended-with", video({ blended: true }), 0.7)))).toBe(true);
+    expect(same(cellDifference(sheet, 1, 0, await still("blended-none", video({ title: false }), 0.7)))).toBe(true);
+  });
 });
 
 it("looks around a transition: before, across and after it, and writes each frame when asked", async () => {
