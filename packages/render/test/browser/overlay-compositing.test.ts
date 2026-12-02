@@ -151,3 +151,21 @@ describe("masks, vignette and grain on a title", () => {
     expect(plain.png.equals(normal.png)).toBe(true);
   });
 });
+
+describe("with a shader effect", () => {
+  it("runs a distortion on a blended shape first, then blends the result", async () => {
+    // A striped shape, so a twirl moves visible edges; multiply over the moving bars.
+    const shape = (blend: string, effects: string) =>
+      `<Shape id="s" type="rectangle" start={0} duration={1} width={200} height={200} box={{ x: 320, y: 180, origin: "center" }}
+        fill={{ type: "gradient", gradient: { type: "linear", stops: [{ offset: 0, color: "#ff0000" }, { offset: 0.5, color: "#ffffff" }, { offset: 1, color: "#0000ff" }] } }}
+        blend="${blend}" ${effects} />`;
+    const twirl = `effects={[{ type: "twirl", angle: 180, radius: 140 }]}`;
+    const both = await still("twirl-multiply", shape("multiply", twirl));
+    const blendOnly = await still("plain-multiply", shape("multiply", ""));
+    const twirlOnly = await still("twirl-normal", shape("normal", twirl));
+    // The twirl ran: the blended picture differs from the same blend without it.
+    expect(both.png.equals(blendOnly.png)).toBe(false);
+    // The blend ran: the twirled picture differs from the same twirl drawn normally.
+    expect(both.png.equals(twirlOnly.png)).toBe(false);
+  });
+});
