@@ -194,6 +194,14 @@
   ],
   "examples/shorts/notes-to-cut.tsx": [],
   "examples/shorts/one-pixel.tsx": [],
+  "examples/shorts/raw-vs-edit.tsx": [
+    "paper anchor anchor=edit",
+    "paper until duration=edit",
+    "crop-frame anchor anchor=edit",
+    "crop-frame until duration=edit",
+    "parts anchor anchor=edit",
+    "parts until duration=edit"
+  ],
   "examples/shorts/snake-heart.tsx": [],
   "examples/shorts/cards/hundred-videos-compare.tsx": ["paper anchor anchor=edit", "paper until duration=edit"],
   "examples/launch-recap/video.tsx": [

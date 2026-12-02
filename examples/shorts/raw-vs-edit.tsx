@@ -272,13 +272,11 @@ export default function Video(props: z.infer<typeof schema>) {
         />
       </Track>
       {/* Over the raw, under the edit: the part of the raw the edit shows. */}
-      {props.crop ? (
-        <Track id="crop" layout="free">
-          <Layer id="crop-frame" anchor="edit" duration={{ until: "edit" }}>
-            <CropFrame accent={props.accent} />
-          </Layer>
-        </Track>
-      ) : null}
+      <Track id="crop" hidden={!props.crop} layout="free">
+        <Layer id="crop-frame" anchor="edit" duration={{ until: "edit" }}>
+          <CropFrame accent={props.accent} />
+        </Layer>
+      </Track>
       {/* The edit, with its sound: the voice and its cues, a little under full scale so nothing clips. In its card, or filling the frame. */}
       <Track id="after">
         <Clip
@@ -290,19 +288,15 @@ export default function Video(props: z.infer<typeof schema>) {
         />
       </Track>
       {/* Under the voice: the lo-fi loop, faded in and out, cut to the reel's length. */}
-      {props.music ? (
-        <Track id="music" role="music" layout="free">
-          <Audio id="lofi" src="asset:lofi" start={0} out={T(END)} volume={MUSIC} fade={{ in: 1.5, out: 2.5 }} />
-        </Track>
-      ) : null}
+      <Track id="music" hidden={!props.music} role="music" layout="free">
+        <Audio id="lofi" src="asset:lofi" start={0} out={T(END)} volume={MUSIC} fade={{ in: 1.5, out: 2.5 }} />
+      </Track>
       {/* Over everything, in both views: the edit's parts and where it is in them. Under the phone's caption. */}
-      {props.timeline ? (
-        <Track id="structure" layout="free">
-          <Layer id="parts" anchor="edit" duration={{ until: "edit" }} ground>
-            <Structure accent={props.accent} />
-          </Layer>
-        </Track>
-      ) : null}
+      <Track id="structure" hidden={!props.timeline} layout="free">
+        <Layer id="parts" anchor="edit" duration={{ until: "edit" }} ground>
+          <Structure accent={props.accent} />
+        </Layer>
+      </Track>
     </Composition>
   );
 }

@@ -10,6 +10,7 @@ exports[`what keys expand to > is the same items in the same order for every exa
   "examples/shorts/lunar-eclipse.tsx": "3ecfe626b1129373 5106",
   "examples/shorts/notes-to-cut.tsx": "929c6ce6b5833580 6526",
   "examples/shorts/one-pixel.tsx": "a6c243fd1eb1691b 25304",
+  "examples/shorts/raw-vs-edit.tsx": "000dff1872dba42d 8250",
   "examples/shorts/snake-heart.tsx": "cfa5d3b981b0bb34 3424",
   "examples/showcase/beats.tsx": "c2f489637eaf9fc7 14068",
   "examples/showcase/camera.tsx": "7fddb2d9a970962f 5924",
