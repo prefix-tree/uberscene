@@ -18,6 +18,7 @@ export default defineConfig({
       "@uberscene/kit": here("../../kit/src/index.ts"),
       "@uberscene/player/engine": here("../../player/src/engine.ts"),
       "@uberscene/player/fonts.css": here("../../player/fonts.css"),
+      "@uberscene/player/engine": here("../../player/src/engine.ts"),
       "@uberscene/player": here("../../player/src/index.ts"),
       "@uberscene/editor": here("../src/index.ts"),
     },
