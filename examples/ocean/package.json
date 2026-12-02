@@ -1,0 +1,26 @@
+{
+  "name": "@uberscene/example-ocean",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The swell in 24 seconds, every sound laid in code over a deep-house score: the second film for the sound-breakdown post.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "prepare-media": "tsx scripts/prepare.ts",
+    "music": "tsx scripts/prepare.ts --music",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "mix": "tsx ../nature/scripts/mix.ts video.tsx"
+  },
+  "dependencies": {
+    "@uberscene/kit": "workspace:*",
+    "@uberscene/render": "workspace:*",
+    "@uberscene/sdk": "workspace:*",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

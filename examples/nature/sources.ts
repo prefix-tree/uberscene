@@ -2,16 +2,7 @@
 // (CC0), each fetched into media/ by scripts/prepare.ts with scripts/fetch.ts. Nothing here is committed media: the ids
 // and seconds are enough to fetch the same stretch again. CREDITS.md is written from what was fetched.
 
-export interface Source {
-  /** The asset id the film uses. */
-  readonly id: string;
-  /** `pixabay:<id>` or `freesound:<id>`. */
-  readonly ref: string;
-  /** The seconds of the original to keep. */
-  readonly from: number;
-  readonly to: number;
-  readonly what: string;
-}
+import type { Source } from "./scripts/fetch";
 
 /** The footage: each stretch long enough for its longest use, kept at 1080 high. Pixabay's sound tracks are silent. */
 export const FOOTAGE: readonly Source[] = [

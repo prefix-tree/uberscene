@@ -49,7 +49,20 @@ interface Film {
    * Also render `<name>-breakdown.mp4`: the film above its own timeline, every sound clip with its waveform and the
    * playhead on the film's clock (breakdown.tsx), under a title when it has one.
    */
-  readonly breakdown?: { readonly title?: string; readonly subtitle?: string };
+  readonly breakdown?: {
+    readonly title?: string;
+    readonly subtitle?: string;
+    /**
+     * Stretches (seconds of the film) where the panel under the film shows the film's own file instead of the
+     * timeline, each element's line lit while it is on screen. The timeline comes back after each.
+     */
+    readonly code?: readonly { readonly from: number; readonly to: number }[];
+    /** The film from the top edge (0) instead of under the app's buttons, the pixels left under the timeline, and the
+     * seconds across it (the view scrolls): breakdown.tsx's `filmTop`, `bottom` and `window`. */
+    readonly filmTop?: number;
+    readonly bottom?: number;
+    readonly window?: number;
+  };
 }
 
 const FILMS: Record<string, Film> = {
@@ -59,6 +72,23 @@ const FILMS: Record<string, Film> = {
     needs: "pnpm --filter @uberscene/example-nature prepare-media",
     // No heading: the film's own title (THE WILD) says what it is.
     breakdown: {},
+  },
+  // The swell in 24 seconds over a deep-house score that drops into high-tech minimal, shown the same way.
+  ocean: {
+    file: "ocean/video.tsx",
+    needs: "pnpm --filter @uberscene/example-ocean prepare-media",
+    // The timeline for the first nine seconds, the film's own code for seven (the band shots lit as they cut), and the
+    // timeline again from the drop to the end (beats 18 and 32 of 0.48 s).
+    breakdown: { code: [{ from: 8.64, to: 15.36 }] },
+  },
+  // LIFTOFF in 24 seconds, modern launches over a dark acid-techno score (or the ambient one), shown the same way.
+  space: {
+    file: "space/video.tsx",
+    needs: "pnpm --filter @uberscene/example-space prepare-media",
+    // As the ocean film: the timeline for nine seconds, the film's code until the drop, the timeline to the end. The
+    // square film fills the top from the edge, and the timeline under it shows six seconds at a time, its lanes thick
+    // and its clips named, as an editor's screen does.
+    breakdown: { code: [{ from: 8.64, to: 15.36 }], filmTop: 0, bottom: 40, window: 6 },
   },
   reel: { file: "interview/reel.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
   cards: { file: "interview/cards.tsx", needs: "bash examples/interview/scripts/prepare.sh" },
@@ -163,8 +193,14 @@ for (const [name, film] of Object.entries(FILMS)) {
   const lit = [...video.state.items.values()]
     .filter((p) => SHOWN.has(p.kind) && !p.range.isEmpty())
     .flatMap((p) => {
-      // Written as a prop, or as a field of a table the file maps to elements.
-      const line = lines.findIndex((l) => l.includes(`id="${p.id}"`) || l.includes(`id: "${p.id}"`));
+      // Written as a prop, or as a field of a table the file maps to elements; else named in a helper's call
+      // (`matteBar("matte-top", …)`); else made in a loop, its id a template that starts with the id's stem
+      // (`id={\`band-${i + 1}\`}` for "band-3").
+      const stem = p.id.replace(/-\d+$/, "-");
+      const find = (test: (l: string) => boolean) => lines.findIndex(test);
+      let line = find((l) => l.includes(`id="${p.id}"`) || l.includes(`id: "${p.id}"`));
+      if (line < 0) line = find((l) => l.includes(`"${p.id}"`));
+      if (line < 0 && stem !== p.id) line = find((l) => l.includes(`id={\`${stem}`));
       return line >= 0 ? [{ line, from: round(p.range.start.toSeconds()), to: round(p.range.end.toSeconds()) }] : [];
     });
 
@@ -197,7 +233,19 @@ for (const [name, film] of Object.entries(FILMS)) {
         })();
   const breakdown =
     film.breakdown && (!kinds || kinds.includes("breakdown"))
-      ? { film: id, width, height, length, ...breakdownLanes(video.state, join(folder, "media")), ...film.breakdown }
+      ? (() => {
+          const { code: stretches = [], ...heading } = film.breakdown;
+          const codePages = stretches.map((c) => ({ ...picture, label: "the pictures", from: c.from, to: c.to }));
+          return {
+            film: id,
+            width,
+            height,
+            length,
+            ...breakdownLanes(video.state, join(folder, "media")),
+            ...heading,
+            pages: codePages,
+          };
+        })()
       : undefined;
   for (const [kind, page, extra] of [
     ["code", "frame.tsx", props],

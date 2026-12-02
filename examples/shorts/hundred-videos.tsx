@@ -20,6 +20,16 @@ import {
 
 import { HundredCells } from "./blocks/hundred-cells";
 import { PointList } from "./blocks/point-list";
+import {
+  BEAST_EXPLAIN,
+  BEAST_FULL,
+  END,
+  type Framing,
+  LEX_FULL,
+  MOVE,
+  TO_BEAST,
+  TO_LEX,
+} from "./hundred-videos-framing";
 
 export const schema = z.object({
   /** The one colour that is not navy or white. */
@@ -33,38 +43,12 @@ const NAVY = "#0b1530";
 // set in its own words. The other shorts use Space Grotesk and Inter.
 const poppins = googleFont("Poppins", { weights: [800] });
 
-// The source is 1920x1080 and cuts between two cameras, at these seconds of the excerpt.
-const TO_LEX = 341 / 30;
-const TO_BEAST = 471 / 30;
-const END = 44;
 // The recording peaks at full scale; a little under it, so nothing clips once it is encoded again.
 const VOICE = 0.9;
-
-// A framing is the part of the source that is shown and where it sits. The part is fitted to the frame's width, so
-// a 9:16 part fills the frame and a wider one makes a panel; `y` is the height of its middle, from the frame's top.
-interface Framing {
-  readonly crop: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
-  readonly y: number;
-}
-// MrBeast sits right of centre. Full screen: a 9:16 column round him, the full height of the source.
-const BEAST_FULL: Framing = { crop: { x: 0.52, y: 0, width: 0.316, height: 1 }, y: 960 };
-// Explain: the same shot wider (831 px of the source, shown 1.3 times) and pinned to the top of the frame, so the
-// face sits in the upper part of what a phone leaves clear and there is room under it for a graphic. The footage
-// is then 1404 px tall; the scrim below hides where it ends.
-const EXPLAIN_HEIGHT = 1404;
-const BEAST_EXPLAIN: Framing = {
-  crop: { x: 0.471, y: 0, width: 0.433, height: 1 },
-  y: EXPLAIN_HEIGHT / 2,
-};
-// Lex sits left of centre: a 9:16 column round him.
-const LEX_FULL: Framing = { crop: { x: 0.206, y: 0, width: 0.316, height: 1 }, y: 960 };
 
 /** Where a framing puts the clip: its middle at the framing's height, centred across. */
 const placed = (f: Framing) => ({ y: f.y, origin: "center" }) as const;
 const framed = (f: Framing) => ({ crop: f.crop });
-
-/** How long a move between the two layouts takes. */
-const MOVE = 0.5;
 
 /** Keys from `a` to `b` over a clip's first half second. */
 const move = (a: number, b: number) => [

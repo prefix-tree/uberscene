@@ -1,6 +1,7 @@
 // The music-first check: how far the film's recorded sounds sit under its music, measured, not guessed.
 //
 //   pnpm --filter @uberscene/example-nature mix
+//   pnpm --filter @uberscene/example-ocean mix        (the same check on another film: its path is the argument)
 //
 // It renders the film's sound three times (the film, the music alone, the recordings alone) and reads each with
 // ffmpeg's EBU R128 meter every tenth of a second, then holds the mix to four rules:
@@ -14,13 +15,14 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
-const here = join(import.meta.dirname, "..");
-const repo = join(here, "..", "..");
+const repo = join(import.meta.dirname, "..", "..", "..");
 const cli = join(repo, "packages", "render", "src", "cli.ts");
-const film = join(here, "video.tsx");
-const out = mkdtempSync(join(tmpdir(), "nature-mix-"));
+/** The film to check: the argument, else the nature film. */
+const film = process.argv[2] ? resolve(process.argv[2]) : join(import.meta.dirname, "..", "video.tsx");
+const here = dirname(film);
+const out = mkdtempSync(join(tmpdir(), "film-mix-"));
 
 const BED = 25;
 const CUE = 15;

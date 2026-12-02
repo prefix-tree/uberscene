@@ -8,6 +8,8 @@
   "scripts": {
     "render": "tsx render.ts",
     "sounds": "tsx media/sounds.ts",
+    "variants": "tsx variants.ts",
+    "music": "tsx media/music.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },
