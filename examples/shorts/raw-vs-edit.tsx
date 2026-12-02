@@ -3,14 +3,13 @@
 // graphic, the edit grows to fill the frame, and it goes back to its card where the talk turns. The edit is the
 // rendered `hundred-videos.tsx` (the asset `hundred-videos-short`), so render that file first.
 //
-// Three things show how the edit is built, each a prop so versions can be compared: a frame on the raw marking the
-// part the edit shows (`crop`), the request that starts it (`prompt`), and the edit's parts as a timeline (`timeline`).
+// Two things show how the edit is built, each a prop so versions can be compared: a frame on the raw marking the
+// part the edit shows (`crop`), and the edit's parts as a timeline (`timeline`).
 
 import { z } from "zod";
 
 import { Audio, Clip, Composition, Layer, Track, useLayer } from "@uberscene/kit";
 
-import { ChatReveal } from "./blocks/chat-reveal";
 import { END, PARTS, MOVE as REFRAME } from "./hundred-videos-framing";
 
 export const schema = z.object({
@@ -22,8 +21,6 @@ export const schema = z.object({
   accent: z.string(),
   /** A frame on the raw marking the part of it the edit shows, moving as the edit reframes. */
   crop: z.boolean(),
-  /** The request that starts it, as a chat, over the opening. */
-  prompt: z.boolean(),
   /** The edit's parts as a timeline at the bottom, with a playhead. */
   timeline: z.boolean(),
   /** A quiet lo-fi loop under the voice (`score-lofi.ts`). */
@@ -34,7 +31,6 @@ export const defaults: z.infer<typeof schema> = {
   after: "AI edit",
   accent: "#d9ff3f",
   crop: true,
-  prompt: true,
   timeline: true,
   music: true,
 };
@@ -280,32 +276,6 @@ export default function Video(props: z.infer<typeof schema>) {
         <Track id="crop" layout="free">
           <Layer id="crop-frame" anchor="edit" duration={{ until: "edit" }}>
             <CropFrame accent={props.accent} />
-          </Layer>
-        </Track>
-      ) : null}
-      {/* The request, over the opening, until the edit first fills the frame. */}
-      {props.prompt ? (
-        <Track id="prompt" layout="free">
-          <Layer id="ask" start={0} duration={T(VIEWS[1].at)}>
-            <ChatReveal
-              messages={[
-                { from: "person", text: "Turn this podcast into a short", after: 0.2, name: "ask" },
-                { from: "reply", text: "On it: reframe, graphics, captions.", after: 1, name: "reply" },
-              ]}
-              thinking={0.6}
-              wordsPerSecond={6}
-              label=""
-              x={60}
-              y={226}
-              width={960}
-              size={46}
-              person={INK}
-              onPerson="#ffffff"
-              reply={props.accent}
-              ink={INK}
-              muted="#6b6f78"
-              font='"Space Grotesk"'
-            />
           </Layer>
         </Track>
       ) : null}
