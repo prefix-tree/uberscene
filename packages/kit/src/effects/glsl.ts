@@ -180,3 +180,15 @@ export const FARTHEST = glslModule(
 }
 `,
 );
+
+/**
+ * Reads for the effects that move pixels (the distortions, the directional blurs): `us_edge` reads the picture with a
+ * point past the frame's edge held at the edge, so a warp pulls in the edge's colour rather than transparency; `us_dir`
+ * is the unit vector of an angle in degrees clockwise from up, in uv (y down).
+ */
+export const WARP = glslModule(
+  "warp",
+  `vec4 us_edge(vec2 uv) { return texture(image, clamp(uv, vec2(0.0), vec2(1.0))); }
+vec2 us_dir(float degrees) { float a = radians(degrees); return vec2(sin(a), -cos(a)); }
+`,
+);

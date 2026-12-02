@@ -4,14 +4,17 @@
 import { z } from "zod";
 
 import type { ShaderDefinition } from "../jsx/shader-definition";
+import { bokehBlur, directionalBlur } from "./blurs";
 import { curves, duotone, exposure, levels, lut, recolor, shadowsHighlights, vibrance, whiteBalance } from "./colour";
 import * as cssEffects from "./css";
 import { FALLBACKS } from "./css";
+import { bulge, displacementMap, kaleidoscope, mirror, ripple, twirl, waveWarp } from "./distort";
 import { chromaticAberration, colorKey, cornerPin, regionBlur, zoomBlur } from "./footage";
 import { fractalNoise, halftone, lightLeak, pixelate, scanlines } from "./looks";
 import { grain, vignette } from "./post";
 import { blinds, clockWipe, filmBurn, iris, pixelDissolve, zoom } from "./shader-transitions";
 import type { Neutral } from "./shapes";
+import { emboss, findEdges, posterize, tiles } from "./stylize";
 import { bevel, glow, longShadow, outline } from "./titles";
 
 type Params = Readonly<Record<string, unknown>>;
@@ -101,6 +104,19 @@ export const EFFECTS = {
   scanlines: shaderEntry(scanlines, undefined, { intensity: 0 }),
   lightLeak: shaderEntry(lightLeak, undefined, { intensity: 0 }),
   fractalNoise: shaderEntry(fractalNoise, undefined, { opacity: 0 }),
+  directionalBlur: shaderEntry(directionalBlur, undefined, { length: 0 }),
+  bokehBlur: shaderEntry(bokehBlur, undefined, { radius: 0 }),
+  ripple: shaderEntry(ripple, undefined, { amplitude: 0 }),
+  twirl: shaderEntry(twirl, undefined, { angle: 0 }),
+  bulge: shaderEntry(bulge, undefined, { amount: 0 }),
+  waveWarp: shaderEntry(waveWarp, undefined, { amplitude: 0 }),
+  displacementMap: shaderEntry(displacementMap, undefined, { x: 0, y: 0 }),
+  mirror: shaderEntry(mirror, undefined, { position: 1, flip: false }),
+  kaleidoscope: shaderEntry(kaleidoscope, undefined, { segments: 1 }),
+  posterize: shaderEntry(posterize),
+  emboss: shaderEntry(emboss, undefined, { strength: 0, grey: false }),
+  findEdges: shaderEntry(findEdges, undefined, { amount: 0 }),
+  tiles: shaderEntry(tiles, undefined, { size: 1, gap: 0 }),
 } as const satisfies Record<string, EffectEntry>;
 
 /** Built-in effects' params that had another name before 0.6, by effect: the old name to the new. */
@@ -211,7 +227,9 @@ export const EFFECT_FAMILIES: Readonly<Record<string, readonly VideoEffectType[]
   ],
   Footage: ["colorKey", "regionBlur", "cornerPin", "zoomBlur", "chromaticAberration"],
   "Titles and shapes": ["glow", "outline", "longShadow", "bevel"],
-  Stylize: ["halftone", "pixelate", "scanlines"],
+  Blur: ["directionalBlur", "bokehBlur"],
+  Distort: ["ripple", "twirl", "bulge", "waveWarp", "displacementMap", "mirror", "kaleidoscope"],
+  Stylize: ["halftone", "pixelate", "scanlines", "posterize", "emboss", "findEdges", "tiles"],
   "Light and texture": ["lightLeak", "fractalNoise"],
 };
 export type TransitionType = keyof typeof TRANSITIONS;

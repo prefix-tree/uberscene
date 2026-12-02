@@ -292,6 +292,52 @@
       ]
     },
     {
+      "text": "Blur",
+      "items": [
+        {
+          "text": "directionalBlur",
+          "link": "/reference/effects/directionalBlur"
+        },
+        {
+          "text": "bokehBlur",
+          "link": "/reference/effects/bokehBlur"
+        }
+      ]
+    },
+    {
+      "text": "Distort",
+      "items": [
+        {
+          "text": "ripple",
+          "link": "/reference/effects/ripple"
+        },
+        {
+          "text": "twirl",
+          "link": "/reference/effects/twirl"
+        },
+        {
+          "text": "bulge",
+          "link": "/reference/effects/bulge"
+        },
+        {
+          "text": "waveWarp",
+          "link": "/reference/effects/waveWarp"
+        },
+        {
+          "text": "displacementMap",
+          "link": "/reference/effects/displacementMap"
+        },
+        {
+          "text": "mirror",
+          "link": "/reference/effects/mirror"
+        },
+        {
+          "text": "kaleidoscope",
+          "link": "/reference/effects/kaleidoscope"
+        }
+      ]
+    },
+    {
       "text": "Stylize",
       "items": [
         {
@@ -305,6 +351,22 @@
         {
           "text": "scanlines",
           "link": "/reference/effects/scanlines"
+        },
+        {
+          "text": "posterize",
+          "link": "/reference/effects/posterize"
+        },
+        {
+          "text": "emboss",
+          "link": "/reference/effects/emboss"
+        },
+        {
+          "text": "findEdges",
+          "link": "/reference/effects/findEdges"
+        },
+        {
+          "text": "tiles",
+          "link": "/reference/effects/tiles"
         }
       ]
     },

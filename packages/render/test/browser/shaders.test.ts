@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { manifest as mediaManifest } from "../../../player/e2e/app/composition";
 import generateMedia, { mediaDir } from "../../../player/e2e/gen-media";
 import { directoryResolver, loadVideo, renderStill } from "../../src";
+import { blankPicture, encodePng } from "../../src/png";
 import { pixel, readImage } from "../helpers/output";
 
 const scratch = join(import.meta.dirname, "..", ".tmp", "shaders");
@@ -668,6 +669,140 @@ describe("stylizers and generators", () => {
     expect(Math.max(...a.map((c) => c?.[0] ?? 0)) - Math.min(...a.map((c) => c?.[0] ?? 0))).toBeGreaterThan(60);
     expect(again).toEqual(a);
     expect(b.filter((c, i) => Math.abs((c?.[0] ?? 0) - (a[i]?.[0] ?? 0)) > 10).length).toBeGreaterThan(20);
+  });
+});
+
+describe("distortions", () => {
+  // Red and blue halves, left and right (`across`) or top and bottom (`down`); a red disc of 12 pixels in the middle on
+  // blue (`disc`); or a grey ramp from black at the left to white at the right (`ramp`).
+  const PAINT = `const paint = effect({
+    name: "paint",
+    params: z.object({ mode: z.enum(["across", "down", "disc", "ramp"]) }),
+    shader: \`vec4 effect(vec2 uv) {
+  vec2 p = uv * resolution;
+  vec4 red = vec4(1.0, 0.0, 0.0, 1.0), blue = vec4(0.0, 0.0, 1.0, 1.0);
+  if (params.mode == params.mode.across) return uv.x < 0.5 ? red : blue;
+  if (params.mode == params.mode.down) return uv.y < 0.5 ? red : blue;
+  if (params.mode == params.mode.disc) return length(p - resolution / 2.0) < 12.0 ? red : blue;
+  return vec4(vec3(uv.x), 1.0);
+}\`,
+  });`;
+  type Mode = "across" | "down" | "disc" | "ramp";
+  const RED = [255, 0, 0];
+  const BLUE = [0, 0, 255];
+  const at = (
+    name: string,
+    mode: Mode,
+    effect: string,
+    points: [number, number][],
+    extra: Readonly<Record<string, { kind: "lut" | "image"; file: string }>> = {},
+  ) =>
+    colourAt(
+      name,
+      `<Track id="t"><Clip id="c" src="asset:solid" fit="cover" effects={[{ type: paint, mode: "${mode}" }, ${effect}]} /></Track>`,
+      PAINT,
+      0.5,
+      points,
+      extra,
+    );
+
+  it("twirl turns the picture clockwise for a positive angle, and the other way for a negative one", async () => {
+    // Clockwise, the red top half comes round to the right of the centre and the blue bottom to its left.
+    const [right, left] = await at("twirl-cw", "down", `{ type: "twirl", angle: 90, radius: 150 }`, [
+      [190, 90],
+      [130, 90],
+    ]);
+    expect(near(right, RED)).toBe(true);
+    expect(near(left, BLUE)).toBe(true);
+    const [back] = await at("twirl-ccw", "down", `{ type: "twirl", angle: -90, radius: 150 }`, [[190, 92]]);
+    expect(near(back, BLUE)).toBe(true);
+  });
+
+  it("bulge grows the centre, and a negative amount shrinks it", async () => {
+    // The red disc is 12 pixels across the middle: bulged, it reaches 20 pixels out; pinched, it is gone at 6.
+    const [plain] = await at("bulge-0", "disc", `{ type: "bulge", amount: 0, radius: 80 }`, [[180, 90]]);
+    expect(near(plain, BLUE)).toBe(true);
+    const [grown] = await at("bulge-grow", "disc", `{ type: "bulge", amount: 0.8, radius: 80 }`, [[180, 90]]);
+    expect(near(grown, RED)).toBe(true);
+    const [pinched] = await at("bulge-pinch", "disc", `{ type: "bulge", amount: -0.8, radius: 80 }`, [[166, 90]]);
+    expect(near(pinched, BLUE)).toBe(true);
+  });
+
+  it("mirror reflects the side and the axis it is given", async () => {
+    const [right] = await at("mirror-v", "across", `{ type: "mirror" }`, [[240, 90]]);
+    expect(near(right, RED)).toBe(true);
+    const [left] = await at("mirror-flip", "across", `{ type: "mirror", flip: true }`, [[80, 90]]);
+    expect(near(left, BLUE)).toBe(true);
+    const [bottom, side] = await at("mirror-h", "down", `{ type: "mirror", axis: "horizontal" }`, [
+      [160, 150],
+      [300, 170],
+    ]);
+    expect(near(bottom, RED)).toBe(true);
+    expect(near(side, RED)).toBe(true);
+  });
+
+  it("displacementMap moves pixels by the map's red: full red moves the picture x pixels right", async () => {
+    const map = join(dir, "push-right.png");
+    writeFileSync(map, encodePng(blankPicture(16, 16, [255, 128, 128])));
+    const extra = { push: { kind: "image" as const, file: map } };
+    // The red left half ends at 160: moved 40 pixels right, it covers 180 and not 210.
+    const [moved, past] = await at(
+      "displace",
+      "across",
+      `{ type: "displacementMap", src: "asset:push", x: 40, y: 0 }`,
+      [
+        [180, 90],
+        [210, 90],
+      ],
+      extra,
+    );
+    expect(near(moved, RED)).toBe(true);
+    expect(near(past, BLUE)).toBe(true);
+    const [still] = await at(
+      "displace-0",
+      "across",
+      `{ type: "displacementMap", src: "asset:push", x: 0, y: 0 }`,
+      [[180, 90]],
+      extra,
+    );
+    expect(near(still, BLUE)).toBe(true);
+  });
+
+  it("refuses a map that is not an image", async () => {
+    const file = join(dir, "lut-map.tsx");
+    writeFileSync(
+      file,
+      `import { Clip, Composition, Track } from "@uberscene/kit";
+export const manifest = ${JSON.stringify({ assets: { ...mediaManifest.assets, grade: { id: "grade", kind: "lut", duration: 0 } } })};
+export default function Video() {
+  return <Composition fps={30} width={320} height={180}><Track id="t"><Clip id="c" src="asset:solid" effects={[{ type: "displacementMap", src: "asset:grade" }]} /></Track></Composition>;
+}`,
+    );
+    const loaded = await loadVideo(file);
+    expect(loaded.state.errors.map((e) => e.message)).toEqual([
+      "asset asset:grade is a lut; displacementMap reads an image",
+    ]);
+  });
+
+  it("posterize keeps as many levels as it is asked for", async () => {
+    const row = Array.from({ length: 320 }, (_, x): [number, number] => [x, 90]);
+    const greys = (await at("posterize", "ramp", `{ type: "posterize", levels: 4 }`, row)).map((c) => c?.[0] ?? 0);
+    // Levels are 0, 85, 170 and 255; the export's encode blurs a pixel or two at each step, so count the plateaus.
+    const plateaus = [0, 85, 170, 255].map((v) => greys.filter((g) => Math.abs(g - v) <= 6).length);
+    expect(plateaus.every((n) => n > 60)).toBe(true);
+    expect(greys.filter((g) => [0, 85, 170, 255].every((v) => Math.abs(g - v) > 6)).length).toBeLessThan(12);
+  });
+
+  it("works on an adjustment as on a clip: mirror over everything beneath it", async () => {
+    const [right] = await colourAt(
+      "mirror-adjust",
+      `<Track id="t"><Clip id="c" src="asset:solid" fit="cover" effects={[{ type: paint, mode: "across" }]} /></Track>
+     <Track id="fx" layout="free"><Adjustment id="a" start={0} duration={2} effects={[{ type: "mirror" }]} /></Track>`,
+      PAINT,
+      0.5,
+      [[240, 90]],
+    );
+    expect(near(right, RED)).toBe(true);
   });
 });
 

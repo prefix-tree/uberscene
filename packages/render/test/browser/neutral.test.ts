@@ -108,6 +108,20 @@ const CASES: readonly { type: string; neutral: string; shape?: boolean }[] = [
   { type: "scanlines", neutral: "{ intensity: 0 }" },
   { type: "lightLeak", neutral: "{ intensity: 0 }" },
   { type: "fractalNoise", neutral: "{ opacity: 0 }" },
+  // The two blurs' first passes: at length or radius 0 every tap reads the pixel itself.
+  { type: "directionalBlur", neutral: "{ length: 0 }" },
+  { type: "bokehBlur", neutral: "{ radius: 0 }" },
+  { type: "ripple", neutral: "{ amplitude: 0 }" },
+  { type: "twirl", neutral: "{ angle: 0 }" },
+  { type: "bulge", neutral: "{ amount: 0 }" },
+  { type: "waveWarp", neutral: "{ amplitude: 0 }" },
+  { type: "displacementMap", neutral: '{ src: "asset:logo", x: 0, y: 0 }' },
+  { type: "mirror", neutral: "{ position: 1, flip: false }" },
+  { type: "kaleidoscope", neutral: "{ segments: 1 }" },
+  { type: "posterize", neutral: "{ levels: 256 }" },
+  { type: "emboss", neutral: "{ strength: 0, grey: false }" },
+  { type: "findEdges", neutral: "{ amount: 0 }" },
+  { type: "tiles", neutral: "{ size: 1, gap: 0 }" },
 ];
 
 const measured: Record<string, { off: number; max: number }> = {};
