@@ -114,6 +114,13 @@ export class PlayerCore {
   private fonts: Promise<void> = Promise.resolve();
   private fontsOf: ResolvedState["fonts"] | null = null;
   private readonly fontsWanted: boolean;
+  /** The pictures of the overlays drawn into the canvas, by id, as the DOM layer last drew them; the canvas paints these. */
+  private readonly overlayPictures = new Map<string, AnyCanvas>();
+  /** Every picture handed over, the hidden ones (`hideOverlay`) too. */
+  private readonly handedPictures = new Map<string, AnyCanvas>();
+  private readonly hiddenOverlays = new Set<string>();
+  /** The moment each overlay's picture was drawn at, once the canvas has painted it. */
+  private readonly pictureTimes = new Map<string, number>();
   /**
    * Resolves the scene a `<Nested of>` draws, once per scene: what the compositor paints its footage from, and what
    * the DOM layer draws its overlays from, so both read the same state object.
@@ -163,6 +170,7 @@ export class PlayerCore {
         this.emit("error", { asset, error: new Error(`texture ${asset}: ${error.message}`), fatal: false }),
       ),
       resolveNested,
+      overlays: this.overlayPictures,
       onFrame: (time, frame) => this.publish(time, frame),
       onError: (e) => this.emit("error", e),
     });
@@ -395,6 +403,52 @@ export class PlayerCore {
     }
     this.compositor.attach(ctx, band);
     if (ctx && !this.transport.playing) void this.compositor.tick(this.transport.time(), { wait: true });
+  }
+
+  /**
+   * The picture of an overlay drawn into the canvas (a blended or masked title): the whole frame as the DOM layer drew
+   * it at composition time `time`, which the canvas then paints with its blend, mask, vignette and grain. Repaints
+   * that moment with it; resolves once painted, so an export holds its frame until then. `null` forgets it.
+   */
+  setOverlayPicture(id: string, picture: AnyCanvas | null, time?: number): Promise<void> {
+    if (picture) this.handedPictures.set(id, picture);
+    else this.handedPictures.delete(id);
+    this.syncPicture(id);
+    if (!picture) this.pictureTimes.delete(id);
+    if (this.disposed || time === undefined) return Promise.resolve();
+    return this.compositor.tick(time, { wait: true, exact: this.exactTime }).then(() => {
+      if (this.handedPictures.get(id) === picture) this.pictureTimes.set(id, time);
+    });
+  }
+
+  /**
+   * Whether the canvas, as last painted at `time`, holds the picture of that moment for every overlay it draws into
+   * it: what a capture of another moment waits for, so no cell shows an overlay's picture from the moment before.
+   */
+  overlayPicturesAt(time: number): boolean {
+    const plan = this.compositor.lastPlanBuilt;
+    if (!plan || plan.time !== time) return false;
+    return plan.ops.every(
+      (op) => op.kind !== "overlay" || this.hiddenOverlays.has(op.id) || this.pictureTimes.get(op.id) === time,
+    );
+  }
+
+  /**
+   * Leaves an overlay drawn into the canvas out of the canvas, or puts it back: for a picture without it (a contact
+   * sheet's "without" cell), where hiding its DOM hides nothing. Repaints the moment shown.
+   */
+  hideOverlay(id: string, hidden: boolean): Promise<void> {
+    if (hidden) this.hiddenOverlays.add(id);
+    else this.hiddenOverlays.delete(id);
+    this.syncPicture(id);
+    if (this.disposed) return Promise.resolve();
+    return this.compositor.tick(this.snapshot.time, { wait: true, exact: this.exactTime });
+  }
+
+  private syncPicture(id: string): void {
+    const picture = this.handedPictures.get(id);
+    if (picture && !this.hiddenOverlays.has(id)) this.overlayPictures.set(id, picture);
+    else this.overlayPictures.delete(id);
   }
 
   addEventListener<K extends keyof PlayerEvents>(type: K, fn: Listener<K>): () => void {

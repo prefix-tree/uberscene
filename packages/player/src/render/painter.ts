@@ -20,6 +20,11 @@ export interface PaintInputs {
   /** For an op with `matte`: the matte's frame at the same source time, whose luminance becomes the op's alpha. */
   readonly mattes?: ReadonlyMap<string, Frame | null>;
   readonly nested: ReadonlyMap<string, AnyCanvas>;
+  /**
+   * For an `overlay` op: the overlay's picture, the whole frame as the DOM layer draws it (HTML-in-Canvas). An overlay
+   * with none (a browser without HTML-in-Canvas, where it stays DOM) is not painted.
+   */
+  readonly overlays?: ReadonlyMap<string, AnyCanvas>;
   /** The textures effect params name (`"asset:ID"`), loaded. */
   readonly textures?: ShaderTextures;
 }
@@ -78,10 +83,17 @@ export class CanvasPainter {
 
   private drawOp(ctx: Ctx2D, given: DrawOp, inputs: PaintInputs): void {
     const op = this.withoutWebGl(given);
-    const frame = op.kind === "nested" ? null : (inputs.frames.get(op.id) ?? null);
-    const nested = op.kind === "nested" ? (inputs.nested.get(op.id) ?? null) : null;
-    if (op.kind !== "nested" && !frame) return;
-    if (op.kind === "nested" && !nested) return;
+    // A picture made elsewhere: a nested composition's canvas, or an overlay's picture of the frame.
+    const made = op.kind === "nested" || op.kind === "overlay";
+    const frame = made ? null : (inputs.frames.get(op.id) ?? null);
+    const nested =
+      op.kind === "nested"
+        ? (inputs.nested.get(op.id) ?? null)
+        : op.kind === "overlay"
+          ? (inputs.overlays?.get(op.id) ?? null)
+          : null;
+    if (!made && !frame) return;
+    if (made && !nested) return;
     // A cutout without its matte's frame is not drawn, rather than drawn whole over what it should sit on.
     this.mattes = inputs.mattes ?? new Map();
     if (op.matte && !this.mattes.get(op.id)) return;
@@ -204,7 +216,14 @@ export class CanvasPainter {
 
   private blit(ctx: Ctx2D, op: DrawOp, frame: Frame | null, nested: AnyCanvas | null): void {
     const { w, h } = op.rect;
-    if (nested) {
+    if (nested && op.kind === "overlay") {
+      // The overlay's picture is the whole frame with the overlay already in place: drawn as it is, under the clip and
+      // mask the element's own matrix set.
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(nested, 0, 0, this.width, this.height);
+      ctx.restore();
+    } else if (nested) {
       // A crop is in the nested composition's pixels, which its canvas is made at.
       const c = op.crop;
       if (c) ctx.drawImage(nested, c.x, c.y, c.w, c.h, 0, 0, w, h);

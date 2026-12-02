@@ -1,4 +1,4 @@
-import { memo, type ReactNode, useMemo } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useMemo } from "react";
 
 import { effectEntry } from "@uberscene/kit/schema";
 import { endTicks, type Placement, type ResolvedState, secondsSinceStart, startTicks } from "@uberscene/sdk/resolver";
@@ -8,6 +8,7 @@ import { trackBands } from "../model/backdrop";
 import { trackCamera } from "../model/camera";
 import { buildFramePlan, type DrawOp } from "../model/frame-plan";
 import type { ClipRect } from "../model/motion";
+import { drawnOnCanvas } from "../model/overlay-ops";
 import { effectPipeline } from "../model/shaders";
 import { frameIndex, frameTime } from "../model/time";
 import { type Matrix2D, matrixToCss } from "../model/transform";
@@ -110,6 +111,7 @@ export function DomLayer({ state, interiors, layer = "front", slot, time: given,
                   space={spaces.get(item.placement.id) ?? root}
                   interior={interiors.get(item.placement.id)}
                   scope={scope}
+                  onCanvas={layer !== "scene" && drawnOnCanvas(item.placement, item.children)}
                 />
               );
             })}
@@ -222,11 +224,26 @@ export interface ElementCellProps {
   space: Space;
   /** The ids of the nested elements that place it (`ElementProps.scope`). */
   scope?: string | undefined;
+  /**
+   * It needs the canvas beneath it (a blend, a mask, a vignette or grain: `drawnOnCanvas`), and is in the player's own
+   * scene: its picture is painted on its track's canvas (`overlayOps`) and its DOM is kept, but not shown.
+   */
+  onCanvas?: boolean | undefined;
 }
 
 /** Re-renders only when the element's own relative frame or placement changes. */
 const Element = memo(
-  function Element({ item, state, time, interior, space, scope }: ElementCellProps) {
+  function Element({ item, state, time, interior, space, scope, onCanvas = false }: ElementCellProps) {
+    const core = usePlayer();
+    const id = item.placement.id;
+    // Drawn into the canvas where the browser can (HTML-in-Canvas); elsewhere it stays DOM, as a plain overlay.
+    const intoCanvas = onCanvas && htmlInCanvas();
+    // Its picture goes when it does: the canvas paints no overlay op without one.
+    useEffect(() => (intoCanvas ? () => void core.setOverlayPicture(id, null) : undefined), [core, id, intoCanvas]);
+    const onPicture = useCallback(
+      (picture: HTMLCanvasElement) => core.setOverlayPicture(id, picture, time),
+      [core, id, time],
+    );
     const props: ElementProps = {
       placement: item.placement,
       children: item.children,
@@ -240,7 +257,7 @@ const Element = memo(
     const content = drawing?.render(props, { interior }) ?? null;
     // An element with no effects of its own (an adjustment, whose effects the canvas draws) is its content alone.
     const piped = drawing?.effects === "pipeline";
-    if (piped) warnPostOnOverlay(item.placement.id, item.children);
+    if (piped && !intoCanvas) warnNotOnCanvas(id, item.placement, item.children, onCanvas);
     // An overlay's effects run in file order over its picture, drawn through HTML-in-Canvas. Without HTML-in-Canvas
     // they draw as CSS (overlays/layout.ts), and only the ones with no CSS form are left here, to be reported.
     const passes = !piped
@@ -253,10 +270,16 @@ const Element = memo(
     // anew each time, and a three.js scene would be set up again in the middle of the video.
     if (!content || !piped) return content;
     const list = passes ?? [];
-    if (list.length === 0 && !hasShaderEffect(item.children)) return content;
+    if (list.length === 0 && !intoCanvas && !hasShaderEffect(item.children)) return content;
     const { width, height } = state.composition;
     return (
-      <ShaderBox id={scopedId(item.placement.id, scope)} width={width} height={height} passes={list}>
+      <ShaderBox
+        id={scopedId(id, scope)}
+        width={width}
+        height={height}
+        passes={list}
+        onPicture={intoCanvas ? onPicture : undefined}
+      >
         {content}
       </ShaderBox>
     );
@@ -275,16 +298,19 @@ function hasShaderEffect(children: readonly Placement[]): boolean {
   );
 }
 
-/** Vignette and grain are painted on the canvas; an overlay has no pass for them yet, so the preview says so once. */
-function warnPostOnOverlay(id: string, children: readonly Placement[]): void {
-  for (const c of children) {
-    if (c.kind !== "effect" || c.props.enabled === false || effectEntry(c.props.type)?.draw.kind !== "post") continue;
-    const type = String(c.props.type);
-    devWarn(
-      `effect:${id}:${type}`,
-      `effect "${type}" on overlay "${id}" is not drawn: put it on a clip or an <Adjustment>`,
-    );
-  }
+/**
+ * An overlay that needs the canvas beneath it (`drawnOnCanvas`) but is drawn as DOM: in a browser without
+ * HTML-in-Canvas, or inside a nested scene. It shows without its blend, mask, vignette and grain; the preview says so
+ * once.
+ */
+function warnNotOnCanvas(id: string, p: Placement, children: readonly Placement[], inPlayer: boolean): void {
+  if (!drawnOnCanvas(p, children)) return;
+  devWarn(
+    `on-canvas:${id}`,
+    inPlayer
+      ? `"${id}" has a blend, a mask, a vignette or grain; this browser has no HTML-in-Canvas (Chrome's CanvasDrawElement feature), so it shows without them (the export draws them)`
+      : `"${id}" has a blend, a mask, a vignette or grain, which an overlay inside a nested sequence is drawn without`,
+  );
 }
 
 /**
@@ -311,7 +337,7 @@ export function sameElement(a: ElementCellProps, b: ElementCellProps): boolean {
       p.runs !== q.runs)
   )
     return false;
-  if (a.interior !== b.interior || a.scope !== b.scope) return false;
+  if (a.interior !== b.interior || a.scope !== b.scope || Boolean(a.onCanvas) !== Boolean(b.onCanvas)) return false;
   if (
     a.item.children.length !== b.item.children.length ||
     a.item.children.some(

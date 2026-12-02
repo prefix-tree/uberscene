@@ -5,6 +5,7 @@ import { backdropTracks, trackBands } from "./backdrop";
 import { CANVAS_OPS } from "./canvas-ops";
 import type { PostEffect } from "./effects";
 import type { ClipRect } from "./motion";
+import { overlayOps } from "./overlay-ops";
 import { looseProps } from "./props";
 import type { ShaderPass, TransitionPass } from "./shaders";
 import { frameIndex } from "./time";
@@ -28,7 +29,8 @@ export interface MaskSpec {
 
 export interface DrawOp {
   readonly id: string;
-  readonly kind: "video" | "image" | "nested" | "error" | "adjustment";
+  /** `overlay`: an overlay drawn into the canvas (`overlayOps`), its picture made by the DOM layer. */
+  readonly kind: "video" | "image" | "nested" | "error" | "adjustment" | "overlay";
   readonly asset?: string;
   readonly sourceTime?: number;
   readonly nested?: { readonly state: ResolvedState; readonly time: number };
@@ -104,7 +106,8 @@ export type ResolveNested = (p: Placement) => ResolvedState | null;
  * Everything the painter needs to draw composition time `t`, in draw order.
  * Pure: the same state and time give a deep-equal plan. Each visible item's
  * ops are its kind's (`CANVAS_OPS`); the kinds drawn as DOM have none, and the
- * DOM layer reads `visiblePlacements` itself.
+ * DOM layer reads `visiblePlacements` itself, but for an overlay that needs the
+ * canvas beneath it (`overlayOps`), whose picture is painted in its place.
  */
 export function buildFramePlan(state: ResolvedState, t: number, resolveNested?: ResolveNested): FramePlan {
   const comp = state.composition;
@@ -123,7 +126,9 @@ export function buildFramePlan(state: ResolvedState, t: number, resolveNested?: 
   };
   for (const item of visiblePlacements(state, t)) {
     const band = bands.bandOf.get(item.track.id) ?? 0;
-    const made = CANVAS_OPS[item.placement.kind]?.({ state, t, resolveNested, warnings, ops, band }, item) ?? [];
+    const ctx = { state, t, resolveNested, warnings, ops, band };
+    const own = CANVAS_OPS[item.placement.kind];
+    const made = own ? own(ctx, item) : overlayOps(ctx, item);
     for (const op of made) ops.push(banded(op, item.track.id));
   }
   const footage =

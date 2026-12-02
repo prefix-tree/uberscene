@@ -130,7 +130,8 @@ function dipOp(x: Placement, amount: number, width: number, height: number): Dra
   };
 }
 
-function maskOf(children: readonly Placement[], warnings: string[]): MaskSpec | undefined {
+/** The first `<Mask>` among an element's children, as the painter draws it; footage and overlays drawn on the canvas share it. */
+export function maskOf(children: readonly Placement[], warnings: string[]): MaskSpec | undefined {
   const m = children.find((c) => c.kind === "mask");
   if (!m) return undefined;
   const props = looseProps(m);

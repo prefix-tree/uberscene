@@ -40,16 +40,23 @@ function runnerFor(width: number, height: number): ShaderRunner {
  * An overlay drawn through the effects the file declares (`effect()`): its DOM lives inside a canvas
  * (HTML-in-Canvas), which draws it, runs the shaders over the picture and shows the result. The box is the frame's
  * size, so the overlay keeps its place in it. A browser without HTML-in-Canvas shows the overlay without the effects.
+ *
+ * With `onPicture`, the result is not shown here: it is handed over (an overlay drawn into the player's canvas, which
+ * paints it with its blend, mask, vignette and grain), and the box stays clear. Its DOM is still laid out inside it,
+ * measurable and hit-testable. The frame is held until `onPicture` resolves.
  */
 export function ShaderBox(p: {
   readonly id: string;
   readonly width: number;
   readonly height: number;
   readonly passes: readonly ShaderPass[];
+  readonly onPicture?: ((picture: HTMLCanvasElement) => Promise<void>) | undefined;
   readonly children: ReactNode;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
+  /** What `onPicture` is given: the box's picture, kept apart from the box, which is cleared. */
+  const pictureRef = useRef<HTMLCanvasElement | null>(null);
   const supported = htmlInCanvas();
   // Every render: the time, the params or the content may have changed. The export waits for the frame (holdLayerFrame).
   useLayoutEffect(() => {
@@ -85,6 +92,16 @@ export function ShaderBox(p: {
         arm();
         return;
       }
+      // A face is fetched only when layout first sets text in it, which can be this paint: text drawn now would be in
+      // the fallback face. Draw once the face is in, after the paint that sets the text in it.
+      if (typeof document !== "undefined" && document.fonts?.status === "loading") {
+        canvas.removeEventListener("paint", draw);
+        cancelAnimationFrame(frame);
+        void document.fonts.ready.then(() => {
+          if (!done) arm();
+        });
+        return;
+      }
       // A canvas inside the box (three.js draws into one) shows what it drew only after the browser has painted
       // it: at this paint the box would still be given the canvas's frame before. One more paint, then draw.
       if (!repainted && inner.querySelector("canvas")) {
@@ -93,6 +110,7 @@ export function ShaderBox(p: {
         arm();
         return;
       }
+      let handed: Promise<void> | null = null;
       try {
         const ctx = canvas.getContext("2d") as DrawingContext | null;
         if (!ctx) return;
@@ -105,10 +123,25 @@ export function ShaderBox(p: {
           ctx.clearRect(0, 0, p.width, p.height);
           ctx.drawImage(result as CanvasImageSource, 0, 0);
         }
+        if (p.onPicture) {
+          const picture = pictureOf(pictureRef, p.width, p.height);
+          const pctx = picture.getContext("2d");
+          if (pctx) {
+            pctx.clearRect(0, 0, p.width, p.height);
+            pctx.drawImage(canvas, 0, 0);
+          }
+          ctx.clearRect(0, 0, p.width, p.height);
+          handed = p.onPicture(picture);
+        }
       } catch (error) {
         devWarn(`shader-error:${p.id}`, `"${p.id}": ${error instanceof Error ? error.message : String(error)}`);
       } finally {
-        finish();
+        if (handed)
+          handed.then(finish, (error: unknown) => {
+            devWarn(`shader-error:${p.id}`, `"${p.id}": ${error instanceof Error ? error.message : String(error)}`);
+            finish();
+          });
+        else finish();
       }
     };
     arm();
@@ -119,6 +152,7 @@ export function ShaderBox(p: {
     };
   });
   if (!supported) {
+    if (p.onPicture) return <>{p.children}</>;
     devWarn(
       `html-in-canvas:${p.id}`,
       `"${p.id}" has an effect the file declares; this browser has no HTML-in-Canvas (Chrome's CanvasDrawElement feature), so it shows without it (the export draws it)`,
@@ -130,14 +164,28 @@ export function ShaderBox(p: {
     <canvas
       ref={canvasRef}
       data-shader-box={p.id}
+      {...(p.onPicture ? { "data-on-canvas": "" } : {})}
       width={p.width}
       height={p.height}
       style={{ ...box, pointerEvents: "none" }}
       {...{ layoutsubtree: "", content: "drawable" }}
     >
-      <div ref={innerRef} style={box} {...{ drawable: "" }}>
+      {/* Handed over, the picture is blended by the canvas: a CSS blend inside is kept to the overlay's own pixels. */}
+      <div ref={innerRef} style={p.onPicture ? { ...box, isolation: "isolate" } : box} {...{ drawable: "" }}>
         {p.children}
       </div>
     </canvas>
   );
+}
+
+/** The canvas a box hands its picture over in, made once at the frame's size. */
+function pictureOf(ref: { current: HTMLCanvasElement | null }, width: number, height: number): HTMLCanvasElement {
+  let picture = ref.current;
+  if (!picture) {
+    picture = document.createElement("canvas");
+    ref.current = picture;
+  }
+  if (picture.width !== width) picture.width = width;
+  if (picture.height !== height) picture.height = height;
+  return picture;
 }
