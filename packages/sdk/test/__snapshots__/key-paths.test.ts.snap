@@ -4,6 +4,7 @@ exports[`what keys expand to > is the same items in the same order for every exa
 {
   "examples/launch-recap/video.tsx": "012fc936fc62d221 3464",
   "examples/shorts/cards/hundred-videos-compare.tsx": "ce0c0059e72f1c27 706",
+  "examples/shorts/clip-band.tsx": "82a815e000b20ccd 3077",
   "examples/shorts/game-lighting.tsx": "9d874e7e41cdf027 2520",
   "examples/shorts/hundred-videos.tsx": "88aae7a164c7fb9e 5268",
   "examples/shorts/lighting-explained.tsx": "c3216512fcf08926 2209",
