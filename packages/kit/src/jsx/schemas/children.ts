@@ -4,8 +4,7 @@ import { isKeyframeProperty } from "../capabilities";
 import { zEasing, zVideoEffectType } from "../enums";
 import { GENERATOR_TYPES, LOOP_DIRECTIONS } from "../generators";
 import { refPattern } from "../ref";
-import { bezierPointSchema, idSchema, loopModeMoved, paramValue, vec2Schema } from "./common";
-import { zMaskType } from "./enums-local";
+import { loopModeMoved, paramValue } from "./common";
 
 const paramsSchema = z.record(z.string(), paramValue);
 
@@ -89,45 +88,4 @@ export const freezeSchema = z.strictObject({
   duration: z.number().positive(),
 });
 
-const bezierPathSchema = z.strictObject({
-  points: z.array(bezierPointSchema).min(2),
-  closed: z.boolean().default(true),
-});
-
-export const maskSchema = z.strictObject({
-  /** The mask's name. */
-  id: idSchema,
-  /** `shape` for a rectangle, ellipse or polygon; `drawn` for a bezier `path`. */
-  type: zMaskType.default("shape"),
-  /** The region it shows: `{ rect }`, `{ ellipse }` or `{ polygon }`, in the clip's pixels. */
-  shape: z
-    .union([
-      z.strictObject({
-        rect: z.strictObject({
-          x: z.number(),
-          y: z.number(),
-          width: z.number().positive(),
-          height: z.number().positive(),
-          cornerRadius: z.number().nonnegative().optional(),
-        }),
-      }),
-      z.strictObject({
-        ellipse: z.strictObject({
-          cx: z.number(),
-          cy: z.number(),
-          rx: z.number().positive(),
-          ry: z.number().positive(),
-        }),
-      }),
-      z.strictObject({ polygon: z.array(vec2Schema).min(3) }),
-    ])
-    .optional(),
-  /** A drawn mask's outline: bezier points with handles, closed or open. */
-  path: bezierPathSchema.optional(),
-  /** Softens the mask's edge, in pixels. */
-  feather: z.number().min(0).max(100).default(0),
-  /** Shows everything outside the region instead of inside. */
-  inverted: z.boolean().default(false),
-  /** How much the mask hides: 1 hides fully outside the region, 0 not at all. */
-  opacity: z.number().min(0).max(1).default(1),
-});
+export { maskSchema } from "./mask";

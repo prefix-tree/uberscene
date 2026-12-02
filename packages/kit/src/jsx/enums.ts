@@ -142,6 +142,11 @@ export const TEXT_ALIGNS = ["left", "center", "right", "justify"] as const;
 export const TEXT_VALIGNS = ["top", "middle", "bottom"] as const;
 export const TEXT_DECORATIONS = ["none", "underline", "lineThrough", "overline"] as const;
 export const MASK_TYPES = ["shape", "drawn"] as const;
+/**
+ * How a mask joins the masks before it on its element, in file order: `add` unites its area with theirs, `subtract`
+ * takes it away, `intersect` keeps only where both are.
+ */
+export const MASK_MODES = ["add", "subtract", "intersect"] as const;
 export const SVG_COLOR_TYPES = ["none", "tint", "replace"] as const;
 export const TRACK_FLAGS = ["locked", "hidden", "muted", "solo"] as const;
 

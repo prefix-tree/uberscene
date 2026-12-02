@@ -6,7 +6,7 @@
 import type { Kind } from "../elements";
 import { kindsWhere } from "./capabilities";
 
-/** Masks render on these kinds, one per element. */
+/** Masks render on these kinds, as many on one element as it holds, joined by their `mode` in file order. */
 export const MASKED_KINDS = kindsWhere((kind) => kind.masked);
 
 /**
@@ -67,7 +67,6 @@ export const EFFECTS_NOT_RENDERED: readonly EffectNotRendered[] = [];
 export const MASK_NOT_RENDERED = {
   /** On a kind outside MASKED_KINDS. */
   kind: "is ignored: masks render on footage and overlays only, the element shows unmasked",
-  second: "is ignored: only the first <Mask> on an element renders",
 } as const;
 
 export interface MotionBlur {

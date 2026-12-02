@@ -249,6 +249,16 @@ export const animatable = <S extends z.ZodType>(value: S, how: KeyHow = {}) =>
   );
 
 /**
+ * A number written as a constant, as keys, or as a generator, and not as a link: the values of an item held in its
+ * element (a mask's feather and opacity), which a link, read from an element's own items, does not reach.
+ */
+export const unlinked = <S extends z.ZodType>(value: S, how: KeyHow = {}) =>
+  markKey(
+    z.union([value, keysSchema(value), generatorSchema(value)]).transform((v) => v as z.output<S>),
+    { ...how, numeric: true, generated: true, value },
+  );
+
+/**
  * A number written as a constant, as keys, or as a link to another element's value, and not as a generator: a
  * sound's level and its pan, which the mixer reads from keys alone.
  */
