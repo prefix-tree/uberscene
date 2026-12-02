@@ -1455,7 +1455,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/player`
 
-28 exports.
+33 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1464,6 +1464,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `CaptureSheetOptions` | interface |  |
 | `captureWarnings` | function |  |
 | `Controls` | function | Play/pause, scrubber, time readout, mute and rate. |
+| `createThumbnailer` | function | A thumbnailer over `media` (the player's `media` option, or `{ resolve: (id) => core.resolveMedia(id) }`). |
 | `devWarn` | function | Warn once per key. |
 | `FontFaceSource` | interface | A face to add to the page's fonts, from a URL or the file's bytes. |
 | `MediaHandle` | type | Where an asset's bytes come from. |
@@ -1479,6 +1480,10 @@ Every name each entry exports, read from the code. The sections above explain th
 | `PlayerRef` | type |  |
 | `PlayerView` | const | The picture of the enclosing `<PlayerProvider>`. |
 | `PlayerViewProps` | interface |  |
+| `Thumbnail` | interface | A small picture of one moment of an asset, as a timeline strip draws it. |
+| `Thumbnailer` | interface | Pictures and sound levels of media for a timeline, decoded in the background and kept. |
+| `ThumbnailerOptions` | interface | How tall a thumbnailer makes its pictures and how many it keeps. |
+| `ThumbnailRequest` | interface | One picture a strip wants. |
 | `TimeSnapshot` | interface |  |
 | `trackBands` | function | Tracks draw in the order the file writes them, the first at the bottom. |
 | `TrackBands` | interface | Where each track draws, when footage and overlays are stacked in the order the file writes its tracks. |

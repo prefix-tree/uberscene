@@ -4,6 +4,8 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   testMatch: /.*\.e2e\.ts/,
+  // The media page's files, made with ffmpeg as the player's tests make theirs.
+  globalSetup: "./e2e/media.setup.ts",
   timeout: 60_000,
   retries: 0,
   workers: 1,

@@ -1,13 +1,16 @@
 import { Lock, ZoomIn } from "lucide-react";
-import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useMemo, useRef, useState } from "react";
 
 import { useEdit, useEditor, useSelection } from "@uberscene/editor";
 import { frameStartSeconds, nearestFrame } from "@uberscene/kit/schema";
 import { useCompositionTime, usePlayer } from "@uberscene/player";
 import { affordances, type ElementRow, trimValue } from "@uberscene/sdk";
 
+import { BarMedia, type MediaBar } from "./bar-media";
+import { barMediaOf } from "./bar-media-math";
 import { KeyLanes } from "./key-lanes";
 import { useRows } from "./use-rows";
+import { useThumbnailer } from "./use-thumbnails";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
@@ -32,14 +35,19 @@ function placed(row: ElementRow, grab: Grab, delta: number, frame: number): { st
   return { start: row.start, duration: Math.max(frame, row.duration + delta) };
 }
 
+/** Row heights in pixels: a row with footage is taller, for its filmstrip and waveform. */
+const ROW = 40;
+const MEDIA_ROW = 56;
+
 /** The pixels a pointer must travel before a press on a bar becomes a drag rather than a click. */
 const SLOP = 3;
 const EDGE = 6;
 
 /**
  * A row per track and a bar per element. Click a bar to select it and seek to it; drag it to move it; drag either end
- * to trim it. Under the selected element, a lane per keyed value (`KeyLanes`). Each drag is one undoable edit, run
- * when the pointer is let go.
+ * to trim it. Video and image bars show a filmstrip of what they play, and bars that sound their waveform, drawn
+ * behind them (`BarMedia`). Under the selected element, a lane per keyed value (`KeyLanes`). Each drag is one undoable
+ * edit, run when the pointer is let go.
  */
 export function Timeline({ className }: { className?: string }) {
   const { state } = useEditor();
@@ -52,6 +60,17 @@ export function Timeline({ className }: { className?: string }) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pressed = useRef<{ id: string; grab: Grab; x: number; moved: boolean } | null>(null);
+  const thumbnailer = useThumbnailer();
+  /** What each bar plays, read once per edit. */
+  const media = useMemo(() => {
+    const out = new Map<string, NonNullable<ReturnType<typeof barMediaOf>>>();
+    for (const { rows } of byTrack)
+      for (const row of rows) {
+        const m = barMediaOf(state, row.id);
+        if (m) out.set(row.id, m);
+      }
+    return out;
+  }, [state, byTrack]);
   const total = Math.max(composition.duration, 1);
   const width = total * zoom;
   const frame = 1 / composition.fps;
@@ -121,6 +140,8 @@ export function Timeline({ className }: { className?: string }) {
     void core.seekTo(Math.min(Math.max((e.clientX - r.left) / zoom, 0), total));
   };
 
+  const rowHeight = (rows: readonly ElementRow[]) => (rows.some((row) => media.has(row.id)) ? MEDIA_ROW : ROW);
+
   const ticks = Math.ceil(total);
   return (
     <div className={cn("flex h-full min-h-0 flex-col", className)} data-editor-timeline="">
@@ -163,10 +184,26 @@ export function Timeline({ className }: { className?: string }) {
                 {track.locked && <Lock className="size-3" aria-label="Locked" />}
                 <span className="truncate">{track.id}</span>
               </div>
-              <div className="relative h-10 border-b" style={{ width }}>
+              <div className="relative border-b" style={{ width, height: rowHeight(rows) }}>
+                {thumbnailer && rows.some((row) => media.has(row.id)) && (
+                  <BarMedia
+                    owner={track.id}
+                    bars={rows.flatMap((row): MediaBar[] => {
+                      const m = media.get(row.id);
+                      if (!m) return [];
+                      const at = shown(row);
+                      const shift = drag?.id === row.id && drag.grab === "move" ? at.start - row.start : 0;
+                      return [{ id: row.id, start: at.start, duration: at.duration, shift, media: m }];
+                    })}
+                    zoom={zoom}
+                    height={rowHeight(rows)}
+                    thumbnailer={thumbnailer}
+                  />
+                )}
                 {rows.map((row) => {
                   const { start, duration } = shown(row);
                   const active = row.id === selected;
+                  const footage = media.has(row.id);
                   return (
                     <button
                       key={row.id}
@@ -176,9 +213,14 @@ export function Timeline({ className }: { className?: string }) {
                       title={row.text ?? row.id}
                       className={cn(
                         "group absolute inset-y-1.5 touch-none truncate rounded-md border px-2 text-left select-none",
-                        active
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-secondary text-secondary-foreground hover:bg-accent",
+                        footage
+                          ? cn(
+                              "bg-transparent text-foreground hover:bg-foreground/10",
+                              active ? "border-2 border-primary" : "border-border",
+                            )
+                          : active
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-secondary text-secondary-foreground hover:bg-accent",
                         drag?.id === row.id && "opacity-80 ring-2 ring-ring",
                       )}
                       style={{ left: start * zoom, width: Math.max(duration * zoom, 4) }}
@@ -198,7 +240,14 @@ export function Timeline({ className }: { className?: string }) {
                         data-editor-edge="in"
                         className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize rounded-l-md group-hover:bg-foreground/20"
                       />
-                      <span className="pointer-events-none">{row.text ?? row.id}</span>
+                      <span
+                        className={cn(
+                          "pointer-events-none",
+                          footage && "absolute top-1 left-1.5 rounded-sm bg-background/75 px-1 leading-4",
+                        )}
+                      >
+                        {row.text ?? row.id}
+                      </span>
                       <span
                         aria-hidden
                         data-editor-edge="out"
