@@ -190,7 +190,7 @@ vignette and grain. Here the same two effects in the opposite order give two dif
 |---|---|
 | `<Clip>`, `<Nested>` | After its mask, vignette and grain. |
 | `<Adjustment>` | Over everything beneath it, its vignette and grain included. |
-| An overlay | In order, but an overlay does not draw vignette or grain yet: the lint says so. |
+| An overlay | In order, before its mask, vignette and grain, which the canvas draws over the result. |
 | Each clip under a shader transition | Before the two are blended. |
 
 The player draws these shaders with WebGL in any browser, and the export draws them the same way, in the

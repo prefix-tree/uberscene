@@ -80,7 +80,8 @@ out. `fit` says how its content fills that rectangle, as CSS `object-fit` does. 
   distorts, `none` keeps its own size.
 - **`transform`** turns it: `scale`, `rotation` (in degrees), `opacity` (0 to 1), `crop` and `borderRadius` do what
   they say. `anchor` is the point it scales and turns around, as fractions of its own box.
-- **`blend`** mixes it with what is underneath, as CSS blend modes do (`screen`, `multiply`, `overlay`…).
+- **`blend`** mixes it with what is underneath, as CSS blend modes do (`screen`, `multiply`, `overlay`…). On a title,
+  shape or other overlay it mixes with the footage too: such an overlay is drawn into the canvas, as footage is.
 
 A picture in picture: a box 672 pixels wide whose top right corner sits 40 pixels in from the frame's top right.
 
@@ -137,7 +138,7 @@ Children are written inside the element. They are things with a time and a shape
 
 | Child | Does | On |
 |---|---|---|
-| `<Mask>` | Shows only a shape of the element. | Clips and nested sequences |
+| `<Mask>` | Shows only a shape of the element. | Clips, nested sequences and overlays (titles, shapes, SVG, stickers, layers) |
 | `<Caption>` | One line of captions, written by hand. | Captions |
 
 A title's text and a layer's React are children too. The [capabilities table](/reference/elements/#capabilities)

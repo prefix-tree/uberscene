@@ -536,7 +536,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit/schema`
 
-441 exports.
+442 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -796,6 +796,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `OldEasing` | type | An easing name spelled the way it was before 0.6, which free code still takes. |
 | `onMainTrack` | function | Whether an element of `kind` written straight in a `<Composition>` goes on its main track. |
 | `onOverlayPlane` | function | Stands on the overlay plane for a stretch of time. |
+| `OVERLAY_ON_CANVAS` | const | How an overlay with a blend, a mask, a vignette or grain is drawn, and where it is not. |
 | `OverlayProps` | interface | What everything drawn over the picture takes. |
 | `PALETTE_KEYS` | const | The palette names every built-in theme fills. |
 | `parseColor` | function | A CSS colour as sRGB with alpha. |

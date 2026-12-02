@@ -92,6 +92,15 @@ everything beneath it.
 `DomLayer` renders the overlays as React, one positioned group per track, in compositing order. Positions and
 keyframes use the same transform maths as the canvas ops, so an overlay lines up with the footage under it.
 
+The overlay plane is its own stacking context, so a CSS blend there never reaches the footage, and the canvas has the
+masks, vignette and grain. An overlay with a `blend` other than `normal`, a `<Mask>`, a vignette or grain is drawn
+into the canvas instead. `ShaderBox` draws its DOM into a picture of the frame (HTML-in-Canvas), and the plan holds an
+op of kind `overlay` for it, in the band of its track, with the overlay's own box and matrix. The painter gives that
+picture what footage gets: its blend, its mask (feathered or not) and its vignette or grain. Its track counts as
+canvas content (`trackBands`), so overlays above it stay above it. The DOM is kept, laid out but not shown, for hit
+testing, the layout check and the editor's handles. In a browser without HTML-in-Canvas it stays a plain overlay,
+unblended and unmasked, with one warning.
+
 An overlay with shader effects is drawn by `ShaderBox`. Its DOM lives inside a canvas (HTML-in-Canvas,
 `drawElementImage` in Chrome), and the shaders run over that picture. In a browser without HTML-in-Canvas, the
 overlay shows without its effects.
