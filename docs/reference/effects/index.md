@@ -62,12 +62,35 @@ Every built-in effect, written in an element's `effects` as `{ type, ...params }
 <PreviewCard code hover title="bevel" link="/reference/effects/bevel" src="previews/effects/bevel" text="Gives the element's shape a raised, lit edge." />
 </div>
 
+### Blur
+
+<div class="cc-cards">
+<PreviewCard code hover title="directionalBlur" link="/reference/effects/directionalBlur" src="previews/effects/directionalBlur" text="Smears the picture along one direction, as fast motion does. For a radial blur, use zoomBlur." />
+<PreviewCard code hover title="bokehBlur" link="/reference/effects/bokehBlur" src="previews/effects/bokehBlur" text="Throws the picture out of focus as a lens does, its highlights blooming into discs." />
+</div>
+
+### Distort
+
+<div class="cc-cards">
+<PreviewCard code hover title="ripple" link="/reference/effects/ripple" src="previews/effects/ripple" text="Sends rings out from a point across the picture, as ripples on water." />
+<PreviewCard code hover title="twirl" link="/reference/effects/twirl" src="previews/effects/twirl" text="Turns the middle of the picture about a point, less and less toward the edge of its reach." />
+<PreviewCard code hover title="bulge" link="/reference/effects/bulge" src="previews/effects/bulge" text="Swells the picture around a point, as through a lens, or pinches it inward." />
+<PreviewCard code hover title="waveWarp" link="/reference/effects/waveWarp" src="previews/effects/waveWarp" text="Bends the picture in travelling waves, as a flag or a heat haze." />
+<PreviewCard code hover title="displacementMap" link="/reference/effects/displacementMap" src="previews/effects/displacementMap" text="Moves the picture's pixels by the colours of a map image: glass, water or heat." />
+<PreviewCard code hover title="mirror" link="/reference/effects/mirror" src="previews/effects/mirror" text="Reflects one side of the picture onto the other." />
+<PreviewCard code hover title="kaleidoscope" link="/reference/effects/kaleidoscope" src="previews/effects/kaleidoscope" text="Repeats a wedge of the picture around a point, mirrored, as a kaleidoscope does." />
+</div>
+
 ### Stylize
 
 <div class="cc-cards">
 <PreviewCard code hover title="halftone" link="/reference/effects/halftone" src="previews/effects/halftone" text="Prints the picture as a screen of dots, in one ink or four." />
 <PreviewCard code hover title="pixelate" link="/reference/effects/pixelate" src="previews/effects/pixelate" text="Turns the picture, or a box of it, into a coarse mosaic." />
 <PreviewCard code hover title="scanlines" link="/reference/effects/scanlines" src="previews/effects/scanlines" text="Lays the dark lines of an old screen over the picture." />
+<PreviewCard code hover title="posterize" link="/reference/effects/posterize" src="previews/effects/posterize" text="Cuts each channel's tones into a few flat bands, as a screen print." />
+<PreviewCard code hover title="emboss" link="/reference/effects/emboss" src="previews/effects/emboss" text="Lights the picture's brightness as a raised relief, from one side." />
+<PreviewCard code hover title="findEdges" link="/reference/effects/findEdges" src="previews/effects/findEdges" text="Keeps only the picture's outlines, light on black or dark on white." />
+<PreviewCard code hover title="tiles" link="/reference/effects/tiles" src="previews/effects/tiles" text="Lays the picture out as square tiles with grout between them." />
 </div>
 
 ### Light and texture
@@ -108,26 +131,26 @@ A param's name says what kind of value it is, and each kind has one scale:
 | Kind | Scale | Params |
 |---|---|---|
 | strength, mix or share | a fraction, 0 to 1, or -1 to 1 when it goes both ways | `amount`, `opacity`, `softness`, `tolerance`, `tint`, `temperature`, `shadows`, `highlights`, `threshold`, `spill`, `black`, `white`, `smear`, `coverage` (a share of the spacing), `roundness`, `star`, `spread` (of the frame's diagonal) |
-| gain | a multiplier | `intensity`, `scale`, `contrast` |
+| gain | a multiplier | `intensity`, `scale`, `contrast`, `strength` |
 | exponent | a power, 1 changes nothing | `gamma` |
-| distance | pixels of the composition; a blur's `radius`, a shadow's `blur` (and `bevel`'s `size`) is its Gaussian's standard deviation, as CSS `blur()` reads it | `radius`, `blur`, `thickness`, `feather`, `length`, `distance`, `size`, `spacing`, `edge`, `x`, `y` |
+| distance | pixels of the composition; a blur's `radius`, a shadow's `blur` (and `bevel`'s `size`) is its Gaussian's standard deviation, as CSS `blur()` reads it | `radius`, `blur`, `thickness`, `feather`, `length`, `distance`, `size`, `spacing`, `gap`, `amplitude`, `wavelength`, `edge`, `x`, `y` |
 | angle | degrees, clockwise from up | `angle`, `rotation`, `startAngle` |
-| position | fractions of the frame, `[x, y]` from the top left | `center`, `box`, the corners |
+| position | fractions of the frame, `[x, y]` from the top left (one fraction for a line's `position`) | `center`, `box`, the corners, `position` |
 | colour | `"#rgb"` or `"#rrggbb"` | `color`, `dark`, `light`, `ink`, `paper` |
 | exposure | stops | `stops` |
 | duration | seconds | `holdDuration` |
 | rate | per second: pixels for `speed`, changes of the pattern for `evolution` | `speed`, `evolution` |
-| count | a whole number | `sides`, `slats`, `columns`, `rows`, `samples`, `octaves` |
+| count | a whole number | `sides`, `slats`, `columns`, `rows`, `samples`, `octaves`, `levels`, `segments` |
 | seed | a whole number; the same seed draws the same pattern | `seed` |
-| switch | `true` or `false` | `fade`, `inverted`, `outlineOnly`, `pushOut`, `radial` |
+| switch | `true` or `false` | `fade`, `inverted`, `outlineOnly`, `pushOut`, `radial`, `flip`, `grey` |
 | curve | `[input, output]` points, 0 to 1 | `rgb`, `red`, `green`, `blue` |
 | asset | `"asset:<id>"` from the manifest | `src` |
-| choice | a string | `direction`, `curve`, `type`, `blend` |
+| choice | a string | `direction`, `curve`, `type`, `blend`, `axis` |
 
 <script setup>
 import { onMounted } from "vue";
 import { withBase } from "vitepress";
-const PAGES = {"brightness":"effects/brightness","contrast":"effects/contrast","saturation":"effects/saturation","hue":"effects/hue","blur":"effects/blur","vignette":"effects/vignette","grain":"effects/grain","shadow":"effects/shadow","grayscale":"effects/grayscale","sepia":"effects/sepia","invert":"effects/invert","levels":"effects/levels","lut":"effects/lut","exposure":"effects/exposure","vibrance":"effects/vibrance","whitebalance":"effects/whiteBalance","shadowshighlights":"effects/shadowsHighlights","duotone":"effects/duotone","recolor":"effects/recolor","curves":"effects/curves","colorkey":"effects/colorKey","regionblur":"effects/regionBlur","cornerpin":"effects/cornerPin","zoomblur":"effects/zoomBlur","chromaticaberration":"effects/chromaticAberration","glow":"effects/glow","outline":"effects/outline","longshadow":"effects/longShadow","bevel":"effects/bevel","halftone":"effects/halftone","pixelate":"effects/pixelate","scanlines":"effects/scanlines","lightleak":"effects/lightLeak","fractalnoise":"effects/fractalNoise","crossfade":"transitions/crossfade","diptoblack":"transitions/dipToBlack","diptowhite":"transitions/dipToWhite","wipe":"transitions/wipe","slide":"transitions/slide","push":"transitions/push","iris":"transitions/iris","clockwipe":"transitions/clockWipe","blinds":"transitions/blinds","filmburn":"transitions/filmBurn","pixeldissolve":"transitions/pixelDissolve","zoom":"transitions/zoom"};
+const PAGES = {"brightness":"effects/brightness","contrast":"effects/contrast","saturation":"effects/saturation","hue":"effects/hue","blur":"effects/blur","vignette":"effects/vignette","grain":"effects/grain","shadow":"effects/shadow","grayscale":"effects/grayscale","sepia":"effects/sepia","invert":"effects/invert","levels":"effects/levels","lut":"effects/lut","exposure":"effects/exposure","vibrance":"effects/vibrance","whitebalance":"effects/whiteBalance","shadowshighlights":"effects/shadowsHighlights","duotone":"effects/duotone","recolor":"effects/recolor","curves":"effects/curves","colorkey":"effects/colorKey","regionblur":"effects/regionBlur","cornerpin":"effects/cornerPin","zoomblur":"effects/zoomBlur","chromaticaberration":"effects/chromaticAberration","glow":"effects/glow","outline":"effects/outline","longshadow":"effects/longShadow","bevel":"effects/bevel","halftone":"effects/halftone","pixelate":"effects/pixelate","scanlines":"effects/scanlines","lightleak":"effects/lightLeak","fractalnoise":"effects/fractalNoise","directionalblur":"effects/directionalBlur","bokehblur":"effects/bokehBlur","ripple":"effects/ripple","twirl":"effects/twirl","bulge":"effects/bulge","wavewarp":"effects/waveWarp","displacementmap":"effects/displacementMap","mirror":"effects/mirror","kaleidoscope":"effects/kaleidoscope","posterize":"effects/posterize","emboss":"effects/emboss","findedges":"effects/findEdges","tiles":"effects/tiles","crossfade":"transitions/crossfade","diptoblack":"transitions/dipToBlack","diptowhite":"transitions/dipToWhite","wipe":"transitions/wipe","slide":"transitions/slide","push":"transitions/push","iris":"transitions/iris","clockwipe":"transitions/clockWipe","blinds":"transitions/blinds","filmburn":"transitions/filmBurn","pixeldissolve":"transitions/pixelDissolve","zoom":"transitions/zoom"};
 onMounted(() => {
   const page = PAGES[location.hash.slice(1).toLowerCase()];
   if (page) location.replace(withBase("/reference/" + page));

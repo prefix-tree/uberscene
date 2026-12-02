@@ -201,6 +201,61 @@ does, but as a coarse mosaic:
 | `speed` | Rolls the bands by that many pixels a second. |
 | `angle` | Turns them. |
 
+[`posterize`](/reference/effects/posterize) cuts each channel into `levels` flat bands, as a screen print of few inks.
+It is a colour effect, so it joins a run of grades in one pass.
+
+[`emboss`](/reference/effects/emboss) reads the picture's brightness as height and lights it from `angle`, so its
+edges stand up as a relief over its colours; `grey: true` shows the relief alone, as a stamped plate.
+[`findEdges`](/reference/effects/findEdges) keeps only the outlines, light on black, or dark on white with
+`inverted: true` for a pencil sketch. [`tiles`](/reference/effects/tiles) lays the picture out as flat square tiles
+`size` pixels apart with `gap` pixels of grout in `color` between them: [`pixelate`](/reference/effects/pixelate)
+with grout.
+
+## Blur along a line, or through a lens
+
+[`blur`](/reference/effects/blur) spreads every point evenly. Three blurs give the spread a shape:
+
+| Effect | Spreads each point | For |
+|---|---|---|
+| [`directionalBlur`](/reference/effects/directionalBlur) | along a line of `length` pixels at `angle` | fast motion, a whip pan |
+| [`zoomBlur`](/reference/effects/zoomBlur) | toward a `center`, longer near the edges | a radial blur, a rush forward |
+| [`bokehBlur`](/reference/effects/bokehBlur) | over a disc of `radius` pixels, its bright parts blooming by `highlights` | a lens racked out of focus |
+
+Key `length` or `radius` up from 0 to blur in: at 0 the player draws nothing for the effect.
+
+## Distort
+
+These move the picture's pixels instead of changing their colour, so the picture bends, swirls or repeats. A pixel
+pulled from past the frame's edge takes the edge's colour. All of them work on an `<Adjustment>` too, bending every
+track beneath it for its time:
+
+```tsx
+<Track id="look" layout="free">
+  <Adjustment id="heat" start={4} duration={3} effects={[{ type: "waveWarp", amplitude: 6, wavelength: 80, angle: 0 }]} />
+</Track>
+```
+
+| Effect | Does | At rest |
+|---|---|---|
+| [`ripple`](/reference/effects/ripple) | Rings travel out from `center`, `amplitude` pixels deep, `wavelength` apart, at `speed` pixels a second. | `amplitude: 0` |
+| [`twirl`](/reference/effects/twirl) | Turns the picture about `center` by `angle` degrees clockwise, easing off to nothing at `radius`. | `angle: 0` |
+| [`bulge`](/reference/effects/bulge) | Swells the picture inside `radius` toward the viewer; a negative `amount` pinches it. | `amount: 0` |
+| [`waveWarp`](/reference/effects/waveWarp) | Waves travel along `angle`, pushing the picture sideways to their travel, as a flag or a heat haze. | `amplitude: 0` |
+| [`displacementMap`](/reference/effects/displacementMap) | An image's red moves each pixel sideways by up to `x` pixels, its green up and down by up to `y`. | `x: 0, y: 0` |
+| [`mirror`](/reference/effects/mirror) | Reflects one side of a line at `position` onto the other, across (`axis: "vertical"`) or down (`"horizontal"`). | `position: 1` |
+| [`kaleidoscope`](/reference/effects/kaleidoscope) | Repeats one wedge of the circle about `center` `segments` times, every other one mirrored. | `segments: 1` |
+
+`ripple` and `waveWarp` move by themselves as the video plays, by their `speed`; the others hold still unless their
+params are keyed. A displacement map is an image in the manifest, added with `uberscene add`, stretched over the
+frame: mid-grey moves nothing, so a soft noise or a picture of ripples gives glass or water.
+
+```tsx
+<Clip id="pour" src="asset:pour" effects={[{ type: "displacementMap", src: "asset:ripples", x: 14, y: 14 }]} />
+```
+
+For a split of red and blue, as a cheap lens draws it, use [`chromaticAberration`](/reference/effects/chromaticAberration).
+An echo of earlier frames is not built in: an effect sees only the frame it draws.
+
 ## Light and texture
 
 These lay light or moving texture over the picture.
