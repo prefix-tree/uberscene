@@ -530,6 +530,13 @@
       "width": 256,
       "height": 256
     },
+    "ripples": {
+      "id": "ripples",
+      "kind": "image",
+      "duration": 0,
+      "width": 512,
+      "height": 288
+    },
     "espresso": {
       "kind": "video",
       "duration": 34,

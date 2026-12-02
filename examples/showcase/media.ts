@@ -246,6 +246,27 @@ if (!existsSync(star)) {
   );
 }
 
+/** A displacement map of soft waves, red and green each a sine across the other axis: for the displacementMap demo. */
+const ripples = join(dir, "ripples.png");
+if (!existsSync(ripples))
+  execFileSync(
+    "ffmpeg",
+    [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      "nullsrc=s=512x288,format=rgb24,geq=r='128+110*sin(Y/14+X/60)':g='128+110*sin(X/18-Y/45)':b='128'",
+      "-frames:v",
+      "1",
+      ripples,
+    ],
+    { stdio: "inherit" },
+  );
+
 /** A size-5 LUT that warms, as the goldens' one: for the LUT demo. */
 const cube = join(dir, "warm.cube");
 if (!existsSync(cube)) {
