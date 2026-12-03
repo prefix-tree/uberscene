@@ -25,8 +25,8 @@ its type, frames, outlines, an editor window) are in `carousels/parts.tsx`.
 
 | File | What it is |
 |---|---|
-| `carousels/ai-edit.tsx` | "Make 100 videos": MrBeast's advice on the Lex Fridman Podcast in his words (make a hundred videos, improve something each time, his list), then what the AI edit of that clip did (the reframe, the beats, the cuts) so the time goes to his list. Plays the rendered short, so run `pnpm render hundred-videos` first. |
-| `carousels/clip-anatomy.tsx` | "Anatomy of a viral podcast clip": the clip band taken apart (the band, the headline, the two voices of type, the grade, the timing), drawn from `clip-band.tsx`'s own pieces. |
+| `carousels/ai-edit.tsx` | "Make 100 videos": MrBeast's advice on the Lex Fridman Podcast in his words (make a hundred videos, improve something each time, his list), then what the AI edit of that clip did, so the time goes to his list. Five slides. Plays the rendered short, so run `pnpm render hundred-videos` first. |
+| `carousels/clip-anatomy.tsx` | "Anatomy of a viral podcast clip": the clip band taken apart in five slides (the headline, the two voices of type, the grade, the timing), drawn from `clip-band.tsx`'s own pieces. |
 
 ## On the documentation site
 

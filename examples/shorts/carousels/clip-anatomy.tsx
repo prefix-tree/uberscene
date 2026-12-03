@@ -1,4 +1,4 @@
-// Carousel: "Anatomy of a viral podcast clip". Six slides that take the clip band (`../clip-band.tsx`) apart: the
+// Carousel: "Anatomy of a viral podcast clip". Five slides that take the clip band (`../clip-band.tsx`) apart: the
 // band, the headline, the two voices of type, the grade, the timing. Each slide draws a phone with the format on it from
 // the clip band's own pieces (its band, headline, captions and grade), so a change there shows here.
 //
@@ -31,7 +31,7 @@ import {
 export { sans, serif } from "./parts";
 
 const POST = "anatomy of a clip";
-const OF = 6;
+const OF = 5;
 
 /** The phone's frame, which the clip band is laid out in. */
 const SCREEN = { width: 1080, height: 1920 };
@@ -58,7 +58,6 @@ const below = (view: View, gap = 44) => viewBox(view).y + viewBox(view).height +
 // The moments of the excerpt each view shows, and the phrase on it.
 const MOMENTS = {
   hook: { at: 7.0, text: "a hundred videos", big: true },
-  band: { at: 9.9, text: "on your", big: false },
   headline: { at: 4.2, text: "and backgrounds", big: false },
   voices: { at: 13.95, text: "how do you", big: true },
   grade: { at: 18.5, text: "the script", big: true },
@@ -163,20 +162,17 @@ export default function Video() {
         <Layer id="hook-screen" start={at(0)} duration={SLIDE} ground>
           <Frame box={viewBox(HOOK_VIEW)} />
         </Layer>
-        <Layer id="band-screen" start={at(1)} duration={SLIDE} ground>
+        <Layer id="headline-screen" start={at(1)} duration={SLIDE} ground>
           <Frame box={viewBox(VIEW)} />
         </Layer>
-        <Layer id="headline-screen" start={at(2)} duration={SLIDE} ground>
+        <Layer id="voices-screen" start={at(2)} duration={SLIDE} ground>
           <Frame box={viewBox(VIEW)} />
         </Layer>
-        <Layer id="voices-screen" start={at(3)} duration={SLIDE} ground>
-          <Frame box={viewBox(VIEW)} />
-        </Layer>
-        <Layer id="grade-screens" start={at(4)} duration={SLIDE} ground>
+        <Layer id="grade-screens" start={at(3)} duration={SLIDE} ground>
           <Frame box={viewBox(RAW_VIEW)} />
           <Frame box={viewBox(GRADED_VIEW)} />
         </Layer>
-        <Layer id="timing-screen" start={at(5)} duration={SLIDE} ground>
+        <Layer id="timing-screen" start={at(4)} duration={SLIDE} ground>
           <Frame box={viewBox(TIMING_VIEW)} />
         </Layer>
       </Track>
@@ -193,19 +189,9 @@ export default function Video() {
           {...boxClip(inView(HOOK_VIEW, BAND_BOX), WIDE, 0)}
         />
         <Clip
-          id="band-band"
-          src="asset:hundred-videos"
-          start={at(1)}
-          in={MOMENTS.band.at}
-          out={MOMENTS.band.at + SLIDE}
-          volume={0}
-          effects={GRADE}
-          {...boxClip(inView(VIEW, BAND_BOX), WIDE, 0)}
-        />
-        <Clip
           id="headline-band"
           src="asset:hundred-videos"
-          start={at(2)}
+          start={at(1)}
           in={MOMENTS.headline.at}
           out={MOMENTS.headline.at + SLIDE}
           volume={0}
@@ -215,7 +201,7 @@ export default function Video() {
         <Clip
           id="voices-band"
           src="asset:hundred-videos"
-          start={at(3)}
+          start={at(2)}
           in={MOMENTS.voices.at}
           out={MOMENTS.voices.at + SLIDE}
           volume={0}
@@ -225,7 +211,7 @@ export default function Video() {
         <Clip
           id="raw-band"
           src="asset:hundred-videos"
-          start={at(4)}
+          start={at(3)}
           in={MOMENTS.grade.at}
           out={MOMENTS.grade.at + SLIDE}
           volume={0}
@@ -234,7 +220,7 @@ export default function Video() {
         <Clip
           id="graded-band"
           src="asset:hundred-videos"
-          start={at(4)}
+          start={at(3)}
           in={MOMENTS.grade.at}
           out={MOMENTS.grade.at + SLIDE}
           volume={0}
@@ -244,7 +230,7 @@ export default function Video() {
         <Clip
           id="timing-band"
           src="asset:hundred-videos"
-          start={at(5)}
+          start={at(4)}
           in={MOMENTS.timing.at}
           out={MOMENTS.timing.at + SLIDE}
           volume={0}
@@ -265,36 +251,19 @@ export default function Video() {
             title="Why every podcast clip looks like *this*."
             titleY={130}
             titleSize={80}
-            note="Five choices make it. Swipe for each."
+            note="Four choices make it. Swipe for each."
             noteY={below(HOOK_VIEW)}
           />
         </Layer>
-        <Layer id="band" start={at(1)} duration={SLIDE}>
+        <Layer id="headline" start={at(1)} duration={SLIDE}>
           <Phone view={VIEW}>
-            <Screen {...MOMENTS.band} />
+            <Screen {...MOMENTS.headline} />
           </Phone>
           <Slide
             n={2}
             of={OF}
             post={POST}
-            title="1 · The *band*"
-            titleY={130}
-            titleSize={72}
-            note="The podcast as it was shot, full width, a little above the middle: clear of the app's buttons."
-            noteY={below(VIEW)}
-          >
-            <Outline box={inView(VIEW, BAND_BOX)} label="16:9" radius={4} />
-          </Slide>
-        </Layer>
-        <Layer id="headline" start={at(2)} duration={SLIDE}>
-          <Phone view={VIEW}>
-            <Screen {...MOMENTS.headline} />
-          </Phone>
-          <Slide
-            n={3}
-            of={OF}
-            post={POST}
-            title="2 · The *headline*"
+            title="1 · The *headline*"
             titleY={130}
             titleSize={72}
             note="Who, then what. The what is bold and underlined: it's the promise, why you'd keep watching."
@@ -303,15 +272,15 @@ export default function Video() {
             <Outline box={inView(VIEW, HEADLINE_BOX)} label="WHO + WHAT" radius={6} />
           </Slide>
         </Layer>
-        <Layer id="voices" start={at(3)} duration={SLIDE}>
+        <Layer id="voices" start={at(2)} duration={SLIDE}>
           <Phone view={VIEW}>
             <Screen {...MOMENTS.voices} />
           </Phone>
           <Slide
-            n={4}
+            n={3}
             of={OF}
             post={POST}
-            title="3 · Two *voices*"
+            title="2 · Two *voices*"
             titleY={130}
             titleSize={72}
             note="The point in big serif capitals, a word a line. Everything else small, light, lowercase."
@@ -320,7 +289,7 @@ export default function Video() {
             <Outline box={inView(VIEW, BIG_BOX)} label="THE POINT" radius={6} />
           </Slide>
         </Layer>
-        <Layer id="grade" start={at(4)} duration={SLIDE}>
+        <Layer id="grade" start={at(3)} duration={SLIDE}>
           <Phone view={RAW_VIEW}>
             <Screen {...MOMENTS.grade} />
           </Phone>
@@ -328,10 +297,10 @@ export default function Video() {
             <Screen {...MOMENTS.grade} />
           </Phone>
           <Slide
-            n={5}
+            n={4}
             of={OF}
             post={POST}
-            title="4 · The *grade*"
+            title="3 · The *grade*"
             titleY={130}
             titleSize={72}
             note="Darker, less colour, the edges falling off: white type reads, and it looks like a film."
@@ -350,15 +319,15 @@ export default function Video() {
             />
           </Slide>
         </Layer>
-        <Layer id="timing" start={at(5)} duration={SLIDE}>
+        <Layer id="timing" start={at(4)} duration={SLIDE}>
           <Phone view={TIMING_VIEW}>
             <Screen {...MOMENTS.timing} />
           </Phone>
           <Slide
-            n={6}
+            n={5}
             of={OF}
             post={POST}
-            title="5 · *Timing*"
+            title="4 · *Timing*"
             titleY={130}
             titleSize={72}
             note="Each phrase shows only while it's said. It's one file: *make yours.*"

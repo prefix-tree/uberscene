@@ -5,5 +5,5 @@
     "types": ["node"],
     "jsx": "react-jsx"
   },
-  "include": ["*.tsx", "*.ts", "blocks/*.tsx", "media/*.ts", "test/*.ts"]
+  "include": ["*.tsx", "*.ts", "blocks/*.tsx", "carousels/*.tsx", "carousels/*.ts", "media/*.ts", "test/*.ts"]
 }
