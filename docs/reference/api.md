@@ -536,7 +536,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit/schema`
 
-443 exports.
+445 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -611,6 +611,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `defaultTransitionParams` | function |  |
 | `defineElement` | function | A vocabulary element is an ordinary React component that also carries its kind, its Zod prop schema and its editing capabilities, so the resolver and the editor can read the element tree without rendering it. |
 | `DefineOptions` | interface |  |
+| `depthFactor` | function | How much of the camera's move reaches a track at `depth`. |
+| `depthView` | function | The camera's view as it reaches a track with parallax `factor`. |
 | `DERIVED_KINDS` | const |  |
 | `DERIVED_SCHEMAS` | const | The resolver's own item kinds. |
 | `DerivedKind` | type |  |

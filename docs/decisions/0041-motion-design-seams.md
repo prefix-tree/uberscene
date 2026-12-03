@@ -151,6 +151,10 @@ A rig moves things it does not own. Two forms, both literal props the editor can
   (2.5D parallax, as Fusion's Camera3D over image planes). The field is added when parallax is built, not reserved
   now: the schema says only what is drawn, and a file without `depth` keeps its meaning when it arrives. A true 3D
   camera stays inside a 3D scene clip (0040).
+  Built on 3 December 2026 (#229): `depth` is a number on a `<Track>` inside a camera, above -1 and constant. Its
+  factor is `1 / (1 + depth)`: the camera's `x` and `y` reach the track times the factor, its `zoom` is pulled toward
+  1 by it, and `rotation` turns every track alike. The order tracks draw in is still the file's. A push holds each
+  element through its own track's view.
 - One camera per composition to start, not nested; a nested sequence may have its own.
 
 ### Seam 4. Generated motion: a third kind of value
@@ -273,7 +277,8 @@ where the file works around it.
   a matte cycle is an error naming both elements.
 - The layout check and `inspect` report positions after the camera and `follow`, so what an agent reads matches what
   is drawn.
-- 2.5D parallax later is a new optional `depth` on tracks, so a feature and not a migration.
+- 2.5D parallax later is a new optional `depth` on tracks, so a feature and not a migration. (Built, 3 December
+  2026: a file without `depth` renders byte for byte as before.)
 - Risk: the camera changes the meaning of "where an element is" for the editor. Drags inside a camera write the
   element's own `box`, in the camera's space; the editor shows both. This needs its own test in the editor suite.
 

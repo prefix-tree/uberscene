@@ -29,5 +29,6 @@ The coffee footage is Pixabay videos [209419](https://pixabay.com/videos/id-2094
 | `muted` | boolean | `false` |  | Drawn but not heard. |
 | `solo` | boolean | `false` |  | When any track is solo, only solo tracks are heard. |
 | `group` | string |  |  | Tracks with the same group move together in the editor. |
+| `depth` | number | `0` |  | For a track inside a `<Camera>`: how far behind the camera's focal plane the track sits, in focal lengths, for parallax. The camera's `x` and `y` reach the track multiplied by `1 / (1 + depth)`, and its `zoom` is pulled toward 1 by the same factor: at 1 the track moves half as much, at 3 a quarter, and at -0.5, in front of the plane, twice as much. 0 moves exactly with the camera. It must be above -1, and it does not change what draws over what: that is still the file's order. |
 
 Children: `clip`, `audio`, `gap`, `transition`, `title`, `shape`, `svg`, `sticker`, `adjustment`, `nested`, `layer`, `multicam`. [All elements](/reference/elements/)
