@@ -15,6 +15,8 @@ as source you own:
 npx shadcn add https://uberscene.prefixtree.xyz/r/editor.json
 ```
 
+It gives a timeline whose bars show filmstrips and waveforms, a lane per keyed value with the picked key in the
+inspector, and a frame on the picture to move, scale and turn the selected overlay, with auto-key.
 [The shadcn editor](https://uberscene.prefixtree.xyz/guide/editor) has what it gives and how to make it yours, and
 [the demo](https://uberscene.prefixtree.xyz/editor/) runs it. Its source is in `registry/` and the demo in `app/`.
 

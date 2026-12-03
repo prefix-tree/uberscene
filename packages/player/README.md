@@ -31,6 +31,8 @@ player needs it to draw what is inside each `<Layer>`.
   pointer rests.
 - Playback from 0.25× to 4× and looped, with speed ramps and freeze frames and their sound.
 - A clock that does not drift: time comes from `AudioContext.currentTime`.
+- Motion blur in the preview, for a file with `motionBlur`: paused, the frame is the exported still; playing, it blends
+  up to 3 shutter samples. `previewMotionBlur={false}` turns it off.
 - Every overlay carries `data-el` and `data-kind`, and the root carries `data-time` and `data-frame`, so tests and
   agents can find things on screen.
 - `captureSheet(times, { columns })` returns a labelled contact sheet of frames, a quick way to check a cut without
@@ -39,7 +41,7 @@ player needs it to draw what is inside each `<Layer>`.
 ## API
 
 `<Player>` takes `state`, `element`, `media`, `controls`, `loop`, `autoPlay`, `initiallyMuted`, `playbackRate`, `fit`,
-`onError` and `onFrame`, and exposes a `PlayerRef`. Hooks: `usePlayer`, `useCompositionTime`, `useCompositionFrame`, `useLayerT`.
+`previewMotionBlur`, `onError` and `onFrame`, and exposes a `PlayerRef`. Hooks: `usePlayer`, `useCompositionTime`, `useCompositionFrame`, `useLayerT`.
 Mounting a player makes the kit's `useT()` and `useLayer()` return the current time.
 
 `PlayerCore` is the same player without React: `play`, `pause`, `toggle`, `seekTo`, `seekToFrame`, `renderFrame`,
@@ -50,7 +52,9 @@ decoders) can be swapped out, which is how its tests run in jsdom.
 
 ## What it draws
 
-Every transition, effect and animation preset the kit accepts: a type the player does not draw is not offered. The few
+Every transition, effect and animation preset the kit accepts: a type the player does not draw is not offered. Blends,
+masks (several on one element, joined by mode and keyed) and vignette and grain work on titles, shapes and other
+overlays as they do on footage. The few
 remaining limits are in [What renders](https://uberscene.prefixtree.xyz/reference/rendering), and the kit's lint
 flags them in the file.
 
