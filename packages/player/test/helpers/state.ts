@@ -230,7 +230,11 @@ export function makeState(spec: StateSpec): ResolvedState {
         parent: it.id,
         children: grand.map((g) => g.id),
         ...timeOf(cs, cd),
-        props: { id: c.id, ...(c.props ?? {}) },
+        // A mask is drawn from its props as their types, so they are parsed as the resolver does.
+        props:
+          c.kind === "mask"
+            ? (SCHEMAS_BY_KIND.mask.parse({ id: c.id, ...c.props }) as Record<string, unknown>)
+            : { id: c.id, ...(c.props ?? {}) },
         editable: "literal",
         parsed: true,
         lockedProps: [],

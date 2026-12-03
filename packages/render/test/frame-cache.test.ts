@@ -104,6 +104,18 @@ describe("frame keys", () => {
     expect(await changed(video({ attrs: ` blend="multiply"` }), video({ attrs: ` blend="screen"` }))).toEqual([30]);
   });
 
+  it("a mask's keys are in the key of the frames its element is on: moving one changes those frames, and no others", async () => {
+    const square = (x: number) =>
+      `[{ x: ${x}, y: 0 }, { x: ${x + 50}, y: 0 }, { x: ${x + 50}, y: 50 }, { x: ${x}, y: 50 }]`;
+    const keyed = (at: number, opacity = 1) =>
+      video({
+        title: `Hello<Mask id="m1" shape={{ rect: { x: 0, y: 0, width: 0.5, height: 1 } }} /><Mask id="m2" type="drawn" mode="subtract" path={{ points: [{ at: 0, value: ${square(0)} }, { at: ${at}, value: ${square(100)} }] }} opacity={[{ at: 0, value: ${opacity} }]} />`,
+      });
+    expect(await changed(keyed(0.5), keyed(0.5))).toEqual([]);
+    expect(await changed(keyed(0.5), keyed(0.8))).toEqual([30]);
+    expect(await changed(keyed(0.5), keyed(0.5, 0.4))).toEqual([30]);
+  });
+
   it("a camera's values and keys change every frame it is over", async () => {
     const under = (camera: string) =>
       video()

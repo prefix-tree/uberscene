@@ -311,15 +311,14 @@ describe("lint", () => {
         .filter((d) => d.rule === "not-rendered")
         .map((d) => `${d.severity}:${d.id}.${d.prop ?? ""}: ${d.message}`);
 
-    it("warns on a second mask or one on an element that draws none, and not on a title's mask", () => {
+    it("warns on a mask on an element that draws none, and not on several masks on a clip or a title", () => {
       const d = notRendered(`<Track id="t">
         <Clip id="c" src="asset:city" speed={[{ at: 1, value: 2 }]} freezes={[{ start: 0, duration: 1, source: 1 }]}><Mask id="m1" /><Mask id="m2" /></Clip>
         <Title id="h">Hi<Mask id="m4" /><Mask id="m5" /></Title>
         <Adjustment id="a" start={0} duration={1}><Mask id="m6" /></Adjustment>
       </Track>`);
-      expect(d.map((x) => x.split(":")[1])).toEqual(["m2.", "m5.", "m6."]);
-      expect(d[1]).toContain("only the first <Mask> on an element renders");
-      expect(d[2]).toContain("masks render on footage and overlays only");
+      expect(d.map((x) => x.split(":")[1])).toEqual(["m6."]);
+      expect(d[0]).toContain("masks render on footage and overlays only");
     });
 
     it("leaves a levels gamma alone, which the shader draws", () => {

@@ -152,7 +152,9 @@ describe("CanvasPainter clips", () => {
     const calls = paintOp({
       borderRadius: 12,
       clip: [{ x: 320, y: 0, w: 320, h: 360 }],
-      mask: { shape: { rect: { x: 0, y: 0, width: 1, height: 1 } }, feather: 8, inverted: false, opacity: 1 },
+      masks: [
+        { shape: { rect: { x: 0, y: 0, width: 1, height: 1 } }, feather: 8, inverted: false, opacity: 1, mode: "add" },
+      ],
     });
     const last = calls.map((c) => c.name).lastIndexOf("drawImage");
     const before = calls.slice(0, last).map((c) => c.name);

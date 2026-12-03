@@ -90,7 +90,7 @@ describe("an overlay drawn into the canvas", () => {
       filter: "",
       rect: { x: 0, y: 0, w: placed.rect.w, h: placed.rect.h },
       matrix: placed.matrix,
-      mask: { shape: { rect: { x: 0, y: 0, width: 0.5, height: 1 } }, feather: 0, inverted: false },
+      masks: [{ shape: { rect: { x: 0, y: 0, width: 0.5, height: 1 } }, feather: 0, inverted: false, mode: "add" }],
       post: [
         { type: "vignette", amount: 0.6 },
         { type: "grain", amount: 0.3, seed: 30 },
@@ -165,7 +165,15 @@ describe("CanvasPainter paints an overlay's picture", () => {
 
   it("cuts it by its mask, traced in its own box where it is placed", () => {
     const calls = paint({
-      mask: { shape: { rect: { x: 0, y: 0, width: 0.5, height: 1 } }, feather: 0, inverted: false, opacity: 1 },
+      masks: [
+        {
+          shape: { rect: { x: 0, y: 0, width: 0.5, height: 1 } },
+          feather: 0,
+          inverted: false,
+          opacity: 1,
+          mode: "add",
+        },
+      ],
     });
     const at = calls.indexOf(draws(calls)[0]!);
     const before = calls.slice(0, at);
@@ -176,7 +184,15 @@ describe("CanvasPainter paints an overlay's picture", () => {
 
   it("draws it alone first for a feathered mask, a vignette or grain, then composites it with the blend", () => {
     const calls = paint({
-      mask: { shape: { rect: { x: 0, y: 0, width: 0.5, height: 1 } }, feather: 6, inverted: false, opacity: 1 },
+      masks: [
+        {
+          shape: { rect: { x: 0, y: 0, width: 0.5, height: 1 } },
+          feather: 6,
+          inverted: false,
+          opacity: 1,
+          mode: "add",
+        },
+      ],
       post: [{ type: "vignette", amount: 0.5 }],
     });
     // On the frame's canvas, one draw: the layer, composited with the blend.

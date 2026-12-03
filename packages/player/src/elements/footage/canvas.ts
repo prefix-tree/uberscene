@@ -1,14 +1,15 @@
 // What footage paints on the canvas, shared by the kinds that are footage: a clip and a nested sequence. Each kind's
 // folder says how its picture is made (`picture`); what is around it is the same for both: its placement and fit,
 // its effects and mask, a transition's look over it, the camera of its track, and a dip to black or white.
-import { MASK_TYPES, TRANSITION_TYPES } from "@uberscene/kit/schema";
-import { type Placement, type PlacementMap, secondsSinceStart } from "@uberscene/sdk/resolver";
+import { TRANSITION_TYPES } from "@uberscene/kit/schema";
+import { type Placement, type PlacementMap, placed, secondsSinceStart } from "@uberscene/sdk/resolver";
 
 import { blendOf } from "../../model/blend";
 import { trackCamera } from "../../model/camera";
 import type { PlanContext } from "../../model/canvas-ops";
 import { postEffects } from "../../model/effects";
 import type { DrawOp, MaskSpec } from "../../model/frame-plan";
+import { keyframedValue } from "../../model/keyframes";
 import { looseProps } from "../../model/props";
 import { effectPipeline, transitionPass } from "../../model/shaders";
 import { frameIndex } from "../../model/time";
@@ -92,7 +93,7 @@ function footageOp<K extends FootageKind>(
     shaders: true,
     transition: shaded !== undefined,
   });
-  const mask = maskOf(item.children, warnings);
+  const masks = masksOf(item.children, state.items, rel);
   const post = postEffects(state.items, item.children, frameIndex(t, comp.rate), rel);
   const common: FootageCommon = {
     id: p.id,
@@ -101,7 +102,7 @@ function footageOp<K extends FootageKind>(
     blend: blendOf(p.props.blend),
     ...filters,
     borderRadius: transform.borderRadius ?? 0,
-    ...(mask ? { mask } : {}),
+    ...(masks.length > 0 ? { masks } : {}),
     ...(look?.clip ? { clip: look.clip } : {}),
     ...(post ? { post } : {}),
     ...(shaders ? { shaders } : {}),
@@ -130,20 +131,34 @@ function dipOp(x: Placement, amount: number, width: number, height: number): Dra
   };
 }
 
-/** The first `<Mask>` among an element's children, as the painter draws it; footage and overlays drawn on the canvas share it. */
-export function maskOf(children: readonly Placement[], warnings: string[]): MaskSpec | undefined {
-  const m = children.find((c) => c.kind === "mask");
-  if (!m) return undefined;
-  const props = looseProps(m);
-  if (!(MASK_TYPES as readonly unknown[]).includes(props.type ?? "shape")) {
-    warnings.push(`mask ${m.id}: type ${String(props.type)} is not rendered`);
-    return undefined;
+/**
+ * Every `<Mask>` among an element's children, in file order, as the painter draws them: each one's outline, feather and
+ * opacity read at `rel` seconds into the element from its keys (`items` holds them). A mask with no outline (no shape,
+ * no path) draws nothing and is left out. Footage and overlays drawn on the canvas share it.
+ */
+export function masksOf(
+  children: readonly Placement[],
+  items: ReadonlyMap<string, Placement>,
+  rel: number,
+): readonly MaskSpec[] {
+  const out: MaskSpec[] = [];
+  for (const child of children) {
+    const m = placed(child, "mask");
+    if (!m) continue;
+    const props = m.props;
+    if (!props.shape && !(props.path && props.path.points.length >= 2)) continue;
+    const keys = m.children.map((id) => items.get(id)).filter((k): k is Placement => k !== undefined);
+    const path = props.path
+      ? { ...props.path, points: keyframedValue(keys, "mask.path.points", rel, props.path.points) }
+      : undefined;
+    out.push({
+      ...(props.shape ? { shape: props.shape } : {}),
+      ...(path ? { path } : {}),
+      mode: props.mode,
+      feather: Math.max(0, keyframedValue(keys, "mask.feather", rel, props.feather)),
+      inverted: props.inverted,
+      opacity: Math.min(1, Math.max(0, keyframedValue(keys, "mask.opacity", rel, props.opacity))),
+    });
   }
-  return {
-    shape: props.shape as Record<string, unknown> | undefined,
-    path: props.path as MaskSpec["path"],
-    feather: Number(props.feather ?? 0),
-    inverted: props.inverted === true,
-    opacity: Number(props.opacity ?? 1),
-  };
+  return out;
 }

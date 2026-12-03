@@ -1,4 +1,4 @@
-import type { FitMode } from "@uberscene/kit/schema";
+import type { FitMode, MaskProps } from "@uberscene/kit/schema";
 import type { Placement, ResolvedState } from "@uberscene/sdk/resolver";
 
 import { backdropTracks, trackBands } from "./backdrop";
@@ -14,16 +14,17 @@ import { visiblePlacements } from "./visible";
 
 export { blendOf } from "./blend";
 
+/** One `<Mask>` as the painter draws it, its values read at the frame's time. */
 export interface MaskSpec {
-  readonly shape?: Record<string, unknown> | undefined;
-  readonly path?:
-    | {
-        points: { x: number; y: number; handleIn?: { x: number; y: number }; handleOut?: { x: number; y: number } }[];
-        closed: boolean;
-      }
-    | undefined;
+  /** A rectangle, ellipse or polygon, as fractions of the element's box. */
+  readonly shape?: MaskProps["shape"];
+  /** A drawn outline, its points in the element's pixels. */
+  readonly path?: MaskProps["path"];
+  /** How it joins the masks before it: `add` unites, `subtract` takes away, `intersect` keeps the overlap. */
+  readonly mode: MaskProps["mode"];
   readonly feather: number;
   readonly inverted: boolean;
+  /** How much of its region it lets through, 0 to 1. */
   readonly opacity: number;
 }
 
@@ -46,7 +47,8 @@ export interface DrawOp {
   /** The filter with the built-in shader effects as CSS too, for a painter without WebGL; set when `shaders` has one. */
   readonly fallbackFilter?: string;
   readonly borderRadius: number;
-  readonly mask?: MaskSpec;
+  /** The element's masks in file order, joined by their `mode`; absent when it has none. */
+  readonly masks?: readonly MaskSpec[];
   /** What `clip`'s rectangles go through before they cut: the camera, for an element under one. */
   readonly clipMatrix?: Matrix2D;
   /** The part shown, in composition pixels (a wipe). */
