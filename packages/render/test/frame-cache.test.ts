@@ -130,6 +130,20 @@ describe("frame keys", () => {
     expect(await changed(video(), under("zoom={1}"))).toEqual(FRAMES);
   });
 
+  it("a track's depth under the camera is in the key of every frame", async () => {
+    const deep = (depth: string, x = 100) =>
+      video()
+        .replace("import { Clip,", "import { Camera, Clip,")
+        .replace(/(<Composition [^>]*>)/, `$1\n<Camera id="cam" x={${x}}>`)
+        .replace("</Composition>", "</Camera>\n</Composition>")
+        .replace('<Track id="text"', `<Track id="text" ${depth}`);
+    expect(await changed(deep("depth={1}"), deep("depth={1}"))).toEqual([]);
+    expect(await changed(deep("depth={1}"), deep("depth={3}"))).toEqual(FRAMES);
+    expect(await changed(deep(""), deep("depth={1}"))).toEqual(FRAMES);
+    // Even while the camera has not moved: the depth is the track's, and a track is in every frame.
+    expect(await changed(deep("depth={1}", 0), deep("depth={3}", 0))).toEqual(FRAMES);
+  });
+
   it("a pushed camera's frames change when the element it makes room for moves", async () => {
     // A title that starts at 0.5 s, placed off the frame's right edge: the push pans to it from then on.
     const pushed = (x: number) =>

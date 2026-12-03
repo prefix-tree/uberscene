@@ -369,4 +369,44 @@ export default function Video() {
     const rows = JSON.parse(inspect(file, video.state, { json: true }).output) as { elements: { id: string }[] };
     expect(rows.elements.find((e) => e.id === "hand")).toMatchObject({ follow: "arm" });
   });
+
+  it("says a track's depth under the camera, and the camera as that track takes it", async () => {
+    const file = join(dir, "depth.tsx");
+    writeFileSync(
+      file,
+      `import { Camera, Composition, Shape, Track } from "@uberscene/kit";
+export const manifest = { assets: {} };
+export default function Video() {
+  return (
+    <Composition fps={30} width={640} height={360}>
+      <Camera id="cam" x={[{ at: 0, value: 0 }, { at: 2, value: 400 }]} zoom={2}>
+        <Track id="sky" layout="free" depth={3}>
+          <Shape id="cloud" start={0} duration={2} type="rectangle" width={40} height={40} />
+        </Track>
+        <Track id="hero" layout="free">
+          <Shape id="sign" start={0} duration={2} type="rectangle" width={40} height={40} />
+        </Track>
+      </Camera>
+    </Composition>
+  );
+}
+`,
+    );
+    const video = await loadVideo(file);
+    expect(video.state.errors).toEqual([]);
+    const [view] = resolveMoments(video.state, parseMoments("1")).moments;
+    const at = describeAt(video.state, view!);
+    expect(at.camera).toEqual({ x: 200, y: 0, zoom: 2, rotation: 0 });
+    // A quarter of the pan, and the zoom a quarter of the way from 1 to 2.
+    expect(at.seen.find((s) => s.id === "cloud")).toMatchObject({ depth: 3, view: { x: 50, y: 0, zoom: 1.25 } });
+    const sign = at.seen.find((s) => s.id === "sign");
+    expect(sign).toMatchObject({ camera: true });
+    expect(sign).not.toHaveProperty("depth");
+    expect(inspect(file, video.state, { at: "1" }).output).toContain(
+      "depth 3 (the camera reaches it as x=50 y=0 zoom=1.25)",
+    );
+    expect(inspect(file, video.state).output).toContain("track sky (free, depth 3: the camera's move times 0.25)");
+    const rows = JSON.parse(inspect(file, video.state, { json: true }).output) as { tracks: { id: string }[] };
+    expect(rows.tracks.find((t) => t.id === "sky")).toMatchObject({ camera: "cam", depth: 3 });
+  });
 });
