@@ -34,9 +34,10 @@ export const compositionSchema = z.strictObject({
   /** The video's look: palette, fonts, radius, motion style and element presets. Elements use it through `$tokens` and `style`. */
   theme: themeSchema.optional(),
   /**
-   * A film camera's blur on everything that moves, in the export: each frame averages `samples` moments across the
-   * time its shutter is open, `shutterAngle` degrees of the frame (180 is half the frame, the film default). Drawn by
-   * the browser export, which a file with it uses on its own; the preview stays sharp.
+   * A film camera's blur on everything that moves: each frame averages `samples` moments across the time its shutter
+   * is open, `shutterAngle` degrees of the frame (180 is half the frame, the film default). Drawn by the browser
+   * export, which a file with it uses on its own, and by the preview: paused as the export draws it, playing with at
+   * most 3 samples.
    */
   motionBlur: z
     .strictObject({

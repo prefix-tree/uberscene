@@ -21,6 +21,19 @@ export function useCompositionTime(): number {
   );
 }
 
+/**
+ * The time the overlays are drawn at: the composition time, except while the paused preview captures the moments of
+ * a blurred frame, when it is each moment in turn and the play head stays put.
+ */
+export function useDrawnTime(): number {
+  const core = usePlayer();
+  return useSyncExternalStore(
+    (fn) => core.subscribeDrawn(fn),
+    () => core.getDrawnTime(),
+    () => core.getDrawnTime(),
+  );
+}
+
 export function useCompositionFrame(): number {
   const core = usePlayer();
   return useSyncExternalStore(

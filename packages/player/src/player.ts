@@ -1,3 +1,4 @@
+import { type MotionBlur, motionBlurOf } from "@uberscene/kit/schema";
 import { hasProp, type Placement, type ResolvedState } from "@uberscene/sdk/resolver";
 
 import { AudioEngine } from "./audio/audio-engine";
@@ -17,7 +18,10 @@ import { ShaderTextures } from "./media/shader-textures";
 import type { ResolveNested } from "./model/frame-plan";
 import { frameIndex, frameTime, timecode } from "./model/time";
 import { makeNestedResolver } from "./nested";
+import { htmlInCanvas } from "./react/html-in-canvas";
+import type { BlurSurface } from "./render/blur-surface";
 import { Compositor } from "./render/compositor";
+import { blurredFrame, playingShutter } from "./render/shutter";
 import type {
   AnyCanvas,
   AudioOutput,
@@ -32,6 +36,7 @@ import type {
   PlayerErrorEvent,
   PlayerEvents,
 } from "./types";
+import { devWarn } from "./warn";
 
 export interface CaptureSheetOptions {
   /** Cells per row; default 4, never more than the number of times. */
@@ -56,6 +61,13 @@ export interface PlayerOptions {
    * moments inside a frame that motion blur averages.
    */
   readonly exactTime?: boolean | undefined;
+  /**
+   * Motion blur in the preview, for a file with `<Composition motionBlur>`; default true. Paused, the frame is drawn
+   * as the export draws it (every sample, HTML-in-Canvas); playing, the canvas averages up to `PLAYING_SAMPLES`
+   * moments of the footage and the overlays drawn into it. False keeps the preview sharp, for speed; the export sets
+   * it, as it draws the blur itself.
+   */
+  readonly previewMotionBlur?: boolean | undefined;
   readonly resolveNested?: ResolveNested | undefined;
   /** Test seams; the browser defaults are the audio-context clock, Web Audio and mediabunny. */
   readonly clock?: Clock | undefined;
@@ -64,6 +76,8 @@ export interface PlayerOptions {
   readonly frameSourceFactory?: FrameSourceFactory | undefined;
   readonly audioSourceFactory?: AudioSourceFactory | undefined;
   readonly createCanvas?: CreateCanvas | undefined;
+  /** How the paused preview makes its blurred frame; default `blurredFrame`, which needs a browser. */
+  readonly blurredFrame?: typeof blurredFrame | undefined;
   readonly raf?: ((cb: () => void) => number) | undefined;
   readonly cancelRaf?: ((id: number) => void) | undefined;
   readonly setInterval?: ((fn: () => void, ms: number) => unknown) | undefined;
@@ -126,6 +140,18 @@ export class PlayerCore {
    * the DOM layer draws its overlays from, so both read the same state object.
    */
   readonly resolveNested: ResolveNested;
+  /** The time the overlays are drawn at: the play head, or a moment inside its frame while a blurred frame is made. */
+  private drawnTime = 0;
+  private readonly drawnListeners = new Set<() => void>();
+  private _previewMotionBlur: boolean;
+  private readonly makeBlurred: typeof blurredFrame;
+  /** Where the paused preview shows its blurred frame (`attachBlurSurface`). */
+  private surface: BlurSurface | null = null;
+  /** Set while the paused preview captures the moments of its blurred frame. */
+  private blurring = false;
+  /** Bumped by every change that makes a blurred frame stale: one being made for an older generation is dropped. */
+  private blurGeneration = 0;
+  private blurTimer: unknown = null;
 
   constructor(options: PlayerOptions) {
     this._state = options.state;
@@ -171,7 +197,8 @@ export class PlayerCore {
       ),
       resolveNested,
       overlays: this.overlayPictures,
-      onFrame: (time, frame) => this.publish(time, frame),
+      // The moments of a blurred frame are drawn, not published: the play head stays where it is.
+      onFrame: (time, frame) => (this.blurring ? this.drawAt(time) : this.publish(time, frame)),
       onError: (e) => this.emit("error", e),
     });
     this.compositor.setRate(this.transport.rate);
@@ -191,14 +218,33 @@ export class PlayerCore {
     this._muted = options.initiallyMuted ?? false;
     this.engine.setMaster(this._volume, this._muted);
     this.fontsWanted = options.loadFonts ?? true;
-    this.exactTime = options.exactTime ?? false;
+    this._exactTime = options.exactTime ?? false;
+    this._previewMotionBlur = options.previewMotionBlur ?? true;
+    this.makeBlurred = options.blurredFrame ?? blurredFrame;
     this.loadFonts(options.state);
   }
 
-  /** Resolves once the file's fonts (`state.fonts`) have loaded; a face that fails is reported as an error event. */
-  /** Overlays follow every change of time, not each frame (`exactTime`). */
-  readonly exactTime: boolean;
+  private readonly _exactTime: boolean;
+  /** Overlays follow every change of time, not each frame (`exactTime`, and while a blurred frame is made). */
+  get exactTime(): boolean {
+    return this._exactTime || this.blurring;
+  }
 
+  /** Whether the preview draws the file's motion blur (`PlayerOptions.previewMotionBlur`). */
+  get previewMotionBlur(): boolean {
+    return this._previewMotionBlur;
+  }
+  set previewMotionBlur(on: boolean) {
+    if (on === this._previewMotionBlur) return;
+    this._previewMotionBlur = on;
+    this.syncShutter();
+    this.emit("previewmotionblur", { enabled: on });
+    if (this.transport.playing || this.disposed) return;
+    if (!on && motionBlurOf(this._state)) void this.compositor.tick(this.transport.time(), { wait: true });
+    this.refreshBlur();
+  }
+
+  /** Resolves once the file's fonts (`state.fonts`) have loaded; a face that fails is reported as an error event. */
   get fontsReady(): Promise<void> {
     return this.fonts;
   }
@@ -282,6 +328,8 @@ export class PlayerCore {
       await this.compositor.seek(0);
     }
     this.transport.play();
+    this.dropBlur();
+    this.syncShutter();
     this.engine.start();
     this.startLoop();
     this.emit("play", { time: this.transport.time() });
@@ -292,6 +340,7 @@ export class PlayerCore {
     this.transport.pause();
     this.engine.stop();
     this.stopLoop();
+    this.stoppedPlaying();
     this.emit("pause", { time: this.transport.time() });
   }
 
@@ -307,6 +356,7 @@ export class PlayerCore {
   async seekTo(time: number): Promise<void> {
     if (this.disposed) return;
     const generation = ++this.seekGeneration;
+    this.dropBlur();
     this.transport.seek(time);
     const t = this.transport.time();
     if (this.transport.playing) this.engine.reseek();
@@ -317,6 +367,7 @@ export class PlayerCore {
     if (this.disposed || generation !== this.seekGeneration) return;
     this.publish(t, frameIndex(t, this._state.composition.rate));
     this.emit("seeked", { time: t });
+    this.refreshBlur();
   }
 
   seekToFrame(frame: number): Promise<void> {
@@ -381,12 +432,15 @@ export class PlayerCore {
     this.loadFonts(state);
     this.transport.duration = state.composition.duration;
     this.compositor.setState(state);
+    // A blurred frame of the state before is stale at once.
+    this.dropBlur();
     if (this.transport.playing) return;
     void this.compositor.tick(this.transport.time(), { wait: false });
     if (this.settleTimer !== null) this.clearTimeoutFn(this.settleTimer);
     this.settleTimer = this.setTimeoutFn(() => {
       this.settleTimer = null;
-      if (!this.disposed && !this.transport.playing) void this.compositor.tick(this.transport.time(), { wait: true });
+      if (!this.disposed && !this.transport.playing)
+        void this.compositor.tick(this.transport.time(), { wait: true }).then(() => this.refreshBlur());
     }, SETTLE_MS);
   }
 
@@ -442,7 +496,10 @@ export class PlayerCore {
     else this.hiddenOverlays.delete(id);
     this.syncPicture(id);
     if (this.disposed) return Promise.resolve();
-    return this.compositor.tick(this.snapshot.time, { wait: true, exact: this.exactTime });
+    this.dropBlur();
+    return this.compositor
+      .tick(this.snapshot.time, { wait: true, exact: this.exactTime })
+      .then(() => this.refreshBlur());
   }
 
   private syncPicture(id: string): void {
@@ -465,6 +522,41 @@ export class PlayerCore {
     this.listeners.get(type)?.delete(fn as Listener<keyof PlayerEvents>);
   }
 
+  /**
+   * The canvas the paused preview shows its motion blur on, with the player's layers as its child (`BlurSurface`);
+   * `<PlayerView>` attaches one where the browser has HTML-in-Canvas and the file has `motionBlur`. Null detaches it.
+   */
+  attachBlurSurface(surface: BlurSurface | null): void {
+    if (surface === this.surface) return;
+    this.dropBlur();
+    this.surface?.dispose();
+    this.surface = surface;
+    this.refreshBlur();
+  }
+
+  /** Sizes the blur surface to its box (CSS pixels times the screen's density) and makes its blurred frame again. */
+  fitBlurSurface(width: number, height: number): void {
+    if (this.surface?.fit(width, height)) this.refreshBlur();
+  }
+
+  /** Whether a blurred frame of the paused play head is shown (the surface's picture is not the live layers). */
+  get blurShown(): boolean {
+    return this.surface?.mode === "blurred";
+  }
+
+  /** The time the overlays are drawn at: the play head's, or a moment of the shutter while a blurred frame is made. */
+  getDrawnTime(): number {
+    return this.drawnTime;
+  }
+
+  /** For `useSyncExternalStore`: notified when the time the overlays are drawn at changes (`getDrawnTime`). */
+  subscribeDrawn(fn: () => void): () => void {
+    this.drawnListeners.add(fn);
+    return () => {
+      this.drawnListeners.delete(fn);
+    };
+  }
+
   /** For `useSyncExternalStore`: notified once per painted frame and on every seek. */
   subscribeTime(fn: () => void): () => void {
     this.timeListeners.add(fn);
@@ -479,6 +571,10 @@ export class PlayerCore {
     this.disposed = true;
     if (this.settleTimer !== null) this.clearTimeoutFn(this.settleTimer);
     this.settleTimer = null;
+    this.dropBlur();
+    this.surface?.dispose();
+    this.surface = null;
+    this.drawnListeners.clear();
     this.engine.dispose();
     this.compositor.dispose();
     this.sources.dispose();
@@ -501,7 +597,11 @@ export class PlayerCore {
       const t = this.transport.time();
       if (result === "ended") {
         this.engine.stop();
-        void this.compositor.tick(t, { wait: true }).then(() => this.emit("ended", { time: t }));
+        this.syncShutter();
+        void this.compositor.tick(t, { wait: true }).then(() => {
+          this.emit("ended", { time: t });
+          this.refreshBlur();
+        });
         return;
       }
       if (result === "looped") {
@@ -519,7 +619,110 @@ export class PlayerCore {
     this.rafId = null;
   }
 
+  /** The file's motion blur, when the preview draws it. */
+  private blurWanted(): MotionBlur | null {
+    return this._previewMotionBlur ? motionBlurOf(this._state) : null;
+  }
+
+  /** While playing a file with motion blur, the canvas averages a few moments of each frame itself. */
+  private syncShutter(): void {
+    const on = this.transport.playing && this._previewMotionBlur;
+    this.compositor.setShutter(
+      on
+        ? (t) => {
+            const blur = motionBlurOf(this._state);
+            return blur ? playingShutter(this._state, t, blur) : [];
+          }
+        : null,
+    );
+  }
+
+  /** Playback stopped: the canvas paints the one moment again, sharp, and the paused preview's blur is made. */
+  private stoppedPlaying(): void {
+    this.syncShutter();
+    if (!motionBlurOf(this._state) || this.disposed) return;
+    const t = this.transport.time();
+    void this.compositor.tick(t, { wait: true }).then(() => this.refreshBlur());
+  }
+
+  /** Takes a blurred frame away, and stops one being made: the play head, the state or the picture changed. */
+  private dropBlur(): void {
+    this.blurGeneration++;
+    this.blurring = false;
+    if (this.blurTimer !== null) this.clearTimeoutFn(this.blurTimer);
+    this.blurTimer = null;
+    this.surface?.live();
+  }
+
+  /**
+   * Drops the blurred frame and, paused, makes a new one of the play head once things have been quiet for
+   * `SETTLE_MS` (a scrub or a drag makes it once, at its end).
+   */
+  private refreshBlur(): void {
+    this.dropBlur();
+    if (this.disposed || this.transport.playing || !this.blurWanted()) return;
+    if (!this.surface) {
+      if (!htmlInCanvas())
+        devWarn(
+          "motion-blur-preview",
+          "the file has motionBlur; this browser has no HTML-in-Canvas (Chrome's CanvasDrawElement feature), so the paused preview shows it sharp (the export draws it)",
+        );
+      return;
+    }
+    const generation = this.blurGeneration;
+    this.blurTimer = this.setTimeoutFn(() => {
+      this.blurTimer = null;
+      void this.makeBlur(generation);
+    }, SETTLE_MS);
+  }
+
+  /**
+   * The paused play head with motion blur, as the export draws it (`blurredFrame`): every moment of the shutter is
+   * drawn by the live layers and captured into the surface, which keeps showing the frame before until the average is
+   * ready, then shows it. Anything that moves the play head, plays, or changes the state on the way stops it.
+   */
+  private async makeBlur(generation: number): Promise<void> {
+    const surface = this.surface;
+    const blur = this.blurWanted();
+    const going = () => generation === this.blurGeneration && !this.disposed && !this.transport.playing;
+    if (!surface || !blur || !going()) return;
+    const t = this.transport.time();
+    surface.hold();
+    this.blurring = true;
+    let image: ImageData | null = null;
+    try {
+      image = await this.makeBlurred(this, this._state, t, blur, {
+        root: surface.root,
+        ctx: surface.ctx,
+        going,
+        afterRead: () => surface.restore(),
+      });
+    } catch (error) {
+      devWarn(
+        "motion-blur-preview-failed",
+        `the paused preview could not draw the motion blur, so it shows the frame sharp: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    } finally {
+      if (generation === this.blurGeneration) this.blurring = false;
+    }
+    if (image && going()) surface.show(image);
+    else if (generation === this.blurGeneration) surface.live();
+    // The live layers beneath go back to the play head, unless something has moved it and draws it already.
+    if (this.disposed || this.transport.playing || this.transport.time() !== t) return;
+    await this.compositor.tick(t, { wait: true });
+    if (!this.disposed && !this.transport.playing && this.transport.time() === t)
+      this.publish(t, frameIndex(t, this._state.composition.rate));
+  }
+
+  /** The overlays draw `time`; the play head is not moved. */
+  private drawAt(time: number): void {
+    if (time === this.drawnTime) return;
+    this.drawnTime = time;
+    for (const fn of this.drawnListeners) fn();
+  }
+
   private publish(time: number, frame: number): void {
+    this.drawAt(time);
     if (this.snapshot.time === time && this.snapshot.frame === frame) return;
     this.snapshot = { time, frame };
     for (const fn of this.timeListeners) fn();

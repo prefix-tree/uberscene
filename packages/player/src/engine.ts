@@ -31,6 +31,19 @@ export { type OverlayPlacement, overlayPlacement } from "./overlays/placement";
 export { type RefsAt, refsAt, rootSpace, type Space, spaceOf, spacesAt } from "./overlays/space";
 export { Compositor } from "./render/compositor";
 export { CanvasPainter, coversCanvas } from "./render/painter";
+export {
+  type BlurredFrameOptions,
+  blurredFrame,
+  captureMoment,
+  type DrawingContext,
+  frameShutter,
+  type MomentOptions,
+  type MomentSource,
+  PLAYING_SAMPLES,
+  painted,
+  playingShutter,
+  settle,
+} from "./render/shutter";
 export type {
   CreateCanvas,
   Ctx2D,

@@ -147,9 +147,21 @@ Motion blur smears whatever moves, the way a film camera does while its shutter 
 The export draws each frame `samples` times across the open shutter and averages the pictures. Every frame in
 UberScene is a function of time, so footage, titles, `<Motion>`, three.js and free code all blur the same way.
 
-::: tip
-The blur shows in exported videos and stills. The preview stays sharp.
-:::
+### In the preview
+
+The player draws the blur too, so a fast move is judged on the picture the export makes:
+
+- **Paused**, after a seek or an edit, the player draws the frame with all of the file's `samples`, with the same
+  code as the export, so it is the exported frame. It takes a moment: the sharp frame shows until the blurred one is
+  ready, and any seek, play or edit takes the blurred one away at once.
+- **Playing**, footage and the overlays drawn into the canvas (a blend, a mask, a vignette or grain) blur with at most
+  3 samples, so playback keeps up. Other overlays stay sharp until you pause.
+
+The paused blur needs HTML-in-Canvas, as the export does (Chrome with the `CanvasDrawElement` feature). In another
+browser the paused preview stays sharp and the player says so once in the console.
+
+To keep the preview sharp, for speed, pass `previewMotionBlur={false}` to `<Player>` (or set
+`core.previewMotionBlur = false`); the editor's transport has a toggle for it. The export is not affected.
 
 ## Faster
 

@@ -1,6 +1,7 @@
-import { Pause, Play, SkipBack, Volume2, VolumeX } from "lucide-react";
+import { Aperture, Pause, Play, SkipBack, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { motionBlurOf } from "@uberscene/kit/schema";
 import { useCompositionTime, usePlayer } from "@uberscene/player";
 
 import { Button } from "@/components/ui/button";
@@ -12,14 +13,15 @@ const read = (core: ReturnType<typeof usePlayer>) => ({
   playing: core.isPlaying(),
   rate: core.playbackRate,
   muted: core.muted,
+  blur: core.previewMotionBlur,
 });
 
-/** The player's play state, rate and mute, kept in step with its events. */
+/** The player's play state, rate, mute and preview blur, kept in step with its events. */
 function usePlayback() {
   const core = usePlayer();
   const [now, setNow] = useState(() => read(core));
   useEffect(() => {
-    const offs = (["play", "pause", "ended", "ratechange", "volumechange"] as const).map((type) =>
+    const offs = (["play", "pause", "ended", "ratechange", "volumechange", "previewmotionblur"] as const).map((type) =>
       core.addEventListener(type, () => setNow(read(core))),
     );
     return () => offs.forEach((off) => off());
@@ -29,11 +31,14 @@ function usePlayback() {
 
 const RATES = ["0.5", "1", "1.5", "2"];
 
-/** Play and pause, back to the start, a scrubber, the time, the rate and mute. */
+/**
+ * Play and pause, back to the start, a scrubber, the time, the rate and mute; for a file with motion blur, whether the
+ * preview draws it.
+ */
 export function Transport({ className }: { className?: string }) {
   const core = usePlayer();
   const time = useCompositionTime();
-  const { playing, rate, muted } = usePlayback();
+  const { playing, rate, muted, blur } = usePlayback();
   const { fps } = core.state.composition;
   return (
     <div className={cn("flex items-center gap-2", className)} data-editor-transport="">
@@ -76,6 +81,19 @@ export function Transport({ className }: { className?: string }) {
       >
         {muted ? <VolumeX /> : <Volume2 />}
       </Button>
+      {motionBlurOf(core.state) && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Motion blur in the preview"
+          title={blur ? "Motion blur in the preview: on" : "Motion blur in the preview: off (sharp, faster)"}
+          aria-pressed={blur}
+          className={cn(!blur && "text-muted-foreground")}
+          onClick={() => (core.previewMotionBlur = !blur)}
+        >
+          <Aperture />
+        </Button>
+      )}
     </div>
   );
 }

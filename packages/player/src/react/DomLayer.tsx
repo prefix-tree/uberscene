@@ -18,7 +18,7 @@ import { type ElementProps, scopedId } from "../overlays/layout";
 import { refsAt, rootSpace, type Space } from "../overlays/space";
 import { devWarn } from "../warn";
 import { DOM_DRAWING } from "./elements";
-import { useCompositionTime, usePlayer } from "./hooks";
+import { useDrawnTime, usePlayer } from "./hooks";
 import { htmlInCanvas } from "./html-in-canvas";
 import { ShaderBox } from "./ShaderBox";
 
@@ -41,7 +41,7 @@ export interface DomLayerProps {
 
 /** Overlay elements as DOM, one absolutely positioned group per track in compositing order, above the canvas (or, for the backdrop, below it). */
 export function DomLayer({ state, interiors, layer = "front", slot, time: given, scope }: DomLayerProps) {
-  const now = useCompositionTime();
+  const now = useDrawnTime();
   const time = given ?? now;
   const core = usePlayer();
   const exact = core.exactTime;

@@ -18,7 +18,7 @@ The video: frame rate, size, background and theme. It ends where its content end
 | `channels` | integer (1..8) | `2` |  | The soundtrack's channels: 1 is mono, 2 stereo. |
 | `background` | { type, color, gradient } |  |  | What shows where nothing covers the frame: a colour, a gradient, or (`blur`) the picture itself, blurred to fill. |
 | `theme` | { extends, palette, fonts, radius, motion, styles } |  |  | The video's look: palette, fonts, radius, motion style and element presets. Elements use it through `$tokens` and `style`. |
-| `motionBlur` | { shutterAngle, samples } |  |  | A film camera's blur on everything that moves, in the export: each frame averages `samples` moments across the time its shutter is open, `shutterAngle` degrees of the frame (180 is half the frame, the film default). Drawn by the browser export, which a file with it uses on its own; the preview stays sharp. |
+| `motionBlur` | { shutterAngle, samples } |  |  | A film camera's blur on everything that moves: each frame averages `samples` moments across the time its shutter is open, `shutterAngle` degrees of the frame (180 is half the frame, the film default). Drawn by the browser export, which a file with it uses on its own, and by the preview: paused as the export draws it, playing with at most 3 samples. |
 
 Children: `track`, `camera`, `marker`, `captions`. [All elements](https://uberscene.prefixtree.xyz/reference/elements/)
 

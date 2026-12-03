@@ -15,6 +15,8 @@ export interface PlayerEvents {
   ended: { readonly time: number };
   ratechange: { readonly rate: number };
   volumechange: { readonly volume: number; readonly muted: boolean };
+  /** The preview's motion blur was switched on or off (`PlayerCore.previewMotionBlur`). */
+  previewmotionblur: { readonly enabled: boolean };
   error: PlayerErrorEvent;
 }
 
