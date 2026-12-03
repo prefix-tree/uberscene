@@ -22,7 +22,19 @@ const propsOf = (p: Placement | undefined): Readonly<Record<string, unknown>> =>
 
 const root = join(import.meta.dirname, "..");
 const manifest = JSON.parse(readFileSync(join(root, "uberscene.json"), "utf8")) as AssetManifest;
-const FILES = ["launch", "kinetic", "data", "logo", "edit", "captions", "hero", "coffee", "pipeline", "beats"];
+const FILES = [
+  "launch",
+  "kinetic",
+  "data",
+  "logo",
+  "edit",
+  "captions",
+  "hero",
+  "coffee",
+  "pipeline",
+  "beats",
+  "camera-depth",
+];
 /** The guide's examples (guide/*.tsx), rendered for the pages that explain each feature. */
 const GUIDE = [
   "fonts",
