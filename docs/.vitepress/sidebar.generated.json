@@ -301,6 +301,14 @@
         {
           "text": "bokehBlur",
           "link": "/reference/effects/bokehBlur"
+        },
+        {
+          "text": "tiltShift",
+          "link": "/reference/effects/tiltShift"
+        },
+        {
+          "text": "sharpen",
+          "link": "/reference/effects/sharpen"
         }
       ]
     },
@@ -334,6 +342,22 @@
         {
           "text": "kaleidoscope",
           "link": "/reference/effects/kaleidoscope"
+        },
+        {
+          "text": "lensDistortion",
+          "link": "/reference/effects/lensDistortion"
+        },
+        {
+          "text": "turbulentDisplace",
+          "link": "/reference/effects/turbulentDisplace"
+        },
+        {
+          "text": "polarCoordinates",
+          "link": "/reference/effects/polarCoordinates"
+        },
+        {
+          "text": "offset",
+          "link": "/reference/effects/offset"
         }
       ]
     },
@@ -367,6 +391,26 @@
         {
           "text": "tiles",
           "link": "/reference/effects/tiles"
+        },
+        {
+          "text": "glitch",
+          "link": "/reference/effects/glitch"
+        },
+        {
+          "text": "vhs",
+          "link": "/reference/effects/vhs"
+        },
+        {
+          "text": "threshold",
+          "link": "/reference/effects/threshold"
+        },
+        {
+          "text": "dither",
+          "link": "/reference/effects/dither"
+        },
+        {
+          "text": "oilPaint",
+          "link": "/reference/effects/oilPaint"
         }
       ]
     },
@@ -380,6 +424,14 @@
         {
           "text": "fractalNoise",
           "link": "/reference/effects/fractalNoise"
+        },
+        {
+          "text": "bloom",
+          "link": "/reference/effects/bloom"
+        },
+        {
+          "text": "lightRays",
+          "link": "/reference/effects/lightRays"
         }
       ]
     }

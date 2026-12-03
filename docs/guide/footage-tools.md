@@ -211,6 +211,22 @@ edges stand up as a relief over its colours; `grey: true` shows the relief alone
 `size` pixels apart with `gap` pixels of grout in `color` between them: [`pixelate`](/reference/effects/pixelate)
 with grout.
 
+[`threshold`](/reference/effects/threshold) cuts the picture to two colours: `light` where it is brighter than `level`
+and `dark` where it is not, with `softness` to fade between them. [`dither`](/reference/effects/dither) keeps `levels`
+levels of each channel and mixes them in a pattern of `size`-pixel cells, the cross-hatch of early computer graphics
+(`pattern: "bayer"`) or an even grain (`"noise"`). [`oilPaint`](/reference/effects/oilPaint) smooths the picture into
+flat strokes `radius` pixels across and keeps its edges crisp.
+
+Two looks break the picture up, and change by themselves as the video plays:
+
+| Effect | Does | At rest |
+|---|---|---|
+| [`glitch`](/reference/effects/glitch) | A digital signal failing: bands `blockSize` pixels tall slide sideways, blocks jump, red and blue split. `evolution` is how many times a second it changes. | `amount: 0` |
+| [`vhs`](/reference/effects/vhs) | A worn tape: `amount` wobbles the lines and smears the colour, `tracking` sends a torn band up the frame, `noise` adds snow and dropouts. | all three at 0 |
+
+Both draw a frame the same way every time: the pattern comes from the time and `seed`, so an export matches the
+preview, and another `seed` gives another pattern. Key `amount` up and back down for a burst of glitch at a cut.
+
 ## Blur along a line, or through a lens
 
 [`blur`](/reference/effects/blur) spreads every point evenly. Three blurs give the spread a shape:
@@ -222,6 +238,18 @@ with grout.
 | [`bokehBlur`](/reference/effects/bokehBlur) | over a disc of `radius` pixels, its bright parts blooming by `highlights` | a lens racked out of focus |
 
 Key `length` or `radius` up from 0 to blur in: at 0 the player draws nothing for the effect.
+
+[`tiltShift`](/reference/effects/tiltShift) blurs all but one band of the picture, which makes a wide shot from above
+read as a miniature. The band runs through `center`, `width` pixels across and turned by `angle`; the blur reaches its
+full `radius` over `feather` pixels past the band's edges:
+
+```tsx
+<Clip id="street" src="asset:street" effects={[{ type: "tiltShift", center: [0.5, 0.6], width: 120, feather: 200, radius: 10 }]} />
+```
+
+[`sharpen`](/reference/effects/sharpen) goes the other way, by an unsharp mask: it adds `strength` times the
+difference between the picture and its own blur of `radius` pixels. A radius of 1 or 2 sharpens fine detail; a radius
+of 20 or more with a low strength lifts local contrast instead.
 
 ## Distort
 
@@ -244,9 +272,14 @@ track beneath it for its time:
 | [`displacementMap`](/reference/effects/displacementMap) | An image's red moves each pixel sideways by up to `x` pixels, its green up and down by up to `y`. | `x: 0, y: 0` |
 | [`mirror`](/reference/effects/mirror) | Reflects one side of a line at `position` onto the other, across (`axis: "vertical"`) or down (`"horizontal"`). | `position: 1` |
 | [`kaleidoscope`](/reference/effects/kaleidoscope) | Repeats one wedge of the circle about `center` `segments` times, every other one mirrored. | `segments: 1` |
+| [`lensDistortion`](/reference/effects/lensDistortion) | Bends the picture as a lens does: a positive `amount` is a barrel (the middle swells), a negative one a pincushion. `zoom` magnifies the result. | `amount: 0, zoom: 1` |
+| [`turbulentDisplace`](/reference/effects/turbulentDisplace) | Pushes the picture up to `amplitude` pixels about with churning noise, its swirls `size` pixels across. | `amplitude: 0` |
+| [`polarCoordinates`](/reference/effects/polarCoordinates) | Wraps the picture round the centre (`direction: "toPolar"`, a tiny planet from a horizon) or unwraps it (`"toRect"`), as far as `amount`. | `amount: 0` |
+| [`offset`](/reference/effects/offset) | Moves the picture `x` pixels right and `y` down; with `wrap`, what leaves one edge comes back at the other. | `x: 0, y: 0` |
 
-`ripple` and `waveWarp` move by themselves as the video plays, by their `speed`; the others hold still unless their
-params are keyed. A displacement map is an image in the manifest, added with `uberscene add`, stretched over the
+`ripple` and `waveWarp` move by themselves as the video plays, by their `speed`, and `turbulentDisplace` by its
+`evolution` (the same `seed` and time always give the same picture); the others hold still unless their params are
+keyed. Key `offset`'s `x` over a seamless texture to scroll it for as long as the clip lasts. A displacement map is an image in the manifest, added with `uberscene add`, stretched over the
 frame: mid-grey moves nothing, so a soft noise or a picture of ripples gives glass or water.
 
 ```tsx
@@ -279,9 +312,24 @@ pixels across, with `octaves` layers of finer detail. `blend` and `opacity` set 
 | `overlay` or `softLight` | A texture. |
 | `normal`, on a full-frame `<Shape>` | A moving background. |
 
+Two effects make light out of the picture's own highlights, the parts brighter than `threshold`:
+
+| Effect | Does | At rest |
+|---|---|---|
+| [`bloom`](/reference/effects/bloom) | Spreads the highlights into a soft haze `radius` pixels wide, as a lens does around bright light. | `intensity: 0` |
+| [`lightRays`](/reference/effects/lightRays) | Draws them out into shafts streaming away from `center`, up to `length` pixels long. | `intensity: 0` |
+
+Both only ever lighten, and leave a picture with nothing above the threshold as it was. `bloom` works inside the
+picture, so it is for footage; for a halo around the outline of a title or a shape, use
+[`glow`](/reference/effects/glow), which draws past the element's edge.
+
+```tsx
+<Clip id="window" src="asset:window" effects={[{ type: "lightRays", center: [0.8, 0.1], threshold: 0.7, intensity: 2 }]} />
+```
+
 ::: details Export cost
 These looks change the picture's pixels, so they cost more to export without a GPU than a colour effect does. A CMYK
-`halftone` and `fractalNoise` with many octaves are the heaviest.
+`halftone`, `fractalNoise` with many octaves and `oilPaint` with a large radius are the heaviest.
 :::
 
 ## Where there is no WebGL
