@@ -156,6 +156,64 @@ describe("a camera that makes room", () => {
   });
 });
 
+describe("a push over tracks at more than one depth", () => {
+  // The cards' track sits one focal length behind the speaker's: the camera's move reaches it by half.
+  const deep = (cards: string, depth = 1) =>
+    load(file(`push={{ on: ["a"] }}`, cards).replace('<Track id="cards"', `<Track id="cards" depth={${depth}}`));
+  /** The camera's last value of each field. */
+  const viewOf = (state: ResolvedState) => {
+    const view = { x: 0, y: 0, zoom: 1 };
+    for (const k of [...state.items.values()].filter((i) => i.kind === "keyframe" && i.parent === "cam"))
+      view[String(propsOf(k).property).replace("camera.", "") as "x" | "y" | "zoom"] = Number(propsOf(k).value);
+    return view;
+  };
+  /** Where composition x `at` lands on screen for a track with `factor`, under `view`. */
+  const screenX = (at: number, view: { x: number; zoom: number }, factor: number) =>
+    500 + (1 + (view.zoom - 1) * factor) * (at - 500 - view.x * factor);
+
+  it("leaves a camera whose tracks have no depth as it was", () => {
+    // The card reaches 1150, 180 past the 970 the view holds.
+    expect(keysOf(pushed(`{ on: ["a"] }`, card("a", 1, 1100)))).toEqual(["x 1 0 snappy", "x 1.3 180 linear"]);
+    expect(keysOf(deep(card("a", 1, 1100), 0))).toEqual(["x 1 0 snappy", "x 1.3 180 linear"]);
+  });
+
+  it("pans further for a card on a far track, which takes half of the move", () => {
+    // The card must come 180 px left; at half the move that is a pan of 360, and the speaker (400 to 600) is still
+    // inside at 360: it sits from 40 to 240.
+    const state = deep(card("a", 1, 1100));
+    expect(state.errors).toEqual([]);
+    expect(keysOf(state)).toEqual(["x 1 0 snappy", "x 1.3 360 linear"]);
+  });
+
+  it("pans less for a card on a near track, which takes twice the move", () => {
+    expect(keysOf(deep(card("a", 1, 1100), -0.5))).toEqual(["x 1 0 snappy", "x 1.3 90 linear"]);
+  });
+
+  it("pulls back when no pan holds the far card and the speaker together, and then holds both", () => {
+    // The card (1250 to 1350) needs a pan of 760 at half the move; the speaker leaves the view past 370.
+    const state = deep(card("a", 1, 1300));
+    const view = viewOf(state);
+    expect(view.zoom).toBeLessThan(1);
+    expect(view.zoom).toBeGreaterThan(0.3);
+    // Each is inside the margin through its own track's view, and each touches it: the least pull-back.
+    expect(screenX(400, view, 1)).toBeGreaterThanOrEqual(30 - 0.5);
+    expect(screenX(400, view, 1)).toBeLessThan(32);
+    expect(screenX(1350, view, 0.5)).toBeLessThanOrEqual(970 + 0.5);
+    expect(screenX(1350, view, 0.5)).toBeGreaterThan(968);
+  });
+
+  it("holds a far card on its own with the least pan", () => {
+    const state = load(
+      file(`push={{ on: ["a"], keep: [] }}`, card("a", 1, 1100)).replace(
+        '<Track id="cards"',
+        '<Track id="cards" depth={3}',
+      ),
+    );
+    // Alone, at a quarter of the move: 180 px takes a pan of 720.
+    expect(keysOf(state)).toEqual(["x 1 0 snappy", "x 1.3 720 linear"]);
+  });
+});
+
 describe("what a push refuses", () => {
   const errors = (state: ResolvedState) => state.errors.map((e) => `${e.code} ${e.id} ${e.prop}: ${e.message}`);
 

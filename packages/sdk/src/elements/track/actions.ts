@@ -288,9 +288,14 @@ export const trackHandlers = {
       const pos = a.params.position ?? trackIndex(ctx.before, source.id) + 1;
       const { parent, after } = trackPlace(ctx.before, rows(ctx.before), pos, a.params.camera);
       const spec = copy(nodeSpecOf(source));
+      // A copy that lands outside the camera leaves its depth behind: only a camera reads one.
+      const { depth: _depth, ...kept } = spec.props;
       insertNode(log, parent, after, {
         ...spec,
-        props: { ...spec.props, name: `${String(source.props.name ?? source.id)} Copy` },
+        props: {
+          ...(parent === ctx.before.tree.root.id ? kept : spec.props),
+          name: `${String(source.props.name ?? source.id)} Copy`,
+        },
       });
     },
     invert: (a) => ({ type: "track/remove", params: { trackId: a.params.trackId } }),
@@ -331,15 +336,24 @@ export const trackHandlers = {
       const pos = Math.max(0, Math.min(a.params.position, siblings.length));
       const { parent, after } = trackPlace(ctx.before, siblings, pos, a.params.camera);
       log.append({ op: "move", id: a.params.trackId, parent, after });
+      // A depth is how the camera's move reaches a track: a track that leaves the camera loses it.
+      const outside = parent === ctx.before.tree.root.id;
+      if (outside && ctx.before.tracks.some((t) => t.id === a.params.trackId && t.depth !== undefined))
+        setProps(log, a.params.trackId, { depth: undefined });
+      else if (!outside && a.params.depth !== undefined) setProps(log, a.params.trackId, { depth: a.params.depth });
     },
-    invert: (a, before) => ({
-      type: "track/reorder",
-      params: {
-        trackId: a.params.trackId,
-        position: trackIndex(before, a.params.trackId),
-        camera: inCamera(before, a.params.trackId),
-      },
-    }),
+    invert: (a, before) => {
+      const depth = before.tracks.find((t) => t.id === a.params.trackId)?.depth;
+      return {
+        type: "track/reorder",
+        params: {
+          trackId: a.params.trackId,
+          position: trackIndex(before, a.params.trackId),
+          camera: inCamera(before, a.params.trackId),
+          ...(depth !== undefined ? { depth } : {}),
+        },
+      };
+    },
     fold: () => [],
   }),
   /** Free layout only: pack every timed child from 0 with no gaps, preserving order by start. */

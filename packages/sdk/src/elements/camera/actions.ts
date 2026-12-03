@@ -1,7 +1,7 @@
 // A camera is a parent of the tracks it moves, so putting one in and taking it out are moves of tracks: they keep
 // their place in the file, and with it what draws over what.
 
-import { define, insertNode, makePropHandler, rawNode, siblingAfter } from "../../actions/handler-kit";
+import { define, insertNode, makePropHandler, rawNode, setProps, siblingAfter } from "../../actions/handler-kit";
 import type { Handlers } from "../../actions/registry";
 import { type ActionInput, type CameraPush, invalid, ok, type ValidationResult } from "../../actions/types";
 import type { Json } from "../../patches/types";
@@ -93,6 +93,8 @@ export const cameraHandlers = {
       let after: string | null = null;
       for (const id of tracks) {
         log.append({ op: "move", id, parent: a.params.cameraId, after });
+        const depth = a.params.depths?.[id];
+        if (depth !== undefined) setProps(log, id, { depth });
         after = id;
       }
     },
@@ -112,6 +114,9 @@ export const cameraHandlers = {
       for (const track of camera.children) {
         if (track.kind !== "track") continue;
         log.append({ op: "move", id: track.id, parent: ctx.before.tree.root.id, after });
+        // A depth is how the camera's move reaches a track: with no camera it goes.
+        if (ctx.before.tracks.some((t) => t.id === track.id && t.depth !== undefined))
+          setProps(log, track.id, { depth: undefined });
         after = track.id;
       }
       log.append({ op: "remove", id: camera.id });
@@ -121,6 +126,9 @@ export const cameraHandlers = {
       const values = Object.fromEntries(
         FIELDS.flatMap((f) => (camera.props[f] === undefined ? [] : [[f, camera.props[f]]])),
       );
+      const depths = Object.fromEntries(
+        before.tracks.flatMap((t) => (t.camera === camera.id && t.depth !== undefined ? [[t.id, t.depth]] : [])),
+      );
       return {
         type: "camera/add",
         params: {
@@ -128,6 +136,7 @@ export const cameraHandlers = {
           tracks: camera.children.filter((c) => c.kind === "track").map((c) => c.id),
           ...values,
           ...(camera.props.push ? { push: camera.props.push as unknown as CameraPush } : {}),
+          ...(Object.keys(depths).length > 0 ? { depths } : {}),
         },
       };
     },

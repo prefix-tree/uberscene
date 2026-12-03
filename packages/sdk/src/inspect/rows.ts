@@ -116,6 +116,8 @@ export interface TimelineRows {
     readonly locked: boolean;
     /** The camera the track is inside, which moves everything on it. */
     readonly camera?: string;
+    /** How far behind the camera's focal plane the track sits: the camera's move reaches it times `1 / (1 + depth)`. */
+    readonly depth?: number;
   }[];
   readonly elements: readonly ElementRow[];
   readonly effects: readonly EffectRow[];
@@ -248,6 +250,7 @@ export function timelineRows(state: ResolvedState): TimelineRows {
       solo: t.solo,
       locked: t.locked,
       ...(t.camera !== undefined ? { camera: t.camera } : {}),
+      ...(t.depth !== undefined ? { depth: t.depth } : {}),
     })),
     elements,
     effects,

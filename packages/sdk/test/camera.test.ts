@@ -9,6 +9,7 @@ import {
   loadModule,
   type ResolvedState,
   resolve,
+  timelineRows,
 } from "@uberscene/sdk";
 
 import { manifest, propsOf, seconds } from "./helpers";
@@ -126,6 +127,71 @@ describe("what a camera refuses", () => {
   });
 });
 
+describe("a track's depth under the camera", () => {
+  const deep = (sky: string, outside = "") =>
+    load(
+      file(`      <Camera id="cam" x={400}>
+        <Track id="sky" layout="free" ${sky}>${CARD("cloud")}</Track>
+        <Track id="town" layout="free" depth={1}>${CARD("house")}</Track>
+        <Track id="hero" layout="free">${CARD("title")}</Track>
+        <Track id="grass" layout="free" depth={-0.5}>${CARD("blade")}</Track>
+      </Camera>
+      <Track id="logo" layout="free" ${outside}>${CARD("mark")}</Track>`),
+    );
+
+  it("is kept on the resolved track, and left off a track without one", () => {
+    const state = deep("depth={3}");
+    expect(state.errors).toEqual([]);
+    expect(state.tracks.map((t) => [t.id, t.depth])).toEqual([
+      ["sky", 3],
+      ["town", 1],
+      ["hero", undefined],
+      ["grass", -0.5],
+      ["logo", undefined],
+    ]);
+    // A depth of 0 is the camera's own plane: the track reads as one that wrote none.
+    expect(deep("depth={0}").tracks[0]).not.toHaveProperty("depth");
+  });
+
+  it("does not change the order tracks draw in", () => {
+    expect(deep("depth={3}").tracks.map((t) => t.order)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("is in the track's row for the tools", () => {
+    const rows = timelineRows(deep("depth={3}")).tracks;
+    expect(rows.find((t) => t.id === "sky")).toMatchObject({ camera: "cam", depth: 3 });
+    expect(rows.find((t) => t.id === "hero")).not.toHaveProperty("depth");
+  });
+
+  it("is refused on a track outside a camera, with the fix", () => {
+    const state = deep("depth={3}", "depth={2}");
+    expect(state.errors.map((e) => [e.code, e.id, e.prop, e.message])).toEqual([
+      [
+        "SCHEMA",
+        "logo",
+        "depth",
+        'depth is how a camera\'s move reaches a track, and this track is outside a camera: move <Track id="logo"> inside the <Camera>, or remove depth',
+      ],
+    ]);
+    expect(state.tracks.find((t) => t.id === "logo")).not.toHaveProperty("depth");
+  });
+
+  it("is refused at -1 and under, with the fix", () => {
+    for (const depth of [-1, -3]) {
+      const state = deep(`depth={${depth}}`);
+      expect(state.errors.map((e) => [e.code, e.id, e.prop, e.message])).toEqual([
+        [
+          "SCHEMA",
+          "sky",
+          "depth",
+          `depth ${depth} is at or behind the camera: write a depth above -1 (0 is the focal plane, -0.5 moves twice as much, 1 half as much)`,
+        ],
+      ]);
+      expect(state.tracks[0]).not.toHaveProperty("depth");
+    }
+  });
+});
+
 describe("a file without a camera", () => {
   it("has no camera on any track", () => {
     const state = load(file(`      <Track id="t" layout="free">${CARD("s")}</Track>`));
@@ -223,6 +289,73 @@ describe("putting a camera in and taking it out", () => {
     expect(order(exec.state())).toEqual(["under", "speaker*", "cards*", "logo"]);
     expect(propsOf(exec.state().items.get("cam.x.1"))?.value).toBe(180);
     expect(saved(VIDEO, exec)).toBe(VIDEO);
+  });
+});
+
+describe("a deep track that leaves the camera", () => {
+  const DEEP = file(`      <Track id="under" layout="free">
+        ${CARD("ground")}
+      </Track>
+      <Camera id="cam" x={180}>
+        <Track id="sky" layout="free" depth={3}>
+          ${CARD("cloud")}
+        </Track>
+        <Track id="cards" layout="free">
+          ${CARD("card")}
+        </Track>
+      </Camera>`);
+  const depthOf = (exec: Executor, id: string) => exec.state().tracks.find((t) => t.id === id)?.depth;
+
+  it("loses its depth when it is moved out, and undo puts both back", () => {
+    const exec = editor(DEEP);
+    run(exec, { type: "track/reorder", params: { trackId: "sky", position: 0 } });
+    expect(exec.state().errors).toEqual([]);
+    expect(exec.state().tracks.find((t) => t.id === "sky")).not.toHaveProperty("camera");
+    expect(depthOf(exec, "sky")).toBeUndefined();
+    const text = saved(DEEP, exec);
+    expect(text).toContain('<Track id="sky" layout="free">');
+    expect(load(text).errors).toEqual([]);
+    exec.undo();
+    expect(depthOf(exec, "sky")).toBe(3);
+    expect(saved(DEEP, exec)).toBe(DEEP);
+    exec.redo();
+    expect(depthOf(exec, "sky")).toBeUndefined();
+  });
+
+  it("keeps its depth when it moves within the camera, and takes one when it is moved in with it", () => {
+    const exec = editor(DEEP);
+    run(exec, { type: "track/reorder", params: { trackId: "sky", position: 2 } });
+    expect(depthOf(exec, "sky")).toBe(3);
+    run(exec, { type: "track/reorder", params: { trackId: "under", position: 1, camera: true, depth: 1 } });
+    expect(exec.state().errors).toEqual([]);
+    expect(depthOf(exec, "under")).toBe(1);
+    exec.undo();
+    expect(depthOf(exec, "under")).toBeUndefined();
+    expect(exec.state().errors).toEqual([]);
+  });
+
+  it("loses its depth with the camera, and undo brings the camera back with it", () => {
+    const exec = editor(DEEP);
+    run(exec, { type: "camera/remove", params: { cameraId: "cam" } });
+    expect(exec.state().errors).toEqual([]);
+    const text = saved(DEEP, exec);
+    expect(text).not.toContain("depth");
+    expect(load(text).errors).toEqual([]);
+    exec.undo();
+    expect(depthOf(exec, "sky")).toBe(3);
+    expect(saved(DEEP, exec)).toBe(DEEP);
+  });
+
+  it("is copied without its depth when the copy lands outside the camera", () => {
+    const exec = editor(DEEP);
+    run(exec, {
+      type: "track/duplicate",
+      params: { sourceTrackId: "sky", trackId: "sky2", idMap: {}, camera: false, position: 3 },
+    });
+    expect(exec.state().errors).toEqual([]);
+    expect(depthOf(exec, "sky2")).toBeUndefined();
+    run(exec, { type: "track/duplicate", params: { sourceTrackId: "sky", trackId: "sky3", idMap: {}, position: 2 } });
+    expect(depthOf(exec, "sky3")).toBe(3);
   });
 });
 

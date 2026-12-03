@@ -1,6 +1,8 @@
 import {
   capabilitiesOf,
   type DrawRect,
+  depthFactor,
+  depthView,
   type ElementBox,
   type FitMode,
   type KindWith,
@@ -110,6 +112,83 @@ function leastMove(from: View, held: DrawRect, frame: Frame, margin: number): Vi
   return { x: round(cx - frame.width / 2), y: round(cy - frame.height / 2), zoom: round(zoom) };
 }
 
+/** What must stay in view on tracks of one depth: their boxes as one, and how much of the camera's move reaches them. */
+interface Held {
+  readonly factor: number;
+  readonly box: DrawRect;
+}
+
+/** The camera `x` (or `y`) values that hold one group inside the margin on one axis, at camera zoom `zoom`. */
+function span(held: Held, zoom: number, low: number, size: number, room: number, middle: number): [number, number] {
+  // What the group's own view shows inside the margin is this far each side of its centre, which sits at
+  // `middle + x × factor`.
+  const half = room / 2 / depthView({ x: 0, y: 0, zoom }, held.factor).zoom;
+  return [(low + size - half - middle) / held.factor, (low + half - middle) / held.factor];
+}
+
+/** The values every group allows on one axis: empty (`low > high`) when no one pan holds them all. */
+function allowed(
+  groups: readonly Held[],
+  zoom: number,
+  frame: Frame,
+  margin: number,
+  axis: "x" | "y",
+): [number, number] {
+  const length = axis === "x" ? frame.width : frame.height;
+  const room = Math.max(1, length - 2 * margin);
+  let low = -Infinity;
+  let high = Infinity;
+  for (const g of groups) {
+    const [a, b] =
+      axis === "x"
+        ? span(g, zoom, g.box.x, g.box.w, room, length / 2)
+        : span(g, zoom, g.box.y, g.box.h, room, length / 2);
+    low = Math.max(low, a);
+    high = Math.min(high, b);
+  }
+  return [low, high];
+}
+
+/** The closest a camera's zoom goes: the schema's least. */
+const LEAST_ZOOM = 0.01;
+
+/**
+ * `leastMove` for tracks at more than one depth. Each group is seen through its own view (the camera's pan times its
+ * factor, its zoom pulled toward 1 by it), so a pan that brings a far card in moves a near one further. The zoom
+ * stays when one pan holds every group; otherwise it is the closest zoom at which one does. Then each axis pans the
+ * shortest way into what every group allows. When nothing holds them all (a far track hardly answers the zoom), the
+ * view pulls back all the way and sits between what the groups ask.
+ */
+function leastMoveByDepth(from: View, groups: readonly Held[], frame: Frame, margin: number): View {
+  const slack = 1e-9;
+  const holds = (zoom: number): boolean =>
+    (["x", "y"] as const).every((axis) => {
+      const [low, high] = allowed(groups, zoom, frame, margin, axis);
+      return low <= high + slack;
+    });
+  let zoom = from.zoom;
+  if (!holds(zoom)) {
+    // Pulling back widens what every group allows, so the zooms that hold are all those under one value.
+    let under = LEAST_ZOOM;
+    let over = zoom;
+    if (holds(under)) {
+      for (let i = 0; i < 60; i++) {
+        const mid = (under + over) / 2;
+        if (holds(mid)) under = mid;
+        else over = mid;
+      }
+    }
+    // Rounded down, so the written zoom still holds them.
+    zoom = Math.max(LEAST_ZOOM, Math.floor(under * 1000) / 1000);
+  }
+  const pan = (axis: "x" | "y"): number => {
+    const [low, high] = allowed(groups, zoom, frame, margin, axis);
+    if (low > high) return round((low + high) / 2);
+    return round(Math.min(Math.max(from[axis], low), high));
+  };
+  return { x: pan("x"), y: pan("y"), zoom: round(zoom) };
+}
+
 /**
  * The keys a camera's `push` makes for `x`, `y` and `zoom`: one move per moment an element in `on` starts, from the
  * view as it was to the least move that holds everything so far. A value that never changes gets no keys.
@@ -145,9 +224,19 @@ export function pushKeys(
     capabilitiesOf(i.kind).sequenceRole !== "between" &&
     i.range.start.isAtOrBefore(T(t).plus(T(1e-6))) &&
     T(t).isBefore(i.range.end);
-  const heldAt = (t: number): DrawRect | null => {
+  // How much of the camera's move reaches each track: 1 without a `depth`.
+  const factors = new Map(tracks.map((t) => [t.id, depthFactor(t.depth)]));
+  // What is held, as one box per depth: tracks of one depth move as one, so their boxes join.
+  const heldAt = (t: number): readonly Held[] => {
     const boxes = [...(push.keep ? [...keep, ...on.filter((i) => active(i, t))] : drawn.filter((i) => active(i, t)))];
-    return boxes.length > 0 ? boxes.map((i) => restBox(i, frame, manifest, items)).reduce(union) : null;
+    const groups = new Map<number, DrawRect>();
+    for (const i of boxes) {
+      const factor = factors.get(i.track ?? "") ?? 1;
+      const box = restBox(i, frame, manifest, items);
+      const group = groups.get(factor);
+      groups.set(factor, group ? union(group, box) : box);
+    }
+    return [...groups].map(([factor, box]) => ({ factor, box }));
   };
 
   const keys: PushKey[] = [];
@@ -158,8 +247,13 @@ export function pushKeys(
     // Elements that start together are one move.
     while (i < on.length && (on[i] as Placement).range.start.isAtOrBefore(first.plus(T(1e-6)))) i++;
     const held = heldAt(start);
-    if (!held) continue;
-    const next = leastMove(view, held, frame, margin);
+    const only = held[0];
+    if (!only) continue;
+    // Everything at the camera's own depth is one box and the one view: the move as it always was.
+    const next =
+      held.length === 1 && only.factor === 1
+        ? leastMove(view, only.box, frame, margin)
+        : leastMoveByDepth(view, held, frame, margin);
     // A move begins when its element starts, or when the move before it ends.
     const at = round(Math.max(start, free));
     const end = round(at + push.duration);
