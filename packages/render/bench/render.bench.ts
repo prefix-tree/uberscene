@@ -131,6 +131,20 @@ const EFFECT_CASES: readonly { readonly key: string; readonly label: string; rea
           { type: "bokehBlur", radius: 24 },
           { type: "twirl", angle: 90, radius: 500 }`,
   },
+  {
+    key: "paint",
+    label: "paint, 5 s 1080p30 (a 12 px oil paint of 196 taps a pixel, the heaviest single pass)",
+    effects: `
+          { type: "oilPaint", radius: 12 }`,
+  },
+  {
+    key: "highlights",
+    label:
+      "highlights, 5 s 1080p30 (a 24 px bloom, blurred at quarter size, then light rays of 256 taps in two passes)",
+    effects: `
+          { type: "bloom", radius: 24, threshold: 0.5 },
+          { type: "lightRays", length: 400, threshold: 0.5 }`,
+  },
 ];
 
 /** A size-17 LUT that warms, for the grade case. */
