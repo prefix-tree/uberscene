@@ -38,7 +38,8 @@
       "ignoreDependencies": ["@fontsource/.+"]
     },
     "packages/render": {
-      "entry": ["bench/**/*.{ts,tsx}", "scripts/*.{ts,mjs}"],
+      // The preview page is served by its browser test (preview-blur.test.ts) through Vite, from its index.html.
+      "entry": ["bench/**/*.{ts,tsx}", "scripts/*.{ts,mjs}", "test/browser/preview-page/main.tsx"],
       // `uberscene matte` finds ONNX Runtime for the web on disk and serves it to its page; nothing imports it.
       "ignoreDependencies": ["onnxruntime-web"]
     },
