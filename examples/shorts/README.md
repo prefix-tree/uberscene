@@ -17,6 +17,18 @@ head cut out of a real interview, with captions and cards timed by the words of 
 | `raw-vs-edit.tsx` | Making videos with AI, as a reel: the MrBeast podcast excerpt as it was shot, small on the left under "Raw video", and the short cut from it (`hundred-videos.tsx`) larger on the right under "AI edit". Where the short brings in a graphic, the edit grows to fill the frame; where the talk turns, it goes back beside the raw. Two elements show how the edit is built, each a prop: `crop`, a frame on the raw marking the part the edit shows, moving as it reframes (the framings are shared with the short in `hundred-videos-framing.ts`), and `timeline`, the edit's parts as blocks with a playhead. Its sound is the edit's (the voice with its cues), with `music`, a quiet lo-fi loop of our own about 20 LU under the voice (`score-lofi.ts`, rendered to `media/lofi.mp3` by `UBERSCENE_ACCEPT_LICENCE=strudel pnpm music`). The labels and the accent are props too (`--props '{"after":"Claude edit"}'`). `pnpm variants` renders versions to compare into `out/` (plain, each element alone, both, and both without the music). It plays the rendered short, so render `hundred-videos` first: `pnpm --filter @uberscene/example-shorts render hundred-videos raw-vs-edit`. |
 | `clip-band.tsx` | A podcast clip as a "clip band": the 16:9 conversation across the middle of a black frame, graded dark, a headline above it with its key phrase bold and underlined, and captions on the picture timed to the words, the ones that carry the point in big serif capitals stacked a word a line, the rest in small lowercase. The show is the `SHOW` constant at its top (the clip, its first and last word, the headline, and the phrases with the words each spans); another show is a copy of the file with its own `SHOW`. This one cuts the MrBeast excerpt: `npx tsx ../../packages/cli/cli.js clip-band.tsx --out out/clip-band.mp4` (the repository's own CLI; `npx uberscene` runs the published one). |
 
+## Carousels
+
+Slide posts for a feed, at 1080x1350, in `carousels/`: one composition each, a slide a second, exported as PNGs with
+`pnpm carousels` (or `pnpm carousels ai-edit`) into `out/carousel-<post>-<n>.png`. The pieces they share (the page,
+its type, frames, outlines, an editor window) are in `carousels/parts.tsx`.
+
+| File | What it is |
+|---|---|
+| `carousels/ai-edit.tsx` | "Make 100 videos": MrBeast's advice on the Lex Fridman Podcast in his words (make a hundred videos, improve something each time, his list), then what the AI edit of that clip did, so the time goes to his list. Five slides. Plays the rendered short, so run `pnpm render hundred-videos` first. |
+| `carousels/code-edit.tsx` | "Code is the new edit": a cut on words, a look that is four numbers, a show that is data, and an agent that writes the file, quoting `clip-band.tsx` as it is. |
+| `carousels/clip-anatomy.tsx` | "Anatomy of a viral podcast clip": the clip band taken apart in five slides (the headline, the two voices of type, the grade, the timing), drawn from `clip-band.tsx`'s own pieces. |
+
 ## On the documentation site
 
 `game-lighting.tsx` is on the [examples page](https://uberscene.prefixtree.xyz/examples#how-game-lighting-fakes-it).

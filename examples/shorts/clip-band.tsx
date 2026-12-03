@@ -4,7 +4,8 @@
 //
 // The show is `SHOW`, at the top: the clip, its first and last word, the headline, and the phrases with the words each
 // spans. This one cuts the MrBeast excerpt (`media/hundred-videos.webm`); another show is a copy of this file with its
-// own `SHOW` (a constant, not props, so the editor can name every phrase). A phrase is timed by its words
+// own `SHOW` (a constant, not props, so the editor can name every phrase). The carousel about the format
+// (`carousels/clip-anatomy.tsx`) draws its pieces from here. A phrase is timed by its words
 // (`anchor="band" at="word:N"`, until `word:M.end`), so it shows exactly while they are said.
 
 import { z } from "zod";
@@ -20,7 +21,7 @@ interface Phrase {
   readonly big: boolean;
 }
 
-const SHOW = {
+export const SHOW = {
   src: "asset:hundred-videos",
   from: 1,
   to: 97,
@@ -66,7 +67,7 @@ export const defaults: z.infer<typeof schema> = { music: true };
 
 const FRAME = { width: 1080, height: 1920 };
 // The picture: full width, 16:9, its middle a little above the frame's, as the clip accounts set it.
-const BAND = { y: 840, height: (FRAME.width * 9) / 16 };
+export const BAND = { y: 840, height: (FRAME.width * 9) / 16 };
 const BAND_TOP = BAND.y - BAND.height / 2;
 
 export const serif = googleFont("Cormorant Garamond", { weights: [500] });
@@ -75,7 +76,7 @@ const SERIF = fontFamily(serif, "serif");
 const SANS = fontFamily(sans, "sans-serif");
 
 /** Dark, a little drained, the edges falling off: the conversation as a film, so the white type sits on it. */
-const GRADE = [
+export const GRADE = [
   { type: "brightness", amount: -0.18 },
   { type: "contrast", amount: 0.12 },
   { type: "saturation", amount: -0.25 },
@@ -86,7 +87,7 @@ const GRADE = [
 const MUSIC = 0.06;
 
 /** The headline: white, centred above the picture, its key phrase heavier and underlined. */
-function Headline({ headline, highlight }: { headline: string; highlight: string }) {
+export function Headline({ headline, highlight }: { headline: string; highlight: string }) {
   return (
     <div
       data-name="headline"
@@ -119,7 +120,7 @@ function Headline({ headline, highlight }: { headline: string; highlight: string
 }
 
 /** One phrase on the picture: big serif capitals a word a line, staggered, or a line of small lowercase. */
-function Words({ text, big }: { text: string; big: boolean }) {
+export function Words({ text, big }: { text: string; big: boolean }) {
   const shadow = "0 2px 18px rgba(0, 0, 0, 0.55)";
   const box = {
     position: "absolute",
