@@ -70,8 +70,8 @@
       ]
     },
     "examples/shorts": {
-      // Cut files, loaded by path with loadVideo; the blocks are copies whose meta and schema the CLI reads.
-      "entry": ["*.tsx", "cards/*.tsx", "blocks/*.tsx", "test/**/*.ts"]
+      // Cut files and carousels, loaded by path with loadVideo; the blocks are copies whose meta and schema the CLI reads.
+      "entry": ["*.tsx", "cards/*.tsx", "carousels/*.tsx", "blocks/*.tsx", "test/**/*.ts"]
     },
     "examples/skill": {
       // The skill's examples: copied into its pages by scripts/gen-docs.ts and resolved by scripts/skill.test.ts.
