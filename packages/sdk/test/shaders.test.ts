@@ -67,19 +67,19 @@ describe("effect() and transition()", () => {
   it("put a file's effects on its state, with params checked and filled by their schema", () => {
     const state = stateOf(
       file(
-        `<Clip id="c" src="asset:city" effects={[{ type: glitch, amount: 0.5 }, { type: glitch }]} />`,
-        `const glitch = effect({ name: "glitch", params: z.object({ amount: z.number().min(0).max(1).default(0.3) }), shader: \`${INVERT}\` });`,
+        `<Clip id="c" src="asset:city" effects={[{ type: jitter, amount: 0.5 }, { type: jitter }]} />`,
+        `const jitter = effect({ name: "jitter", params: z.object({ amount: z.number().min(0).max(1).default(0.3) }), shader: \`${INVERT}\` });`,
       ),
     );
     expect(state.errors).toEqual([]);
-    expect(state.shaders.map((s) => `${s.kind}:${s.name}`)).toEqual(["effect:glitch"]);
+    expect(state.shaders.map((s) => `${s.kind}:${s.name}`)).toEqual(["effect:jitter"]);
     expect(propsOf(state.items.get("c.effects.0"))?.params).toEqual({ amount: 0.5 });
     expect(propsOf(state.items.get("c.effects.1"))?.params).toEqual({ amount: 0.3 });
 
     const bad = stateOf(
       file(
-        `<Clip id="c" src="asset:city" effects={[{ type: "glitch", amount: 4 }]} />`,
-        `export const glitch = effect({ name: "glitch", params: z.object({ amount: z.number().max(1) }), shader: \`${INVERT}\` });`,
+        `<Clip id="c" src="asset:city" effects={[{ type: "jitter", amount: 4 }]} />`,
+        `export const jitter = effect({ name: "jitter", params: z.object({ amount: z.number().max(1) }), shader: \`${INVERT}\` });`,
       ),
     );
     expect(bad.errors.map((e) => `${e.id}.${e.prop}`)).toEqual(["c.effects.0.amount"]);
