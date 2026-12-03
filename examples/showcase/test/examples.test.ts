@@ -97,7 +97,7 @@ describe.each(DEMOS)("%s", (file) => {
 });
 
 it("has a demo for every built-in effect, transition and component", () => {
-  expect(DEMOS.length).toBe(65);
+  expect(DEMOS.length).toBe(78);
 });
 
 it("keeps the coffee film's block as the bundled block", () => {

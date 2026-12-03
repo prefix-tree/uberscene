@@ -35,7 +35,7 @@ editor and lint can read them; the `declaration` lint ([Lint](/guide/editing#lin
 
 The player finds an effect on the element that uses it, and among the file's exports, so `export const` the ones the
 editor should offer before anything uses them. The editor's [actions](/reference/actions) take the names too, for
-example `effect/add` and `transition/update`, and write `{ type: glitch }` back into the file.
+example `effect/add` and `transition/update`, and write `{ type: jitter }` back into the file.
 
 ::: details A declaration is a value, not a registration
 Each file's effects belong to it alone, so many players on one page never see each other's.

@@ -4,7 +4,7 @@ editLink: false
 
 # `glow`
 
-Lights a halo around the bright parts.
+Lights a halo around the bright parts. For the haze of footage's own highlights, use `bloom`.
 
 <Example src="previews/effects/glow" alt="glow">
 

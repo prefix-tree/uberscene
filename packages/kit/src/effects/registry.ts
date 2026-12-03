@@ -4,17 +4,30 @@
 import { z } from "zod";
 
 import type { ShaderDefinition } from "../jsx/shader-definition";
-import { bokehBlur, directionalBlur } from "./blurs";
+import { bokehBlur, directionalBlur, sharpen, tiltShift } from "./blurs";
 import { curves, duotone, exposure, levels, lut, recolor, shadowsHighlights, vibrance, whiteBalance } from "./colour";
 import * as cssEffects from "./css";
 import { FALLBACKS } from "./css";
-import { bulge, displacementMap, kaleidoscope, mirror, ripple, twirl, waveWarp } from "./distort";
+import {
+  bulge,
+  displacementMap,
+  kaleidoscope,
+  lensDistortion,
+  mirror,
+  offset,
+  polarCoordinates,
+  ripple,
+  turbulentDisplace,
+  twirl,
+  waveWarp,
+} from "./distort";
 import { chromaticAberration, colorKey, cornerPin, regionBlur, zoomBlur } from "./footage";
+import { bloom, lightRays } from "./light";
 import { fractalNoise, halftone, lightLeak, pixelate, scanlines } from "./looks";
 import { grain, vignette } from "./post";
 import { blinds, clockWipe, filmBurn, iris, pixelDissolve, zoom } from "./shader-transitions";
 import type { Neutral } from "./shapes";
-import { emboss, findEdges, posterize, tiles } from "./stylize";
+import { dither, emboss, findEdges, glitch, oilPaint, posterize, threshold, tiles, vhs } from "./stylize";
 import { bevel, glow, longShadow, outline } from "./titles";
 
 type Params = Readonly<Record<string, unknown>>;
@@ -117,6 +130,19 @@ export const EFFECTS = {
   emboss: shaderEntry(emboss, undefined, { strength: 0, grey: false }),
   findEdges: shaderEntry(findEdges, undefined, { amount: 0 }),
   tiles: shaderEntry(tiles, undefined, { size: 1, gap: 0 }),
+  tiltShift: shaderEntry(tiltShift, undefined, { radius: 0 }),
+  sharpen: shaderEntry(sharpen, undefined, { strength: 0 }),
+  lensDistortion: shaderEntry(lensDistortion, undefined, { amount: 0, zoom: 1 }),
+  turbulentDisplace: shaderEntry(turbulentDisplace, undefined, { amplitude: 0 }),
+  polarCoordinates: shaderEntry(polarCoordinates, undefined, { amount: 0 }),
+  offset: shaderEntry(offset, undefined, { x: 0, y: 0 }),
+  glitch: shaderEntry(glitch, undefined, { amount: 0 }),
+  vhs: shaderEntry(vhs, undefined, { amount: 0, tracking: 0, noise: 0 }),
+  threshold: shaderEntry(threshold),
+  dither: shaderEntry(dither, undefined, { levels: 256, size: 1 }),
+  oilPaint: shaderEntry(oilPaint, undefined, { radius: 0 }),
+  bloom: shaderEntry(bloom, undefined, { intensity: 0 }),
+  lightRays: shaderEntry(lightRays, undefined, { intensity: 0 }),
 } as const satisfies Record<string, EffectEntry>;
 
 /** Built-in effects' params that had another name before 0.6, by effect: the old name to the new. */
@@ -227,10 +253,35 @@ export const EFFECT_FAMILIES: Readonly<Record<string, readonly VideoEffectType[]
   ],
   Footage: ["colorKey", "regionBlur", "cornerPin", "zoomBlur", "chromaticAberration"],
   "Titles and shapes": ["glow", "outline", "longShadow", "bevel"],
-  Blur: ["directionalBlur", "bokehBlur"],
-  Distort: ["ripple", "twirl", "bulge", "waveWarp", "displacementMap", "mirror", "kaleidoscope"],
-  Stylize: ["halftone", "pixelate", "scanlines", "posterize", "emboss", "findEdges", "tiles"],
-  "Light and texture": ["lightLeak", "fractalNoise"],
+  Blur: ["directionalBlur", "bokehBlur", "tiltShift", "sharpen"],
+  Distort: [
+    "ripple",
+    "twirl",
+    "bulge",
+    "waveWarp",
+    "displacementMap",
+    "mirror",
+    "kaleidoscope",
+    "lensDistortion",
+    "turbulentDisplace",
+    "polarCoordinates",
+    "offset",
+  ],
+  Stylize: [
+    "halftone",
+    "pixelate",
+    "scanlines",
+    "posterize",
+    "emboss",
+    "findEdges",
+    "tiles",
+    "glitch",
+    "vhs",
+    "threshold",
+    "dither",
+    "oilPaint",
+  ],
+  "Light and texture": ["lightLeak", "fractalNoise", "bloom", "lightRays"],
 };
 export type TransitionType = keyof typeof TRANSITIONS;
 /** The params a built-in transition takes, as written in `<Transition params>`. */

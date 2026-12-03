@@ -59,6 +59,20 @@ float us_luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 `,
 );
 
+/**
+ * The share of a pixel's light the bright pass keeps, for the effects that spread the highlights (bloom, lightRays):
+ * none at or under `threshold` (a luminance), all of it at white, rising evenly between, so a keyed threshold never
+ * jumps.
+ */
+export const BRIGHT = glslModule(
+  "bright",
+  `float us_bright(vec3 c, float threshold) {
+  return clamp((us_luma(c) - threshold) / max(1.0 - threshold, 1e-3), 0.0, 1.0);
+}
+`,
+  COLOUR,
+);
+
 export const HEX = z.string().regex(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i, 'a colour is "#rgb" or "#rrggbb"');
 
 /** `top` over `under`, both plain (not premultiplied) colour: the source-over operator of Porter and Duff (1984). */

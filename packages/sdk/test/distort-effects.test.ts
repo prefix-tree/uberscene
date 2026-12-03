@@ -117,9 +117,9 @@ describe("the blurs, distortions and stylizers of batch 1", () => {
   });
 
   it("are listed in their families", () => {
-    expect(EFFECT_FAMILIES.Blur).toEqual([...BLUR]);
-    expect(EFFECT_FAMILIES.Distort).toEqual([...DISTORT]);
-    expect(EFFECT_FAMILIES.Stylize?.slice(3)).toEqual([...STYLIZE]);
+    expect(EFFECT_FAMILIES.Blur?.slice(0, 2)).toEqual([...BLUR]);
+    expect(EFFECT_FAMILIES.Distort?.slice(0, 7)).toEqual([...DISTORT]);
+    expect(EFFECT_FAMILIES.Stylize?.slice(3, 7)).toEqual([...STYLIZE]);
   });
 
   it("posterize is a colour transform, so it joins a run of grades in one pass", () => {

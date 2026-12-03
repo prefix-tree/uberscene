@@ -4,7 +4,7 @@
 import { z } from "zod";
 
 import { shaderDefinition } from "../jsx/shader-definition";
-import { glsl, UV, WARP } from "./glsl";
+import { glsl, NOISE3, UV, WARP } from "./glsl";
 
 const TAU = "6.28318530718";
 
@@ -190,4 +190,120 @@ const kaleidoscope = shaderDefinition("effect", {
 }`,
 });
 
-export { bulge, displacementMap, kaleidoscope, mirror, ripple, twirl, waveWarp };
+/**
+ * Lens distortion: the picture bent as a lens bends it, about the frame's centre. A positive `amount` is barrel
+ * distortion, a wide lens's: the middle swells and straight lines bow outward. A negative one is pincushion, a long
+ * lens's: the middle shrinks and lines bow inward. A pixel at a share `r` of the way to a corner reads the picture at
+ * `r (1 + k r²) / (1 + k)` of it for a barrel and `r (1 + k) / (1 + k r²)` for a pincushion, `k` the size of the
+ * amount, so the corners stay where they were and nothing is pulled in from past the frame. `zoom` then magnifies the
+ * result about the centre.
+ */
+const lensDistortion = shaderDefinition("effect", {
+  name: "lensDistortion",
+  params: z.object({
+    /** How much the lens bends the picture: 1 the strongest barrel, negative a pincushion, 0 leaves it straight. */
+    amount: z.number().min(-1).max(1).default(0.4),
+    /** How much the bent picture is magnified about the centre, as a multiplier; 1 leaves its size. */
+    zoom: z.number().min(0.1).max(10).default(1),
+  }),
+  shader: glsl`${WARP}vec4 effect(vec2 uv) {
+  vec2 c = resolution / 2.0;
+  vec2 d = uv * resolution - c;
+  float r = length(d) / length(c);
+  float k = abs(params.amount);
+  float f = params.amount >= 0.0 ? (1.0 + k * r * r) / (1.0 + k) : (1.0 + k) / (1.0 + k * r * r);
+  return us_edge((c + d * f / params.zoom) / resolution);
+}`,
+});
+
+/**
+ * Turbulent displace: the picture pushed about by a field of fractal noise, as through moving water or hot air. Each
+ * pixel reads the picture up to `amplitude` pixels away, sideways by one noise and up or down by another (three octaves
+ * of value noise each, their features about `size` pixels across), with time as the noise's third axis, so the field
+ * churns in place, `evolution` changes a second. The same `seed` and time give the same picture.
+ */
+const turbulentDisplace = shaderDefinition("effect", {
+  name: "turbulentDisplace",
+  params: z.object({
+    /** How far the turbulence pushes the picture at most, in pixels. */
+    amplitude: z.number().min(0).max(500).default(20),
+    /** How big the turbulence's swirls are, in pixels. */
+    size: z.number().min(2).max(2000).default(120),
+    /** How fast the turbulence churns in place, in changes per second; 0 holds it still. */
+    evolution: z.number().min(0).max(10).default(0.5),
+    /** Picks the pattern; the same seed draws the same turbulence. */
+    seed: z.number().int().min(0).default(0),
+  }),
+  shader: glsl`${NOISE3}${WARP}vec4 effect(vec2 uv) {
+  vec2 p = uv * resolution;
+  vec3 q = vec3(p / params.size, time * params.evolution);
+  uint seed = uint(params.seed) * 2u;
+  vec2 push = vec2(us_fbm3(q, seed, 3), us_fbm3(q, seed + 1u, 3)) - 0.5;
+  return us_edge((p + 2.0 * params.amplitude * push) / resolution);
+}`,
+});
+
+/**
+ * Polar coordinates: the picture wrapped round the frame's centre, or unwrapped from it. `toPolar` reads each pixel's
+ * angle about the centre (clockwise from up) as the picture's x and its distance as the picture's y, the picture's top
+ * row at the centre and its bottom row on the circle that touches the frame's nearer edges: a level horizon becomes a
+ * ring, a tiny planet. `toRect` is the way back, each column a spoke of the circle. `amount` moves every pixel's read
+ * from its own place to the converted one, so the wrap can be keyed in.
+ */
+const polarCoordinates = shaderDefinition("effect", {
+  name: "polarCoordinates",
+  params: z.object({
+    /** Which way to convert: `toPolar` wraps the picture round the centre, `toRect` unwraps a circle into a strip. */
+    direction: z.enum(["toPolar", "toRect"]).default("toPolar"),
+    /** How far the conversion goes: 0 leaves the picture as it was, 1 is the full conversion. */
+    amount: z.number().min(0).max(1).default(1),
+  }),
+  shader: glsl`${WARP}vec4 effect(vec2 uv) {
+  vec2 c = resolution / 2.0;
+  float big = min(c.x, c.y);
+  vec2 at;
+  if (params.direction == params.direction.toPolar) {
+    vec2 d = uv * resolution - c;
+    at = vec2(mod(atan(d.x, -d.y), ${TAU}) / ${TAU}, length(d) / big);
+  } else {
+    float a = uv.x * ${TAU};
+    at = (c + uv.y * big * vec2(sin(a), -cos(a))) / resolution;
+  }
+  return us_edge(mix(uv, at, params.amount));
+}`,
+});
+
+/**
+ * Offset: the picture moved `x` pixels right and `y` down. With `wrap`, what leaves one edge comes back in at the
+ * opposite one, so a seamless texture scrolls for ever and a tile's seams can be brought to the middle to check them;
+ * without it the edge's pixels are held, as the other distortions hold them.
+ */
+const offset = shaderDefinition("effect", {
+  name: "offset",
+  params: z.object({
+    /** How far the picture moves right, in pixels; negative moves it left. */
+    x: z.number().min(-10000).max(10000).default(0),
+    /** How far the picture moves down, in pixels; negative moves it up. */
+    y: z.number().min(-10000).max(10000).default(0),
+    /** Bring what leaves one edge back in at the opposite edge, instead of holding the edge's pixels. */
+    wrap: z.boolean().default(true),
+  }),
+  shader: glsl`${WARP}vec4 effect(vec2 uv) {
+  vec2 at = uv - vec2(params.x, params.y) / resolution;
+  return params.wrap ? texture(image, fract(at)) : us_edge(at);
+}`,
+});
+
+export {
+  bulge,
+  displacementMap,
+  kaleidoscope,
+  lensDistortion,
+  mirror,
+  offset,
+  polarCoordinates,
+  ripple,
+  turbulentDisplace,
+  twirl,
+  waveWarp,
+};

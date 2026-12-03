@@ -1,6 +1,6 @@
 import { Clip, Composition, Title, Track } from "@uberscene/kit";
 
-// glow: Lights a halo around the bright parts.
+// glow: Lights a halo around the bright parts. For the haze of footage's own highlights, use bloom.
 export default function Video() {
   return (
     <Composition fps={30} width={640} height={360}>
