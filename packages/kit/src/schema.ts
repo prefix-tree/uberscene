@@ -34,6 +34,7 @@ export { SHAPE_SIZE, shapeSize } from "./elements/shape/size";
 export { isTextMark, type MarkProps, markSchema, moveRuns, type TextRun, themedRuns } from "./elements/title/mark";
 export * from "./elements/title/read-time";
 export { TITLE_LOOK_KEYS } from "./elements/title/schema";
+export { depthFactor, depthView } from "./elements/track/depth";
 export { BLOCK_ASPECTS } from "./jsx/block-meta";
 export { type Box, type DrawRect, fitRect, type Placed, placeAxis, placeBox } from "./jsx/box";
 export * from "./jsx/capabilities";

@@ -16,5 +16,14 @@
       "@uberscene/editor": ["../src/index.ts"]
     }
   },
-  "include": ["src", "../registry", "e2e", "video.tsx", "media-video.tsx", "vite.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "../registry",
+    "e2e",
+    "video.tsx",
+    "media-video.tsx",
+    "camera-video.tsx",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ]
 }

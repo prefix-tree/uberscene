@@ -14,6 +14,7 @@ exports[`what keys expand to > is the same items in the same order for every exa
   "examples/shorts/raw-vs-edit.tsx": "000dff1872dba42d 8250",
   "examples/shorts/snake-heart.tsx": "cfa5d3b981b0bb34 3424",
   "examples/showcase/beats.tsx": "c2f489637eaf9fc7 14068",
+  "examples/showcase/camera-depth.tsx": "c26b48831c9f2064 8902",
   "examples/showcase/camera.tsx": "7fddb2d9a970962f 5924",
   "examples/showcase/captions.tsx": "bd9746aaa468b549 714",
   "examples/showcase/coffee.tsx": "7c0e5f608acac21c 9090",

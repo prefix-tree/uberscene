@@ -33,9 +33,9 @@ Every action has `validate`, `apply`, `invert` and `fold`; the inverse is never 
 
 | action | params | what it does |
 |---|---|---|
-| `camera/add` | `{ cameraId, tracks, x?, y?, zoom?, rotation?, push? }` | Puts a camera around `tracks`, which must be next to each other in the file: everything on them then moves, zooms and turns together, and tracks outside stay fixed to the screen. The tracks keep their place in the stack. A composition has one camera. |
+| `camera/add` | `{ cameraId, tracks, x?, y?, zoom?, rotation?, push?, depths? }` | Puts a camera around `tracks`, which must be next to each other in the file: everything on them then moves, zooms and turns together, and tracks outside stay fixed to the screen. The tracks keep their place in the stack. A composition has one camera. |
 | `camera/bakePush` | `{ cameraId }` | Turns the moves a push makes into keys on the camera's `x`, `y` and `zoom`, and removes the push: the moves can then be changed by hand, and no longer follow the elements. |
-| `camera/remove` | `{ cameraId }` | Takes the camera away and leaves its tracks where they were, fixed to the screen. |
+| `camera/remove` | `{ cameraId }` | Takes the camera away and leaves its tracks where they were, fixed to the screen, without their `depth`. |
 | `camera/setPush` | `{ cameraId, push }` | Lets the camera make room for the elements in `push.on` as each starts, or (`null`) stops it. With a push, the camera's `x`, `y` and `zoom` are numbers: where the view starts. |
 | `camera/update` | `{ cameraId, x?, y?, zoom?, rotation? }` | Sets the camera's values: `x` and `y` in pixels, `zoom` (1 is as written), `rotation` in degrees. Keys go through key/add. |
 
@@ -208,7 +208,7 @@ Every action has `validate`, `apply`, `invert` and `fold`; the inverse is never 
 | `track/duplicate` | `{ sourceTrackId, trackId, idMap, position?, camera? }` | Copies a track and its contents to `position` (below the source by default), named "&lt;name> Copy"; `idMap` names the copies, other ids get a `_<trackId>` suffix, and anchors inside the track follow the copies. |
 | `track/remove` | `{ trackId }` | Deletes a track and everything on it. |
 | `track/rename` | `{ trackId, name }` | Sets the track's name. |
-| `track/reorder` | `{ trackId, position, camera? }` | Moves the track to `position` in the stack, counted as in track/add. Moved above one of the camera's tracks it joins the camera, and moved away it leaves; `camera` decides at the camera's edge. |
+| `track/reorder` | `{ trackId, position, camera?, depth? }` | Moves the track to `position` in the stack, counted as in track/add. Moved above one of the camera's tracks it joins the camera, and moved away it leaves; `camera` decides at the camera's edge. A track that leaves the camera loses its `depth`, which only a camera reads; `depth` gives one to a track that lands inside (an undo puts it back). |
 | `track/restore` | `{ trackId, node, position, camera? }` | The undo of track/remove: puts the track back where it was, with its contents. |
 | `track/restorePositions` | `{ trackId, positions }` | Sets the `start` of several elements at once; the undo of track/consolidate and of clip/closeGapBefore on a free track. |
 | `track/setFlag` | `{ trackId, flag, value }` | Turns one track flag on or off: `locked`, `hidden`, `muted` or `solo`. |

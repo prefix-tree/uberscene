@@ -1,5 +1,6 @@
 // Renders the examples the documentation shows next to their code: the reference pages' element examples (docs/*.tsx)
-// into docs/public/previews/elements, the guide's feature examples (guide/*.tsx) into docs/public/previews/guide, and
+// into docs/public/previews/elements, the guide's feature examples (guide/*.tsx, and camera-depth.tsx beside this
+// file) into docs/public/previews/guide, and
 // the demo of each built-in effect and transition (effects/*.tsx, transitions/*.tsx, written by `pnpm docs:gen`) into
 // docs/public/previews/effects and transitions, and the motion catalog's techniques (motion/*.tsx) into
 // docs/public/previews/motion.
@@ -33,6 +34,8 @@ const files = [
     file: f,
     out: join(previews, "transitions"),
   })),
+  // A showcase file the guide plays beside its section: the camera's depth.
+  { dir: ".", file: "camera-depth.tsx", out: join(previews, "guide") },
   // The motion catalog's techniques (motion-cards.ts), one short clip each.
   ...readdirSync(join(here, "motion")).map((f) => ({ dir: "motion", file: f, out: join(previews, "motion") })),
 ].filter((f) => f.file.endsWith(".tsx"));

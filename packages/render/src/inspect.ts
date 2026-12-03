@@ -4,6 +4,8 @@
 import type { Knob } from "@uberscene/kit";
 import {
   capabilitiesOf,
+  depthFactor,
+  depthView,
   type ElementBox,
   frameStartSeconds,
   isBetween,
@@ -57,6 +59,12 @@ export interface SeenElement {
   readonly track: string;
   /** Set when the track is inside the camera: `box` and `transform` are then the element's own, before the camera. */
   readonly camera?: true;
+  /**
+   * Set when the element's track has a `depth` under the camera: the depth, and the camera's `x`, `y` and `zoom` as
+   * they reach this track at this moment (the move times `1 / (1 + depth)`, the zoom pulled toward 1 by it).
+   */
+  readonly depth?: number;
+  readonly view?: { readonly x: number; readonly y: number; readonly zoom: number };
   /** The overlay it moves with (`follow`): `box` is then read in that element's box, before its transform. */
   readonly follow?: string;
   /**
@@ -137,6 +145,12 @@ export function describeAt(state: ResolvedState, moment: Moment): MomentView {
   const at = secondsToTicks(t);
   const within = (start: number, end: number): boolean => at >= secondsToTicks(start) && at < secondsToTicks(end);
   const seen: SeenElement[] = [];
+  const view = cameraValuesAt(state, t);
+  /** The camera as a track at `depth` sees it. */
+  const viewAt = (depth: number): { x: number; y: number; zoom: number } => {
+    const own = depthView(view ?? { x: 0, y: 0, zoom: 1 }, depthFactor(depth));
+    return { x: round3(own.x), y: round3(own.y), zoom: round3(own.zoom) };
+  };
   for (const { placement: p, track, children, transition } of visiblePlacements(state, t)) {
     // A clip at the very end of the transition it leaves through draws nothing.
     if (transition?.role === "out" && transition.progress >= 1) continue;
@@ -155,6 +169,7 @@ export function describeAt(state: ResolvedState, moment: Moment): MomentView {
       kind: p.kind,
       track: track.id,
       ...(track.camera !== undefined ? { camera: true as const } : {}),
+      ...(track.depth !== undefined ? { depth: track.depth, view: viewAt(track.depth) } : {}),
       ...(follow !== undefined ? { follow, placedAt: placedAt(state, p, children, t) } : {}),
       progress: round3(lengthSeconds(p) > 0 ? Math.min(1, Math.max(0, rel / lengthSeconds(p))) : 0),
       ...(p.source ? { sourceTime: round3(placementSourceTime(p, children, t)) } : {}),
@@ -194,7 +209,6 @@ export function describeAt(state: ResolvedState, moment: Moment): MomentView {
       isCaptions(state.items.get(p.parent ?? "")?.kind ?? "composition") &&
       within(startSeconds(p), endSeconds(p)),
   );
-  const view = cameraValuesAt(state, t);
   return {
     ...moment,
     ...(view
@@ -303,7 +317,13 @@ export function formatTimeline(file: string, rows: TimelineRows): string {
   };
 
   for (const track of [...rows.tracks].sort((a, b) => a.order - b.order)) {
-    const flags = [track.hidden && "hidden", track.muted && "muted", track.solo && "solo"].filter(Boolean);
+    const flags = [
+      track.hidden && "hidden",
+      track.muted && "muted",
+      track.solo && "solo",
+      // A track with a depth under the camera: how much of the camera's move reaches it.
+      track.depth !== undefined && `depth ${track.depth}: the camera's move times ${round3(depthFactor(track.depth))}`,
+    ].filter(Boolean);
     lines.push(
       `track ${track.id} (${[track.layout, track.role === "general" ? undefined : track.role, ...flags]
         .filter((part) => part !== undefined)
@@ -367,6 +387,8 @@ export function formatAt(views: readonly MomentView[]): string {
       if (s.follow !== undefined)
         parts.push(`follows "${s.follow}"${s.placedAt ? ` (at x ${s.placedAt.x}, y ${s.placedAt.y})` : ""}`);
       if (s.transform) parts.push(`transform ${paramList(flat(s.transform))}`);
+      if (s.depth !== undefined && s.view)
+        parts.push(`depth ${s.depth} (the camera reaches it as ${paramList(s.view)})`);
       for (const fx of s.effects)
         parts.push(`${fx.id}(${fx.type}${Object.keys(fx.params).length ? ` ${paramList(fx.params)}` : ""})`);
       lines.push(`  seen: ${parts.join("  ")}`);

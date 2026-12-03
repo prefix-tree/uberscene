@@ -1,4 +1,4 @@
-import { CAMERA_FIELDS } from "@uberscene/kit/schema";
+import { CAMERA_FIELDS, depthFactor, depthView } from "@uberscene/kit/schema";
 import { hasProp, type Placement, type ResolvedState } from "@uberscene/sdk/resolver";
 
 import { keyframedValue } from "./keyframes";
@@ -15,8 +15,8 @@ export interface CameraValues {
 interface CameraUse {
   readonly placement: Placement;
   readonly keys: readonly Placement[];
-  /** Tracks the camera moves. */
-  readonly tracks: ReadonlySet<string>;
+  /** Tracks the camera moves, each with how much of the move reaches it: 1 for a track without a `depth`. */
+  readonly tracks: ReadonlyMap<string, number>;
 }
 
 const uses = new WeakMap<ResolvedState, CameraUse | null>();
@@ -33,7 +33,7 @@ function cameraUse(state: ResolvedState): CameraUse | null {
           const k = state.items.get(c);
           return k?.kind === "keyframe" || k?.kind === "generator" ? [k] : [];
         }),
-        tracks: new Set(state.tracks.filter((t) => t.camera === placement.id).map((t) => t.id)),
+        tracks: new Map(state.tracks.filter((t) => t.camera === placement.id).map((t) => [t.id, depthFactor(t.depth)])),
       }
     : null;
   uses.set(state, use);
@@ -78,8 +78,25 @@ export function cameraAt(state: ResolvedState, t: number): Matrix2D | null {
   return matrix;
 }
 
-/** The camera's matrix for something on `track` at `t`: null when the track is outside the camera. */
+// The matrices of the tracks with a depth at one moment, by factor: `cameraAt` keeps the one for the camera itself.
+let deep: { state: ResolvedState; t: number; byFactor: Map<number, Matrix2D | null> } | undefined;
+
+/**
+ * The camera's matrix for something on `track` at `t`: null when the track is outside the camera, or while the
+ * camera shows the track as written. A track with a `depth` has its own: the camera's `x` and `y` reach it times its
+ * factor and its `zoom` is pulled toward 1 by it, while `rotation` turns every track alike.
+ */
 export function trackCamera(state: ResolvedState, track: string | null, t: number): Matrix2D | null {
-  if (track === null || !cameraUse(state)?.tracks.has(track)) return null;
-  return cameraAt(state, t);
+  if (track === null) return null;
+  const factor = cameraUse(state)?.tracks.get(track);
+  if (factor === undefined) return null;
+  if (factor === 1) return cameraAt(state, t);
+  if (!deep || deep.state !== state || deep.t !== t) deep = { state, t, byFactor: new Map() };
+  const known = deep.byFactor.get(factor);
+  if (known !== undefined) return known;
+  const values = cameraValuesAt(state, t);
+  const made = values ? cameraMatrix(depthView(values, factor), state.composition) : null;
+  const matrix = made === IDENTITY ? null : made;
+  deep.byFactor.set(factor, matrix);
+  return matrix;
 }

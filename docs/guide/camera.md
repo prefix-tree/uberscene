@@ -67,6 +67,57 @@ Under it the zoom closes in slowly for the whole six seconds, so the frame is ne
 
 An element written off the frame is not lost: a camera that pans or pulls back far enough shows it.
 
+## Depth
+
+Under one camera every track moves by the same amount, so a pan slides the picture like a sheet of paper. Give a
+track a `depth` and it takes only part of the move: far things move less than near ones, and the flat picture reads
+as deep.
+
+<Example src="previews/guide/camera-depth" alt="A night skyline: a moon and stars barely move, two rows of buildings slide past at different speeds, a white headline moves with the camera, and dark grass in front passes fastest of all">
+
+<<< @/../examples/showcase/camera-depth.tsx
+
+</Example>
+
+```tsx
+<Camera id="cam" x={[{ at: 0, value: 0 }, { at: 3, value: 400 }]}>
+  <Track id="sky" depth={3}>...</Track>
+  <Track id="town" depth={1}>...</Track>
+  <Track id="hero">...</Track>
+  <Track id="grass" depth={-0.5}>...</Track>
+</Camera>
+```
+
+`depth` is how far behind the camera's focal plane the track sits, in focal lengths. The camera's move reaches the
+track multiplied by `1 / (1 + depth)`:
+
+| `depth` | Share of the move | Under a 400 px pan |
+|---|---|---|
+| `3` | a quarter | 100 px |
+| `1` | half | 200 px |
+| `0`, or left out | all of it | 400 px |
+| `-0.5` | twice | 800 px |
+
+- `x` and `y` are multiplied by that share.
+- `zoom` is pulled toward 1 by it, about the frame's centre: under a zoom of 2, a track at depth 1 is shown at 1.5
+  and one at depth 3 at 1.25. A push-in then grows the foreground more than the background, as a real one does.
+- `rotation` is the camera's roll, and turns every track alike.
+- A track with no `depth` moves exactly with the camera, so a file written before depth draws as it did.
+
+Depth changes how a track moves, not what it covers: tracks still draw in the order the file writes them. Write the
+far tracks first.
+
+A `depth` is one number for the whole video, and it must be above -1, where the track would be at the lens. It
+belongs to a track inside a `<Camera>`; on a track outside one it is an error. A near track under a camera pulled far
+back stops shrinking at a hundredth of its size.
+
+With a [push](#let-the-camera-make-room), each element is held in view through its own track's share of the move. A
+card on a far track needs a longer pan to come into view than one at the camera's own depth, and the camera pulls
+back only when no pan holds everything at once.
+
+For layers that drift apart with no camera at all, key each layer's own `box.x` by a different distance: the
+[parallax](/reference/motion/parallax) card in the motion catalog shows it.
+
 ## Let the camera make room
 
 Working out each pan and zoom by hand means redoing them whenever a card moves. With `push`, the camera does it:
@@ -122,15 +173,18 @@ adjustment on a track inside the camera still grades the whole frame beneath it.
 
 - `--check-layout` measures what is drawn, so it sees a title the camera has pushed past the safe zone. Its fix is
   in the element's own numbers: under a zoom of 2, a title 40 px too far right is told to move its `box.x` by 20.
+  On a track with a `depth` the numbers are that track's: its own share of the zoom.
 - `uberscene inspect` gives the camera's four values at each moment, and marks the elements under it. Their `box`
-  and `transform` are as written, before the camera.
+  and `transform` are as written, before the camera. An element on a track with a `depth` is listed with it, and
+  with the camera's `x`, `y` and `zoom` as they reach that track.
 - `camera/setPush` gives a camera a push or takes it away, and `camera/bakePush` turns it into keys.
 - An editor changes the camera with `camera/update` and its keys with `key/add` and the other
   [key actions](/reference/actions), using the paths `x`, `y`, `zoom` and `rotation`.
 - `camera/add` puts a camera around tracks that are next to each other, and `camera/remove` takes it away. Either way
   the tracks keep their place in the stack.
 - `track/reorder` and `track/add` count a camera's tracks in the camera's place. A track moved above one of the
-  camera's joins it, and one moved away leaves; at the camera's edge, `camera: true` or `false` decides.
+  camera's joins it, and one moved away leaves; at the camera's edge, `camera: true` or `false` decides. A track that
+  leaves the camera, or whose camera is removed, loses its `depth`; undo puts it back.
 
 ## Camera or a move on the clip
 

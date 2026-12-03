@@ -241,6 +241,11 @@ export const MOTION_CARDS: readonly MotionCard[] = [
     pairs: ["pan"],
     params: [
       { name: "distances", value: "60, 160 and 320 px", note: "far, middle and near layers, over the same 3 s" },
+      {
+        name: "under a camera",
+        value: "depth={3}",
+        note: "on a track in a `<Camera>`: one camera move, each track its share ([depth](/guide/camera#depth))",
+      },
     ],
     prompt: "Move three rows of shapes the same way over 3 s: the far row 60 px, the middle 160, the near 320.",
   },

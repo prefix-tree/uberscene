@@ -24,6 +24,7 @@ Layers move the same way at different speeds: near ones fast, far ones slow.
 | | Value | |
 |---|---|---|
 | distances | `60, 160 and 320 px` | far, middle and near layers, over the same 3 s |
+| under a camera | `depth={3}` | on a track in a `<Camera>`: one camera move, each track its share ([depth](/guide/camera#depth)) |
 
 ## Ask your agent
 

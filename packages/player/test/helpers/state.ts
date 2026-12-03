@@ -74,6 +74,8 @@ export interface TrackSpec {
   muted?: boolean;
   solo?: boolean;
   role?: ResolvedTrack["role"];
+  /** How far behind the camera's focal plane the track sits, for a track the spec's camera holds. */
+  depth?: number;
   items: ItemSpec[];
 }
 
@@ -319,6 +321,7 @@ export function makeState(spec: StateSpec): ResolvedState {
       muted: t.muted ?? false,
       solo: t.solo ?? false,
       ...(t.role ? { role: t.role } : {}),
+      ...(t.depth ? { depth: t.depth } : {}),
       items: placed.map((p) => p.id),
     });
   });

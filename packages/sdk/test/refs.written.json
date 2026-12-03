@@ -69,6 +69,7 @@
     "w4 anchor anchor=song",
     "title anchor anchor=song"
   ],
+  "examples/showcase/camera-depth.tsx": [],
   "examples/showcase/camera.tsx": ["cam push push.on=frame-a", "cam push push.on=frame-b", "cam push push.on=frame-c"],
   "examples/showcase/captions.tsx": ["point anchor anchor=talk"],
   "examples/showcase/coffee.tsx": [

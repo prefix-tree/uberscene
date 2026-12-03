@@ -171,6 +171,104 @@ it("has the layout check measure after the camera, and give the fix in the eleme
   expect(issue?.fix).toContain("box.x 230");
 });
 
+describe("tracks at a depth", () => {
+  // Three markers, one per track, far to near, each with a logo (footage) on the middle track. The view pans 400 px.
+  const layers = (camera: string) => `<Camera id="cam" ${camera}>
+        <Track id="far" layout="free" depth={3}>
+          <Shape id="far-mark" start={0} duration={1} type="rectangle" fill="#00ff00" width={20} height={20}
+            box={{ x: 380, y: 40, origin: "center" }} />
+        </Track>
+        <Track id="mid" layout="free" depth={1}>
+          <Shape id="mid-mark" start={0} duration={1} type="rectangle" fill="#00ff00" width={20} height={20}
+            box={{ x: 400, y: 90, origin: "center" }} />
+          <Clip id="logo" src="asset:logo" start={0} duration={1}
+            box={{ x: 300, y: 90, width: 20, height: 20, origin: "center" }} />
+        </Track>
+        <Track id="focal" layout="free">
+          <Shape id="focal-mark" start={0} duration={1} type="rectangle" fill="#00ff00" width={20} height={20}
+            box={{ x: 500, y: 140, origin: "center" }} />
+        </Track>
+      </Camera>`;
+
+  it("move by the pan over one plus their depth: 100, 200 and 400 px under a 400 px pan", async () => {
+    const at = await still("depth-pan", layers("x={400}"));
+    // Depth 3 takes a quarter: 380 to 280. Depth 1 takes half: 400 to 200. Depth 0 takes it all: 500 to 100.
+    expect(isCard(at(280, 40))).toBe(true);
+    expect(isCard(at(200, 90))).toBe(true);
+    expect(isCard(at(100, 140))).toBe(true);
+    // Each is 20 px wide and nowhere else on its row.
+    for (const [x, y] of [
+      [265, 40],
+      [295, 40],
+      [185, 90],
+      [215, 90],
+      [85, 140],
+      [115, 140],
+      [180, 40],
+      [100, 40],
+      [280, 140],
+    ] as const)
+      expect(isGround(at(x, y))).toBe(true);
+    // Footage on the middle track goes with its track: 300 to 100.
+    expect(isRed(at(100, 90))).toBe(true);
+    expect(isGround(at(150, 90))).toBe(true);
+  });
+
+  it("move part of the way through a keyed pan, each by its share", async () => {
+    const at = await still("depth-keys", layers("x={[{ at: 0, value: 0 }, { at: 1, value: 800 }]}"), 0.5);
+    expect(isCard(at(280, 40))).toBe(true);
+    expect(isCard(at(200, 90))).toBe(true);
+    expect(isCard(at(100, 140))).toBe(true);
+  });
+
+  it("take the zoom pulled toward 1: a far track grows less than a near one", async () => {
+    // Markers at the centre row's left: 100 px left of centre. Zoom 2 puts depth 0 at 200 px left (off the frame's
+    // edge at -40), depth 1 at 150 px left, depth 3 at 125 px left.
+    const scene = `<Camera id="cam" zoom={2}>
+        <Track id="far" layout="free" depth={3}>
+          <Shape id="far-mark" start={0} duration={1} type="rectangle" fill="#00ff00" width={8} height={8}
+            box={{ x: 60, y: 90, origin: "center" }} />
+        </Track>
+        <Track id="mid" layout="free" depth={1}>
+          <Shape id="mid-mark" start={0} duration={1} type="rectangle" fill="#00ff00" width={8} height={8}
+            box={{ x: 60, y: 90, origin: "center" }} />
+        </Track>
+      </Camera>`;
+    const at = await still("depth-zoom", scene);
+    // Depth 3: zoom 1.25, centre at 160 - 125 = 35, 10 px wide. Depth 1: zoom 1.5, centre at 10, 12 px wide.
+    expect(isCard(at(35, 90))).toBe(true);
+    expect(isGround(at(43, 90))).toBe(true);
+    expect(isGround(at(27, 90))).toBe(true);
+    expect(isCard(at(10, 90))).toBe(true);
+    expect(isCard(at(14, 90))).toBe(true);
+    expect(isGround(at(19, 90))).toBe(true);
+  });
+
+  it("has the layout check give the fix in the element's own numbers", async () => {
+    // On a track at depth 1 a zoom of 3 is a zoom of 2: the shape, written from 230 to 250, is drawn from 300 to 340.
+    const { loaded, file } = await load(
+      "depth-check",
+      `<Camera id="cam" zoom={3}>
+        <Track id="titles" layout="free" depth={1}>
+          <Shape id="edge" start={0} duration={1} type="rectangle" fill="#ff0000" width={20} height={20}
+            box={{ x: 240, y: 90, origin: "center" }} />
+        </Track>
+      </Camera>`,
+    );
+    const { issues } = await checkLayout({
+      state: loaded.state,
+      media: directoryResolver(mediaDir, loaded.manifest),
+      source: { ...loaded.source, file },
+      safeZone: { top: 0, right: 0, bottom: 0, left: 0 },
+    });
+    const issue = issues.find((i) => i.id === "edge");
+    // 20 px past the right edge on screen, which is 10 px of its own box at this track's zoom of 2.
+    expect(issue?.rule).toBe("frame-edge");
+    expect(issue?.fix).toContain("left 20 px");
+    expect(issue?.fix).toContain("box.x 230");
+  });
+});
+
 it("draws a pushed camera as it draws the keys the push makes", async () => {
   // The card starts at 0 off the right edge, so the camera has panned to it by 0.5 s.
   const scene = (camera: string) => `<Camera id="cam" ${camera}>

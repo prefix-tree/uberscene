@@ -83,9 +83,10 @@ export interface TrackActions {
   "track/rename": { trackId: Id; name: string };
   /**
    * Moves the track to `position` in the stack, counted as in track/add. Moved above one of the camera's tracks it
-   * joins the camera, and moved away it leaves; `camera` decides at the camera's edge.
+   * joins the camera, and moved away it leaves; `camera` decides at the camera's edge. A track that leaves the camera
+   * loses its `depth`, which only a camera reads; `depth` gives one to a track that lands inside (an undo puts it back).
    */
-  "track/reorder": { trackId: Id; position: number; camera?: boolean };
+  "track/reorder": { trackId: Id; position: number; camera?: boolean; depth?: number };
   /** Turns one track flag on or off: `locked`, `hidden`, `muted` or `solo`. */
   "track/setFlag": { trackId: Id; flag: TrackFlag; value: boolean };
   /**
@@ -413,10 +414,12 @@ export interface CameraActions {
     zoom?: CameraValue;
     rotation?: CameraValue;
     push?: CameraPush;
+    /** The `depth` of each track that has one, by the track's id: what `camera/remove` took off, for its undo. */
+    depths?: Readonly<Record<Id, number>>;
   };
   /** Sets the camera's values: `x` and `y` in pixels, `zoom` (1 is as written), `rotation` in degrees. Keys go through key/add. */
   "camera/update": { cameraId: Id; x?: number; y?: number; zoom?: number; rotation?: number };
-  /** Takes the camera away and leaves its tracks where they were, fixed to the screen. */
+  /** Takes the camera away and leaves its tracks where they were, fixed to the screen, without their `depth`. */
   "camera/remove": { cameraId: Id };
   /**
    * Lets the camera make room for the elements in `push.on` as each starts, or (`null`) stops it. With a push, the

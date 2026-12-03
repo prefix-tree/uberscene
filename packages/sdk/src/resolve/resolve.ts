@@ -103,6 +103,11 @@ export interface ResolvedTrack {
   readonly group?: string;
   /** The `<Camera>` the track is written inside, which moves everything on it. Absent for a track outside one. */
   readonly camera?: string;
+  /**
+   * How far behind the camera's focal plane the track sits, for parallax: the camera's move reaches it multiplied by
+   * `depthFactor(depth)`. Absent at 0, where the track moves exactly with the camera.
+   */
+  readonly depth?: number;
   /** The main track of a file that writes its clips straight in the composition: no `<Track>` stands for it. */
   readonly implicit?: true;
   readonly items: readonly string[];
@@ -1084,6 +1089,23 @@ function compute(
   const addTrack = (child: CollectedNode, camera: string | undefined): void => {
     trackNodes.push(child);
     const p = parseProps(child, errors, theme);
+    const written = typeof p.depth === "number" ? p.depth : 0;
+    let depth = 0;
+    if (written !== 0 && camera === undefined)
+      errors.push({
+        code: "SCHEMA",
+        id: child.id,
+        prop: "depth",
+        message: `depth is how a camera's move reaches a track, and this track is outside a camera: move <Track id="${child.id}"> inside the <Camera>, or remove depth`,
+      });
+    else if (written <= -1)
+      errors.push({
+        code: "SCHEMA",
+        id: child.id,
+        prop: "depth",
+        message: `depth ${written} is at or behind the camera: write a depth above -1 (0 is the focal plane, -0.5 moves twice as much, 1 half as much)`,
+      });
+    else depth = written;
     tracks.push({
       id: child.id,
       layout: (p.layout as TrackLayout) ?? "sequence",
@@ -1095,6 +1117,7 @@ function compute(
       ...(typeof p.role === "string" ? { role: p.role as TrackRole } : {}),
       ...(typeof p.group === "string" ? { group: p.group } : {}),
       ...(camera !== undefined ? { camera } : {}),
+      ...(depth !== 0 ? { depth } : {}),
       ...(child.implicit ? { implicit: true as const } : {}),
       items: childIds(child),
     });

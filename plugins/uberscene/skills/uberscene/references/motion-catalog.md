@@ -1040,6 +1040,7 @@ Layers move the same way at different speeds: near ones fast, far ones slow. Dep
 Use it when: Graphics or cut-out layers that look flat. An opener or a title over layered art.
 
 - distances: `60, 160 and 320 px`, far, middle and near layers, over the same 3 s
+- under a camera: `depth={3}`, on a track in a `<Camera>`: one camera move, each track its share ([depth](https://uberscene.prefixtree.xyz/guide/camera#depth))
 
 Ask: Move three rows of shapes the same way over 3 s: the far row 60 px, the middle 160, the near 320.
 
