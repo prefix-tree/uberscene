@@ -137,4 +137,5 @@ adjustment on a track inside the camera still grades the whole frame beneath it.
 The [motion catalog](/reference/motion/)'s push-ins scale one clip. Use those when one shot moves. Use a camera when
 several things must move as one, or when something outside the move must stay put.
 
-Motion blur in the export (`motionBlur` on the composition) blurs a camera move as it blurs any other.
+Motion blur (`motionBlur` on the composition) blurs a camera move as it blurs any other, in the export and in the
+preview.
