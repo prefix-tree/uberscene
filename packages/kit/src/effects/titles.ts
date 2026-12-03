@@ -11,6 +11,7 @@ import { COLOUR, glsl, HEX, OVER } from "./glsl";
  * drawn by `intensity` as a halo under the element, so the element keeps its own colours. With a `threshold` the glow
  * also adds its light over the bright parts: a bloom, for footage.
  * The glow reaches past the element's edge, so it shows on titles and shapes as well as on footage.
+ * For the haze around footage's highlights alone, with nothing drawn past the element's edge, there is `bloom`.
  */
 const GLOW = aroundGauss({
   what: "rgba",

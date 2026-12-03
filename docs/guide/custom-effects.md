@@ -35,7 +35,7 @@ editor and lint can read them; the `declaration` lint ([Lint](/guide/editing#lin
 
 The player finds an effect on the element that uses it, and among the file's exports, so `export const` the ones the
 editor should offer before anything uses them. The editor's [actions](/reference/actions) take the names too, for
-example `effect/add` and `transition/update`, and write `{ type: glitch }` back into the file.
+example `effect/add` and `transition/update`, and write `{ type: jitter }` back into the file.
 
 ::: details A declaration is a value, not a registration
 Each file's effects belong to it alone, so many players on one page never see each other's.
@@ -190,7 +190,7 @@ vignette and grain. Here the same two effects in the opposite order give two dif
 |---|---|
 | `<Clip>`, `<Nested>` | After its mask, vignette and grain. |
 | `<Adjustment>` | Over everything beneath it, its vignette and grain included. |
-| An overlay | In order, but an overlay does not draw vignette or grain yet: the lint says so. |
+| An overlay | In order, before its mask, vignette and grain, which the canvas draws over the result. |
 | Each clip under a shader transition | Before the two are blended. |
 
 The player draws these shaders with WebGL in any browser, and the export draws them the same way, in the

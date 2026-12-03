@@ -59,6 +59,20 @@ float us_luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 `,
 );
 
+/**
+ * The share of a pixel's light the bright pass keeps, for the effects that spread the highlights (bloom, lightRays):
+ * none at or under `threshold` (a luminance), all of it at white, rising evenly between, so a keyed threshold never
+ * jumps.
+ */
+export const BRIGHT = glslModule(
+  "bright",
+  `float us_bright(vec3 c, float threshold) {
+  return clamp((us_luma(c) - threshold) / max(1.0 - threshold, 1e-3), 0.0, 1.0);
+}
+`,
+  COLOUR,
+);
+
 export const HEX = z.string().regex(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i, 'a colour is "#rgb" or "#rrggbb"');
 
 /** `top` over `under`, both plain (not premultiplied) colour: the source-over operator of Porter and Duff (1984). */
@@ -178,5 +192,17 @@ export const FARTHEST = glslModule(
   vec2 r = resolution;
   return max(max(length(c * r), length((vec2(1.0, 0.0) - c) * r)), max(length((vec2(0.0, 1.0) - c) * r), length((vec2(1.0) - c) * r)));
 }
+`,
+);
+
+/**
+ * Reads for the effects that move pixels (the distortions, the directional blurs): `us_edge` reads the picture with a
+ * point past the frame's edge held at the edge, so a warp pulls in the edge's colour rather than transparency; `us_dir`
+ * is the unit vector of an angle in degrees clockwise from up, in uv (y down).
+ */
+export const WARP = glslModule(
+  "warp",
+  `vec4 us_edge(vec2 uv) { return texture(image, clamp(uv, vec2(0.0), vec2(1.0))); }
+vec2 us_dir(float degrees) { float a = radians(degrees); return vec2(sin(a), -cos(a)); }
 `,
 );

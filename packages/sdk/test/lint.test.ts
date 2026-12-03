@@ -311,13 +311,14 @@ describe("lint", () => {
         .filter((d) => d.rule === "not-rendered")
         .map((d) => `${d.severity}:${d.id}.${d.prop ?? ""}: ${d.message}`);
 
-    it("warns on a second mask or one on a title, and not on a clip's speed keys and freezes", () => {
+    it("warns on a mask on an element that draws none, and not on several masks on a clip or a title", () => {
       const d = notRendered(`<Track id="t">
         <Clip id="c" src="asset:city" speed={[{ at: 1, value: 2 }]} freezes={[{ start: 0, duration: 1, source: 1 }]}><Mask id="m1" /><Mask id="m2" /></Clip>
-        <Title id="h">Hi<Mask id="m4" /></Title>
+        <Title id="h">Hi<Mask id="m4" /><Mask id="m5" /></Title>
+        <Adjustment id="a" start={0} duration={1}><Mask id="m6" /></Adjustment>
       </Track>`);
-      expect(d.map((x) => x.split(":")[1])).toEqual(["m2.", "m4."]);
-      expect(d[1]).toContain("masks render on clips and nested sequences only");
+      expect(d.map((x) => x.split(":")[1])).toEqual(["m6."]);
+      expect(d[0]).toContain("masks render on footage and overlays only");
     });
 
     it("leaves a levels gamma alone, which the shader draws", () => {
@@ -328,27 +329,15 @@ describe("lint", () => {
       ).toEqual([]);
     });
 
-    it("warns on an overlay's blend, which mixes with the footage in the export only", () => {
-      expect(
-        notRendered(
-          '<Track id="t"><Clip id="c" src="asset:city" blend="screen" /><Title id="h" blend="screen">Hi</Title><Title id="n" blend="normal">Hi</Title></Track>',
-        ),
-      ).toEqual([
-        'warning:h.blend: "h" <Title> blend "screen" is drawn unblended over the footage, in the preview and the export',
-      ]);
-    });
-
-    it("warns on vignette and grain on an overlay, and not on a clip or an adjustment", () => {
+    it("leaves an overlay's blend, vignette and grain alone, which the canvas draws as it draws a clip's", () => {
       expect(
         notRendered(`<Track id="t">
-        <Clip id="c" src="asset:city" effects={[{ type: "vignette" }]} />
+        <Clip id="c" src="asset:city" blend="screen" effects={[{ type: "vignette" }]} />
         <Adjustment id="a" start={0} duration={1} effects={[{ type: "vignette" }, { type: "grain" }]} />
-        <Title id="h" effects={[{ type: "vignette" }, { type: "grain" }, { type: "blur" }]}>Hi</Title>
+        <Title id="h" blend="screen" effects={[{ type: "vignette" }, { type: "grain" }, { type: "blur" }]}>Hi</Title>
+        <Shape id="s" shape="rect" blend="multiply" />
       </Track>`),
-      ).toEqual([
-        'warning:h.effects: "h" <Title> effect 0 "vignette" is not drawn on an overlay yet: put it on the clip, or on an <Adjustment> to cover everything beneath',
-        'warning:h.effects: "h" <Title> effect 1 "grain" is not drawn on an overlay yet: put it on the clip, or on an <Adjustment> to cover everything beneath',
-      ]);
+      ).toEqual([]);
     });
 
     it("says nothing about a file that only uses what renders", () => {

@@ -86,6 +86,10 @@ const PROPERTIES = [
   "shape.stroke.color",
   "shape.stroke.thickness",
   "shape.stroke.dashOffset",
+  // A mask's, since its schema marks them (#235).
+  "mask.path.points",
+  "mask.feather",
+  "mask.opacity",
 ];
 
 // The paths each kind's keys could sit at were lists written beside the schemas. They are read from the schemas now
@@ -100,7 +104,7 @@ describe("the key paths read from the schemas", () => {
 
   it("are the declared lists, kind by kind and in the same order", () => {
     // The kinds there were then: one added since has the paths its own schema says, and is not in the lists.
-    const then = KINDS.filter((kind) => kind in DECLARED || keyPathsOf(kind).length === 0 || !isMigratedKind(kind));
+    const then = KINDS.filter((kind) => kind in DECLARED || keyPathsOf(kind).length === 0);
     const derived: Record<string, unknown[]> = {};
     for (const kind of then) {
       const paths = keyPathsOf(kind);
@@ -112,6 +116,42 @@ describe("the key paths read from the schemas", () => {
     for (const entry of declared.nested ?? []) if (entry.path === "volume") entry.missing = 1;
     expect(derived).toEqual(declared);
     expect(Object.keys(derived)).toEqual(Object.keys(declared));
+  });
+
+  it("give a mask, held in its element, the paths its schema marks: its drawn outline's points, feather and opacity", () => {
+    expect(isMigratedKind("mask")).toBe(false);
+    expect(keyPathsOf("mask").map(asDeclared)).toEqual([
+      {
+        path: "path.points",
+        property: "mask.path.points",
+        blend: "points",
+        numeric: false,
+        constant: "first",
+        clock: "element",
+        checked: true,
+      },
+      {
+        path: "feather",
+        property: "mask.feather",
+        blend: "number",
+        numeric: true,
+        constant: "first",
+        clock: "element",
+        missing: 0,
+        checked: true,
+      },
+      {
+        path: "opacity",
+        property: "mask.opacity",
+        blend: "number",
+        numeric: true,
+        constant: "first",
+        clock: "element",
+        missing: 1,
+        checked: true,
+      },
+    ]);
+    expect(keyPathOf("mask", "opacity")?.check?.(2)).toBe("a key on opacity is a number from 0 to 1");
   });
 
   it("refuse the same values of a key, in the same words", () => {

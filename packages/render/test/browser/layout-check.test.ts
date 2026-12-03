@@ -1,6 +1,6 @@
 import { createElement as h } from "react";
 
-import { Caption, Captions, Clip, Composition, Shape, Svg, Title, Track, TypeCard } from "@uberscene/kit";
+import { Caption, Captions, Clip, Composition, Mask, Shape, Svg, Title, Track, TypeCard } from "@uberscene/kit";
 import { type AssetManifest, collect, resolve } from "@uberscene/sdk";
 
 import { manifest } from "../../../player/e2e/app/composition";
@@ -628,6 +628,47 @@ describe("checkLayout", () => {
     expect(brief(issues)).toEqual(["frame-edge:caps@0.00-0.90"]);
     expect(issues[0]!.fix).toMatch(
       /^move the captions left \d+ px \(box\.x .*a narrower box\.width, or a smaller style\.size\)/,
+    );
+  });
+});
+
+describe("an overlay drawn into the canvas", () => {
+  // A title past the right edge of the title-safe area, over footage: plain, blended, masked. The blended and the
+  // masked one are painted on the canvas, their DOM laid out but not shown; the check measures them all alike.
+  const issuesOf = async (props: Record<string, unknown>, children: ReturnType<typeof h>[] = []) => {
+    const result = await check(
+      h(
+        Composition,
+        { fps: 30, width: 640, height: 360 },
+        h(Track, { id: "main" }, h(Clip, { id: "bars", src: "asset:solid", in: 0, out: 1 })),
+        h(
+          Track,
+          { id: "t", layout: "free" },
+          h(
+            Title,
+            {
+              id: "hi",
+              start: 0,
+              duration: 2,
+              style: { size: 40, color: "#ffffff" },
+              box: { x: 600, y: 180, origin: "center" },
+              ...props,
+            },
+            "Hello there",
+            ...children,
+          ),
+        ),
+      ),
+    );
+    return result.issues.map((i) => ({ rule: i.rule, with: i.with, from: i.from, to: i.to, box: i.box, fix: i.fix }));
+  };
+
+  it("reports the same issues with the same fixes for a plain, a blended and a masked title", async () => {
+    const plain = await issuesOf({});
+    expect(plain.some((i) => i.rule === "safe-zone" || i.rule === "frame-edge")).toBe(true);
+    expect(await issuesOf({ blend: "multiply" })).toEqual(plain);
+    expect(await issuesOf({}, [h(Mask, { id: "m", shape: { rect: { x: 0, y: 0, width: 1, height: 1 } } })])).toEqual(
+      plain,
     );
   });
 });

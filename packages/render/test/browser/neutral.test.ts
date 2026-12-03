@@ -4,7 +4,8 @@
 //
 // This covers the one-pass built-ins. The others reduce to these in their last pass: glow and longShadow composite at
 // alpha 0, bevel mixes by 0, shadowsHighlights at 0 stops is exposure's round trip, and regionBlur at radius 0 sums one
-// tap. lut and curves are exact by construction (a mix by 0, a table of the identity read at its entries' centres).
+// tap, as tiltShift does. sharpen adds 0 times a difference, and bloom and lightRays screen with no light. lut and
+// curves are exact by construction (a mix by 0, a table of the identity read at its entries' centres).
 // Needs Chrome 157: the cached Chrome for Testing, or UBERSCENE_CHROMIUM.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -108,6 +109,29 @@ const CASES: readonly { type: string; neutral: string; shape?: boolean }[] = [
   { type: "scanlines", neutral: "{ intensity: 0 }" },
   { type: "lightLeak", neutral: "{ intensity: 0 }" },
   { type: "fractalNoise", neutral: "{ opacity: 0 }" },
+  // The two blurs' first passes: at length or radius 0 every tap reads the pixel itself.
+  { type: "directionalBlur", neutral: "{ length: 0 }" },
+  { type: "bokehBlur", neutral: "{ radius: 0 }" },
+  { type: "ripple", neutral: "{ amplitude: 0 }" },
+  { type: "twirl", neutral: "{ angle: 0 }" },
+  { type: "bulge", neutral: "{ amount: 0 }" },
+  { type: "waveWarp", neutral: "{ amplitude: 0 }" },
+  { type: "displacementMap", neutral: '{ src: "asset:logo", x: 0, y: 0 }' },
+  { type: "mirror", neutral: "{ position: 1, flip: false }" },
+  { type: "kaleidoscope", neutral: "{ segments: 1 }" },
+  { type: "posterize", neutral: "{ levels: 256 }" },
+  { type: "emboss", neutral: "{ strength: 0, grey: false }" },
+  { type: "findEdges", neutral: "{ amount: 0 }" },
+  { type: "tiles", neutral: "{ size: 1, gap: 0 }" },
+  { type: "lensDistortion", neutral: "{ amount: 0, zoom: 1 }" },
+  { type: "turbulentDisplace", neutral: "{ amplitude: 0 }" },
+  { type: "polarCoordinates", neutral: "{ amount: 0 }" },
+  { type: "offset", neutral: "{ x: 0, y: 0 }" },
+  { type: "glitch", neutral: "{ amount: 0 }" },
+  { type: "vhs", neutral: "{ amount: 0, tracking: 0, noise: 0 }" },
+  { type: "threshold", neutral: "{ amount: 0 }" },
+  { type: "dither", neutral: "{ levels: 256, size: 1 }" },
+  { type: "oilPaint", neutral: "{ radius: 0 }" },
 ];
 
 const measured: Record<string, { off: number; max: number }> = {};

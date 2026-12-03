@@ -53,8 +53,8 @@ function declare<P extends ZodObject>(kind: ShaderDefinition["kind"], options: D
  * Declares an effect drawn by a GLSL function, and returns it for an effect's `type`. Call it at the top of the file. The
  * shader reads each param as `params.NAME`.
  *
- *   const glitch = effect({
- *     name: "glitch",
+ *   const jitter = effect({
+ *     name: "jitter",
  *     params: z.object({ amount: z.number().min(0).max(1).default(0.3) }),
  *     shader: `vec4 effect(vec2 uv) {
  *       float shift = params.amount * 0.02 * sin(time * 40.0 + uv.y * 80.0);
@@ -62,7 +62,7 @@ function declare<P extends ZodObject>(kind: ShaderDefinition["kind"], options: D
  *                   texture(image, uv).a);
  *     }`,
  *   });
- *   <Clip id="city" src="asset:city" effects={[{ type: glitch, amount: 0.5 }]} />
+ *   <Clip id="city" src="asset:city" effects={[{ type: jitter, amount: 0.5 }]} />
  */
 export function effect<P extends ZodObject = NoParams>(options: DefineOptions<P>): EffectRef<P> {
   const definition = declare("effect", options);

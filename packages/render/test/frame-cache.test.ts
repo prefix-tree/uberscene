@@ -24,8 +24,10 @@ const MANIFEST = `export const manifest = { assets: {
 } };`;
 
 /** A two-clip cut: a title over the first clip, an effect on the second, and whatever `more` adds to the text track. */
-const video = (o: { title?: string; out?: number; stops?: number; more?: string; top?: string; fps?: number } = {}) => `
-import { Clip, Composition, Layer, Motion, Title, Track, useLayer } from "@uberscene/kit";
+const video = (
+  o: { title?: string; out?: number; stops?: number; more?: string; top?: string; fps?: number; attrs?: string } = {},
+) => `
+import { Clip, Composition, Layer, Mask, Motion, Title, Track, useLayer } from "@uberscene/kit";
 ${MANIFEST}
 ${o.top ?? ""}
 export default function Video() {
@@ -36,7 +38,7 @@ export default function Video() {
         <Clip id="second" src="asset:b" in={0} out={${o.out ?? 2}} effects={[{ type: "exposure", stops: ${o.stops ?? 0.5} }]} />
       </Track>
       <Track id="text" layout="free">
-        <Title id="name" start={0.5} duration={1}>${o.title ?? "Hello"}</Title>
+        <Title id="name" start={0.5} duration={1}${o.attrs ?? ""}>${o.title ?? "Hello"}</Title>
         ${o.more ?? ""}
       </Track>
     </Composition>
@@ -89,6 +91,29 @@ describe("frame keys", () => {
     );
     // The composition's settings: every frame.
     expect(await changed(video(), video({ fps: 25 }))).toEqual(FRAMES);
+  });
+
+  it("a title drawn into the canvas (a blend, a mask) is keyed like any title: only the frames it is on change", async () => {
+    expect(await changed(video(), video({ attrs: ` blend="multiply"` }))).toEqual([30]);
+    expect(
+      await changed(
+        video(),
+        video({ title: `Hello<Mask id="m" shape={{ rect: { x: 0, y: 0, width: 0.5, height: 1 } }} />` }),
+      ),
+    ).toEqual([30]);
+    expect(await changed(video({ attrs: ` blend="multiply"` }), video({ attrs: ` blend="screen"` }))).toEqual([30]);
+  });
+
+  it("a mask's keys are in the key of the frames its element is on: moving one changes those frames, and no others", async () => {
+    const square = (x: number) =>
+      `[{ x: ${x}, y: 0 }, { x: ${x + 50}, y: 0 }, { x: ${x + 50}, y: 50 }, { x: ${x}, y: 50 }]`;
+    const keyed = (at: number, opacity = 1) =>
+      video({
+        title: `Hello<Mask id="m1" shape={{ rect: { x: 0, y: 0, width: 0.5, height: 1 } }} /><Mask id="m2" type="drawn" mode="subtract" path={{ points: [{ at: 0, value: ${square(0)} }, { at: ${at}, value: ${square(100)} }] }} opacity={[{ at: 0, value: ${opacity} }]} />`,
+      });
+    expect(await changed(keyed(0.5), keyed(0.5))).toEqual([]);
+    expect(await changed(keyed(0.5), keyed(0.8))).toEqual([30]);
+    expect(await changed(keyed(0.5), keyed(0.5, 0.4))).toEqual([30]);
   });
 
   it("a camera's values and keys change every frame it is over", async () => {

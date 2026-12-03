@@ -5,7 +5,7 @@ import { EASINGS } from "@uberscene/kit/schema";
 import type { ActionInput } from "@uberscene/sdk";
 
 import { Group, NumberField, Row, TextField } from "./fields";
-import { lanesOf } from "./keys";
+import { timelineLanesOf } from "./keys";
 import { useKeySelection } from "./use-key-selection";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,26 +14,30 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 const NOT_PARAMS = new Set(["type", "base", "keys"]);
 
 /**
- * The key picked on the timeline: its value and the easing into it, each change one `key/update`, and a button that
+ * The key picked on the timeline, on the element or one of its masks: its value and the easing into it, each change one `key/update`, and a button that
  * removes it. For a value a generator moves, the generator's params instead, each change one `generator/set`.
  */
 export function KeyInspector({ id, run }: { id: string; run: (input: ActionInput) => boolean }) {
   const { state } = useEditor();
   const [pick, setPick] = useKeySelection();
-  if (!pick || pick.element !== id) return null;
-  const lane = lanesOf(state, id).find((l) => l.path === pick.path);
+  if (!pick) return null;
+  const lane = timelineLanesOf(state, id).find((l) => l.element === pick.element && l.path === pick.path);
   if (!lane) return null;
 
   if ("generator" in pick) {
     const generator = lane.generator;
     if (!generator) return null;
     const set = (next: Record<string, unknown> | null) =>
-      run({ type: "generator/set", params: { id, path: lane.path, generator: next as never } });
+      run({ type: "generator/set", params: { id: lane.element, path: lane.path, generator: next as never } });
     return (
       <Group title={String(generator.type)}>
-        <div data-editor-generator-panel={lane.path} className="flex flex-col gap-2">
+        <div
+          data-editor-generator-panel={lane.path}
+          data-editor-key-element={lane.element}
+          className="flex flex-col gap-2"
+        >
           <Row label="On" access="literal">
-            <span className="truncate font-mono text-xs">{lane.path}</span>
+            <span className="truncate font-mono text-xs">{lane.label}</span>
           </Row>
           {Object.entries(generator)
             .filter(([k, v]) => !NOT_PARAMS.has(k) && typeof v === "number")
@@ -60,12 +64,16 @@ export function KeyInspector({ id, run }: { id: string; run: (input: ActionInput
   const key = lane.keys.find((k) => Math.abs(k.at - pick.at) <= 1e-9);
   if (!key) return null;
   const update = (params: { value?: unknown; easing?: string }) =>
-    run({ type: "key/update", params: { id, path: lane.path, at: key.at, ...params } as never });
+    run({ type: "key/update", params: { id: lane.element, path: lane.path, at: key.at, ...params } as never });
   return (
     <Group title="Key">
-      <div data-editor-key-panel={`${lane.path}@${key.at}`} className="flex flex-col gap-2">
+      <div
+        data-editor-key-panel={`${lane.path}@${key.at}`}
+        data-editor-key-element={lane.element}
+        className="flex flex-col gap-2"
+      >
         <Row label="On" access="literal">
-          <span className="truncate font-mono text-xs">{lane.path}</span>
+          <span className="truncate font-mono text-xs">{lane.label}</span>
         </Row>
         <Row label="At" access="literal">
           <span className="font-mono text-xs tabular-nums">{key.at} s</span>
@@ -98,7 +106,7 @@ export function KeyInspector({ id, run }: { id: string; run: (input: ActionInput
           size="sm"
           className="self-start text-destructive"
           onClick={() => {
-            if (run({ type: "key/remove", params: { id, path: lane.path, at: key.at } })) setPick(null);
+            if (run({ type: "key/remove", params: { id: lane.element, path: lane.path, at: key.at } })) setPick(null);
           }}
         >
           <Trash2 /> Remove the key

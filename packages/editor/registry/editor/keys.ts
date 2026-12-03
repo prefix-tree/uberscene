@@ -1,5 +1,6 @@
 import {
   type CurveBlend,
+  capabilitiesOf,
   curveAt,
   frameStartSeconds,
   type KeyPath,
@@ -20,8 +21,12 @@ export interface LaneKey {
   readonly easing?: string;
 }
 
-/** A keyed value of one element: its keys, and the generator over them if it has one. */
+/** A keyed value of one element or of one of its masks: its keys, and the generator over them if it has one. */
 export interface Lane {
+  /** Whose value it is: the element, or a mask of it. The key actions name this id. */
+  readonly element: string;
+  /** What the timeline calls it: `opacity`, or `m1 · opacity` for a mask's. */
+  readonly label: string;
   /** Where the value is written on the element: `transform.opacity`, `box.x`, `effects.0.radius`. */
   readonly path: string;
   readonly keys: readonly LaneKey[];
@@ -45,6 +50,30 @@ export function readPath(props: Readonly<Record<string, unknown>> | undefined, p
 }
 
 const kindOf = (state: ResolvedState, id: string) => state.items.get(id)?.kind;
+
+/** The last part of a path that is not an index: what names it in the room a lane has (`opacity`, `radius`). */
+const shortName = (path: string): string =>
+  path
+    .split(".")
+    .filter((part) => !/^\d+$/.test(part))
+    .pop() ?? path;
+
+/** Whether an item is held inside its element and has values of its own that take keys: a mask. */
+function isKeyedHeld(state: ResolvedState, id: string): boolean {
+  const kind = kindOf(state, id);
+  return kind !== undefined && capabilitiesOf(kind).placementScope === "child" && keyPathsOf(kind).length > 0;
+}
+
+/** The items an element holds whose own values take keys (its masks), in file order. */
+export function keyedChildrenOf(state: ResolvedState, id: string): readonly string[] {
+  return (state.items.get(id)?.children ?? []).filter((child) => isKeyedHeld(state, child));
+}
+
+/** The item whose clock a key on `id` runs on: a mask's keys run on its element's. */
+function clockOf(state: ResolvedState, id: string) {
+  const item = state.items.get(id);
+  return item?.parent && isKeyedHeld(state, id) ? state.items.get(item.parent) : item;
+}
 
 /** How a path's value moves between keys, and whose clock its keys run on. */
 function pathOf(state: ResolvedState, id: string, path: string): KeyPath | undefined {
@@ -82,21 +111,30 @@ export function lanesOf(state: ResolvedState, id: string): readonly Lane[] {
         ? (written as Record<string, unknown>)
         : { type: row.type, ...row.params };
   }
+  const label = (path: string) => (isKeyedHeld(state, id) ? `${id} · ${shortName(path)}` : shortName(path));
   return [...lanes].map(([path, l]) => ({
+    element: id,
+    label: label(path),
     path,
     keys: l.keys.sort((a, b) => a.at - b.at),
     ...(l.generator ? { generator: l.generator } : {}),
   }));
 }
 
+/** The lanes under a selected element: its own, then each of its masks', in file order. */
+export function timelineLanesOf(state: ResolvedState, id: string): readonly Lane[] {
+  return [...lanesOf(state, id), ...keyedChildrenOf(state, id).flatMap((child) => lanesOf(state, child))];
+}
+
 /**
  * The time a key at `seconds` of the video is written at: on the frame nearest it, as seconds into the element, or
- * into the video for a value on the video's clock (a camera's). Never before 0.
+ * into the video for a value on the video's clock (a camera's). A mask's key is written on its element's clock.
+ * Never before 0.
  */
 export function keyTime(state: ResolvedState, id: string, path: string, seconds: number): number {
   const { rate } = state.composition;
   const onFrame = frameStartSeconds(nearestFrame(Math.max(0, seconds), rate), rate);
-  const item = state.items.get(id);
+  const item = clockOf(state, id);
   if (!item || pathOf(state, id, path)?.clock === "video") return tidySeconds(onFrame);
   return tidySeconds(Math.max(0, secondsSinceStart(item, onFrame)));
 }

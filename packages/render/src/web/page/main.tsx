@@ -20,21 +20,18 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 import { installFreeCodeLibraries } from "@uberscene/graphics/libraries";
-import {
-  capabilitiesOf,
-  frameAtSeconds,
-  frameStartSeconds,
-  isKind,
-  layerFramesPending,
-  motionBlurOf,
-  shutterTimes,
-} from "@uberscene/kit/schema";
+import { capabilitiesOf, frameAtSeconds, frameStartSeconds, isKind, motionBlurOf } from "@uberscene/kit/schema";
 import { addFontFaces, backdropTracks, Player, type PlayerRef } from "@uberscene/player";
 import {
+  type BlurredFrameOptions,
+  blurredFrame,
+  captureMoment,
   defaultCreateCanvas,
   MediabunnyInputs,
   mediabunnyFrameSourceFactory,
+  painted,
   SETTLE_MS,
+  settle,
 } from "@uberscene/player/engine";
 import {
   type AssetManifest,
@@ -69,8 +66,6 @@ declare global {
     __uberscene?: PageApi;
   }
 }
-
-const SETTLE_TIMEOUT_MS = 10_000;
 
 const QUALITY = {
   "very-low": QUALITY_VERY_LOW,
@@ -130,7 +125,13 @@ async function start(): Promise<void> {
         media={media}
         fit="none"
         controls={false}
-        coreOptions={{ loadFonts: false, exactTime: true, ...(frameSourceFactory ? { frameSourceFactory } : {}) }}
+        coreOptions={{
+          loadFonts: false,
+          exactTime: true,
+          // The page draws the blur itself, from every moment of the shutter.
+          previewMotionBlur: false,
+          ...(frameSourceFactory ? { frameSourceFactory } : {}),
+        }}
         onError={(e) => errors.push(`${e.asset ?? e.id ?? "?"}: ${e.error.message}`)}
       />,
     );
@@ -158,21 +159,6 @@ async function start(): Promise<void> {
     );
 
   const blur = motionBlurOf(state);
-  /** Draws composition time `t` into the capture canvas: one moment, or the average of the moments its shutter sees. */
-  const frame = async (t: number): Promise<void> => {
-    if (!blur) return capture(t);
-    // Summed in 32 bits and divided once, so eight samples blend without the banding of repeated 8-bit blends.
-    const sum = new Uint32Array(width * height * 4);
-    const times = shutterTimes(t, fps, blur, state.composition.duration);
-    for (const at of times) {
-      await capture(at);
-      const { data } = ctx.getImageData(0, 0, width, height);
-      for (let i = 0; i < data.length; i++) sum[i] = (sum[i] as number) + (data[i] as number);
-    }
-    const average = new ImageData(width, height);
-    for (let i = 0; i < sum.length; i++) average.data[i] = Math.round((sum[i] as number) / times.length);
-    ctx.putImageData(average, 0, 0);
-  };
   /** What the frame being drawn is doing, for the message when it never finishes. */
   let stage = "step";
   /**
@@ -198,40 +184,36 @@ async function start(): Promise<void> {
       clearTimeout(timer);
     }
   };
+  /** How one moment is drawn into the capture canvas: the player's own capture, on the free code's clock. */
+  const moment: BlurredFrameOptions = {
+    root,
+    ctx,
+    before: (t) => clock.set(t),
+    // React commits what the file's animation-frame callbacks set before `flushSync` returns: a setState from a
+    // callback that is no React event is otherwise left to React's scheduler, and the frame was now and then captured
+    // with the state of the frame before.
+    flush: () => {
+      let ran = false;
+      flushSync(() => {
+        ran = clock.flush();
+      });
+      return ran;
+    },
+    stage: (s) => {
+      stage = s;
+    },
+    onPaintFallback: () => {
+      paintFallbacks++;
+    },
+    around: (t, work) => withinDeadline(t, work),
+  };
   /** Draws the single moment `t` into the capture canvas. */
-  const capture = (t: number): Promise<void> => withinDeadline(t, () => draw(t));
-  const draw = async (t: number): Promise<void> => {
-    clock.set(t);
-    stage = "step";
-    await core.compositor.step(t);
-    stage = "settle";
-    await settle();
-    // The file's animation-frame callbacks for this frame: after the commit, so a loop a layer started as it mounted
-    // ticks in its first frame. React commits what they set before `flushSync` returns: a setState from a callback
-    // that is no React event is otherwise left to React's scheduler, which no wait here is ordered after, and the
-    // frame was now and then captured with the state of the frame before.
-    let ran = false;
-    flushSync(() => {
-      ran = clock.flush();
-    });
-    if (ran) await settle();
-    stage = "paint";
-    await painted(cap);
-    // A face is fetched only when layout first sets text in it, which can be this paint: `settle` looked before the
-    // fetch began. Text painted meanwhile is in the fallback face, so the frame waits for the face and paints again.
-    while (document.fonts.status === "loading") {
-      await document.fonts.ready;
-      await painted(cap);
-    }
-    stage = "draw";
-    ctx.clearRect(0, 0, width, height);
-    try {
-      ctx.drawElementImage(root, 0, 0);
-    } catch (error) {
-      throw new Error(
-        `drawElementImage failed in ${navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0] ?? navigator.userAgent}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
+  const capture = (t: number): Promise<void> => withinDeadline(t, () => captureMoment(core, t, moment));
+  /** Draws composition time `t` into the capture canvas: one moment, or the average of the moments its shutter sees. */
+  const frame = async (t: number): Promise<void> => {
+    if (!blur) return capture(t);
+    const average = await blurredFrame(core, state, t, blur, moment);
+    if (average) ctx.putImageData(average, 0, 0);
   };
 
   /** What the layout check measures: the overlays drawn as DOM, and the captions. */
@@ -373,20 +355,27 @@ async function start(): Promise<void> {
         el.style.visibility = "visible";
         try {
           // drawElementImage draws only into the canvas that holds the element, so the capture canvas measures.
-          await painted(cap);
-          ctx.clearRect(0, 0, width, height);
+          await painted(cap, () => paintFallbacks++);
+          // An overlay drawn into the player's canvas (a blend, a mask) lives in a box of its own, which shows
+          // nothing: that box is the canvas that holds it, so it draws it alone, as the capture canvas would.
+          const own = el.closest<HTMLCanvasElement>("canvas[data-on-canvas]");
+          const into = (own?.getContext("2d") as typeof ctx | null) ?? ctx;
+          const drawn = own && into !== ctx ? (own.firstElementChild ?? root) : root;
+          into.clearRect(0, 0, width, height);
           // An overlay that paints nothing just now (captions between two lines, an empty layer) leaves the browser
           // with no picture of the page to draw, and it says so by throwing. Nothing painted is no ink.
           try {
-            ctx.drawElementImage(root, 0, 0);
+            into.drawElementImage(drawn, 0, 0);
           } catch (e) {
             if (!(e instanceof DOMException) || e.name !== "InvalidStateError") throw e;
           }
+          const pixels = into.getImageData(0, 0, width, height).data;
+          if (into !== ctx) into.clearRect(0, 0, width, height);
           const r = el.getBoundingClientRect();
           const o = root.getBoundingClientRect();
           const k = width / o.width;
           const box = { x: (r.left - o.left) * k, y: (r.top - o.top) * k, w: r.width * k, h: r.height * k };
-          const seen = inkOf(ctx.getImageData(0, 0, width, height).data, width, height);
+          const seen = inkOf(pixels, width, height);
           return seen ? pastEdges(seen, box, width, height) : offFrame(box, width, height);
         } finally {
           el.style.visibility = before;
@@ -429,7 +418,7 @@ async function start(): Promise<void> {
         }
       } finally {
         root.style.visibility = "";
-        await painted(cap);
+        await painted(cap, () => paintFallbacks++);
       }
       return found;
     },
@@ -465,12 +454,16 @@ async function start(): Promise<void> {
             : null;
           const before = target?.style.visibility ?? "";
           if (target) target.style.visibility = "hidden";
+          // One drawn into the canvas (a blend, a mask) is painted there, whatever its DOM shows.
+          const hidden = cell.without?.overlay;
+          if (hidden) await core.hideOverlay(hidden, true);
           try {
             // Measured first: measuring draws each thing alone into the capture canvas, so the frame is drawn after.
             if (r.zone) keptBounds[i] = await api.bounds(cell.t, { parts: true });
             await frame(cell.t);
           } finally {
             if (target) target.style.visibility = before;
+            if (hidden) await core.hideOverlay(hidden, false);
           }
           g.fillStyle = TILE_GROUND;
           g.fillRect(0, 0, tile.width, tile.height);
@@ -720,58 +713,8 @@ function tick(): Promise<void> {
   return new Promise((r) => setTimeout(r, 0));
 }
 
-/**
- * After a step: React has committed the new time (the player's time is an external store, whose update React
- * flushes before the next task; an ordinary setState is not, see `draw`), every engine layer has drawn it, every
- * face its text uses has loaded, and every image or SVG file an overlay shows has loaded. A three.js renderer created by a layer that just appeared
- * takes a few frames; a bundled face (fonts.css) is fetched only once text first uses it, so text that appears after
- * the first frame would otherwise be captured in the fallback face.
- */
-async function settle(): Promise<void> {
-  await tick();
-  if (document.fonts.status === "loading") await document.fonts.ready;
-  const until = performance.now() + SETTLE_TIMEOUT_MS;
-  // An overlay still loading its file (a sticker's image, an SVG's markup) says so with `data-pending`.
-  while (document.querySelector("[data-pending]")) {
-    if (performance.now() > until) throw new Error("an overlay's media did not load within 10 s");
-    await new Promise((r) => setTimeout(r, 4));
-  }
-  await Promise.all(
-    [...document.images].filter((img) => !img.complete).map((img) => img.decode().catch(() => undefined)),
-  );
-  while (layerFramesPending() > 0) {
-    if (performance.now() > until)
-      throw new Error(
-        `${layerFramesPending()} engine layer(s) did not finish drawing a frame within 10 s; a three.js layer waits for its canvas to have a size, so check that the page's canvas lays out its children`,
-      );
-    await new Promise((r) => setTimeout(r, 4));
-  }
-}
-
 /** How many times `painted` gave up on the paint event; the export reports it, as such a frame may be stale. */
 let paintFallbacks = 0;
-/**
- * The canvas's subtree has been laid out and painted, so drawElementImage sees this frame. A browser without the
- * `paint` event (or one that never fires it) falls back to two animation frames after a second.
- */
-function painted(cap: HTMLCanvasElement): Promise<void> {
-  const request = (cap as unknown as { requestPaint?: () => void }).requestPaint;
-  const frames = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-  return new Promise((r) => {
-    let done = false;
-    const finish = (fallback: boolean) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (fallback) paintFallbacks++;
-      r();
-    };
-    const timer = setTimeout(() => void frames().then(() => finish(true)), typeof request === "function" ? 1000 : 0);
-    if (typeof request !== "function") return;
-    cap.addEventListener("paint", () => finish(false), { once: true });
-    request.call(cap);
-  });
-}
 
 start().catch((error: unknown) => {
   (window as unknown as { __ubersceneError: string }).__ubersceneError =

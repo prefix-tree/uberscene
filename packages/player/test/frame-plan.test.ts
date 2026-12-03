@@ -378,7 +378,7 @@ describe("buildFramePlan", () => {
   it("omits multicam clips on hidden tracks in the fixture and finds c1 with its mask", () => {
     const plan = buildFramePlan(fixtureState(), 1);
     expect(plan.ops.map((o) => o.id)).toEqual(["c1", "adj1"]);
-    expect(plan.ops[0]!.mask).toMatchObject({ feather: 12, inverted: false });
+    expect(plan.ops[0]!.masks).toMatchObject([{ feather: 12, inverted: false, mode: "add" }]);
     expect(plan.ops[0]!.sourceTime).toBe(3);
     expect(plan.ops[0]!.opacity).toBe(1);
   });

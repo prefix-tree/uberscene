@@ -1,10 +1,11 @@
-import type { FitMode } from "@uberscene/kit/schema";
+import type { FitMode, MaskProps } from "@uberscene/kit/schema";
 import type { Placement, ResolvedState } from "@uberscene/sdk/resolver";
 
 import { backdropTracks, trackBands } from "./backdrop";
 import { CANVAS_OPS } from "./canvas-ops";
 import type { PostEffect } from "./effects";
 import type { ClipRect } from "./motion";
+import { overlayOps } from "./overlay-ops";
 import { looseProps } from "./props";
 import type { ShaderPass, TransitionPass } from "./shaders";
 import { frameIndex } from "./time";
@@ -13,22 +14,24 @@ import { visiblePlacements } from "./visible";
 
 export { blendOf } from "./blend";
 
+/** One `<Mask>` as the painter draws it, its values read at the frame's time. */
 export interface MaskSpec {
-  readonly shape?: Record<string, unknown> | undefined;
-  readonly path?:
-    | {
-        points: { x: number; y: number; handleIn?: { x: number; y: number }; handleOut?: { x: number; y: number } }[];
-        closed: boolean;
-      }
-    | undefined;
+  /** A rectangle, ellipse or polygon, as fractions of the element's box. */
+  readonly shape?: MaskProps["shape"];
+  /** A drawn outline, its points in the element's pixels. */
+  readonly path?: MaskProps["path"];
+  /** How it joins the masks before it: `add` unites, `subtract` takes away, `intersect` keeps the overlap. */
+  readonly mode: MaskProps["mode"];
   readonly feather: number;
   readonly inverted: boolean;
+  /** How much of its region it lets through, 0 to 1. */
   readonly opacity: number;
 }
 
 export interface DrawOp {
   readonly id: string;
-  readonly kind: "video" | "image" | "nested" | "error" | "adjustment";
+  /** `overlay`: an overlay drawn into the canvas (`overlayOps`), its picture made by the DOM layer. */
+  readonly kind: "video" | "image" | "nested" | "error" | "adjustment" | "overlay";
   readonly asset?: string;
   readonly sourceTime?: number;
   readonly nested?: { readonly state: ResolvedState; readonly time: number };
@@ -44,7 +47,8 @@ export interface DrawOp {
   /** The filter with the built-in shader effects as CSS too, for a painter without WebGL; set when `shaders` has one. */
   readonly fallbackFilter?: string;
   readonly borderRadius: number;
-  readonly mask?: MaskSpec;
+  /** The element's masks in file order, joined by their `mode`; absent when it has none. */
+  readonly masks?: readonly MaskSpec[];
   /** What `clip`'s rectangles go through before they cut: the camera, for an element under one. */
   readonly clipMatrix?: Matrix2D;
   /** The part shown, in composition pixels (a wipe). */
@@ -104,7 +108,8 @@ export type ResolveNested = (p: Placement) => ResolvedState | null;
  * Everything the painter needs to draw composition time `t`, in draw order.
  * Pure: the same state and time give a deep-equal plan. Each visible item's
  * ops are its kind's (`CANVAS_OPS`); the kinds drawn as DOM have none, and the
- * DOM layer reads `visiblePlacements` itself.
+ * DOM layer reads `visiblePlacements` itself, but for an overlay that needs the
+ * canvas beneath it (`overlayOps`), whose picture is painted in its place.
  */
 export function buildFramePlan(state: ResolvedState, t: number, resolveNested?: ResolveNested): FramePlan {
   const comp = state.composition;
@@ -123,7 +128,9 @@ export function buildFramePlan(state: ResolvedState, t: number, resolveNested?: 
   };
   for (const item of visiblePlacements(state, t)) {
     const band = bands.bandOf.get(item.track.id) ?? 0;
-    const made = CANVAS_OPS[item.placement.kind]?.({ state, t, resolveNested, warnings, ops, band }, item) ?? [];
+    const ctx = { state, t, resolveNested, warnings, ops, band };
+    const own = CANVAS_OPS[item.placement.kind];
+    const made = own ? own(ctx, item) : overlayOps(ctx, item);
     for (const op of made) ops.push(banded(op, item.track.id));
   }
   const footage =

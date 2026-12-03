@@ -4,14 +4,30 @@
 import { z } from "zod";
 
 import type { ShaderDefinition } from "../jsx/shader-definition";
+import { bokehBlur, directionalBlur, sharpen, tiltShift } from "./blurs";
 import { curves, duotone, exposure, levels, lut, recolor, shadowsHighlights, vibrance, whiteBalance } from "./colour";
 import * as cssEffects from "./css";
 import { FALLBACKS } from "./css";
+import {
+  bulge,
+  displacementMap,
+  kaleidoscope,
+  lensDistortion,
+  mirror,
+  offset,
+  polarCoordinates,
+  ripple,
+  turbulentDisplace,
+  twirl,
+  waveWarp,
+} from "./distort";
 import { chromaticAberration, colorKey, cornerPin, regionBlur, zoomBlur } from "./footage";
+import { bloom, lightRays } from "./light";
 import { fractalNoise, halftone, lightLeak, pixelate, scanlines } from "./looks";
 import { grain, vignette } from "./post";
 import { blinds, clockWipe, filmBurn, iris, pixelDissolve, zoom } from "./shader-transitions";
 import type { Neutral } from "./shapes";
+import { dither, emboss, findEdges, glitch, oilPaint, posterize, threshold, tiles, vhs } from "./stylize";
 import { bevel, glow, longShadow, outline } from "./titles";
 
 type Params = Readonly<Record<string, unknown>>;
@@ -101,6 +117,32 @@ export const EFFECTS = {
   scanlines: shaderEntry(scanlines, undefined, { intensity: 0 }),
   lightLeak: shaderEntry(lightLeak, undefined, { intensity: 0 }),
   fractalNoise: shaderEntry(fractalNoise, undefined, { opacity: 0 }),
+  directionalBlur: shaderEntry(directionalBlur, undefined, { length: 0 }),
+  bokehBlur: shaderEntry(bokehBlur, undefined, { radius: 0 }),
+  ripple: shaderEntry(ripple, undefined, { amplitude: 0 }),
+  twirl: shaderEntry(twirl, undefined, { angle: 0 }),
+  bulge: shaderEntry(bulge, undefined, { amount: 0 }),
+  waveWarp: shaderEntry(waveWarp, undefined, { amplitude: 0 }),
+  displacementMap: shaderEntry(displacementMap, undefined, { x: 0, y: 0 }),
+  mirror: shaderEntry(mirror, undefined, { position: 1, flip: false }),
+  kaleidoscope: shaderEntry(kaleidoscope, undefined, { segments: 1 }),
+  posterize: shaderEntry(posterize),
+  emboss: shaderEntry(emboss, undefined, { strength: 0, grey: false }),
+  findEdges: shaderEntry(findEdges, undefined, { amount: 0 }),
+  tiles: shaderEntry(tiles, undefined, { size: 1, gap: 0 }),
+  tiltShift: shaderEntry(tiltShift, undefined, { radius: 0 }),
+  sharpen: shaderEntry(sharpen, undefined, { strength: 0 }),
+  lensDistortion: shaderEntry(lensDistortion, undefined, { amount: 0, zoom: 1 }),
+  turbulentDisplace: shaderEntry(turbulentDisplace, undefined, { amplitude: 0 }),
+  polarCoordinates: shaderEntry(polarCoordinates, undefined, { amount: 0 }),
+  offset: shaderEntry(offset, undefined, { x: 0, y: 0 }),
+  glitch: shaderEntry(glitch, undefined, { amount: 0 }),
+  vhs: shaderEntry(vhs, undefined, { amount: 0, tracking: 0, noise: 0 }),
+  threshold: shaderEntry(threshold),
+  dither: shaderEntry(dither, undefined, { levels: 256, size: 1 }),
+  oilPaint: shaderEntry(oilPaint, undefined, { radius: 0 }),
+  bloom: shaderEntry(bloom, undefined, { intensity: 0 }),
+  lightRays: shaderEntry(lightRays, undefined, { intensity: 0 }),
 } as const satisfies Record<string, EffectEntry>;
 
 /** Built-in effects' params that had another name before 0.6, by effect: the old name to the new. */
@@ -211,8 +253,35 @@ export const EFFECT_FAMILIES: Readonly<Record<string, readonly VideoEffectType[]
   ],
   Footage: ["colorKey", "regionBlur", "cornerPin", "zoomBlur", "chromaticAberration"],
   "Titles and shapes": ["glow", "outline", "longShadow", "bevel"],
-  Stylize: ["halftone", "pixelate", "scanlines"],
-  "Light and texture": ["lightLeak", "fractalNoise"],
+  Blur: ["directionalBlur", "bokehBlur", "tiltShift", "sharpen"],
+  Distort: [
+    "ripple",
+    "twirl",
+    "bulge",
+    "waveWarp",
+    "displacementMap",
+    "mirror",
+    "kaleidoscope",
+    "lensDistortion",
+    "turbulentDisplace",
+    "polarCoordinates",
+    "offset",
+  ],
+  Stylize: [
+    "halftone",
+    "pixelate",
+    "scanlines",
+    "posterize",
+    "emboss",
+    "findEdges",
+    "tiles",
+    "glitch",
+    "vhs",
+    "threshold",
+    "dither",
+    "oilPaint",
+  ],
+  "Light and texture": ["lightLeak", "fractalNoise", "bloom", "lightRays"],
 };
 export type TransitionType = keyof typeof TRANSITIONS;
 /** The params a built-in transition takes, as written in `<Transition params>`. */

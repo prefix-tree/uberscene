@@ -41,7 +41,7 @@ The elements a file is written in: the timeline (clips, tracks, transitions, cap
 
 <div class="cc-cards">
 <PreviewCard code title="<Adjustment>" link="/reference/elements/adjustment" src="previews/elements/adjustment" text="Filters everything beneath it, through its effects, for its own stretch of time." />
-<PreviewCard code title="<Mask>" link="/reference/elements/mask" src="previews/elements/mask" text="Shows only a shape of its clip, with a feathered edge or inverted." />
+<PreviewCard code title="<Mask>" link="/reference/elements/mask" src="previews/elements/mask" text="Shows only a shape of its element, with a feathered edge or inverted. Several on one element join in file order by their mode, and a drawn outline, its feather and its opacity take keys." />
 </div>
 
 ## Structure

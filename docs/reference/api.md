@@ -536,7 +536,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit/schema`
 
-441 exports.
+443 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -758,9 +758,10 @@ Every name each entry exports, read from the code. The sections above explain th
 | `MarkProps` | type |  |
 | `markSchema` | const | How a marked stretch of a title's text differs from the rest. |
 | `Mask` | const | The `<Mask>` element ([reference](/reference/elements/mask)). |
+| `MASK_MODES` | const | How a mask joins the masks before it on its element, in file order. |
 | `MASK_NOT_RENDERED` | const |  |
 | `MASK_TYPES` | const |  |
-| `MASKED_KINDS` | const | Masks render on these kinds, one per element. |
+| `MASKED_KINDS` | const | Masks render on these kinds, as many on one element as it holds, joined by their `mode` in file order. |
 | `MaskProps` | interface | The props of a `<Mask>`, as its schema parses them. |
 | `MAX_SECONDS` | const | The longest time ticks hold exactly as a JavaScript number. |
 | `maxTicks` | const | The later of two times, or the longer of two lengths. |
@@ -796,6 +797,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `OldEasing` | type | An easing name spelled the way it was before 0.6, which free code still takes. |
 | `onMainTrack` | function | Whether an element of `kind` written straight in a `<Composition>` goes on its main track. |
 | `onOverlayPlane` | function | Stands on the overlay plane for a stretch of time. |
+| `OVERLAY_ON_CANVAS` | const | How an overlay with a blend, a mask, a vignette or grain is drawn, and where it is not. |
 | `OverlayProps` | interface | What everything drawn over the picture takes. |
 | `PALETTE_KEYS` | const | The palette names every built-in theme fills. |
 | `parseColor` | function | A CSS colour as sRGB with alpha. |
@@ -1495,7 +1497,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/player/engine`
 
-55 exports.
+66 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1507,6 +1509,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `blockGrid` | function | The grid of a stream, from its first two blocks decoded from the start, where their times are exact. |
 | `BlockGrid` | interface | The samples where a stream's blocks start. |
 | `blockStart` | function | The sample a decoded block starts at. |
+| `blurredFrame` | function | The frame at `t` with motion blur. |
+| `BlurredFrameOptions` | interface | How `blurredFrame` captures its moments. |
 | `boundsOf` | function | The upright box around `rect` after `m`. |
 | `buildAudioPlan` | function | Every audio-bearing chunk that overlaps [from, to). |
 | `buildFramePlan` | function | Everything the painter needs to draw composition time `t`, in draw order. |
@@ -1515,6 +1519,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `cameraValuesAt` | function | The camera's values at composition time `t`, or null in a file without a camera that holds a track. |
 | `CanvasPainter` | class | Executes a FramePlan on a 2D context of composition size. |
 | `captionBox` | function | The captions' default box in a frame. |
+| `captureMoment` | function | Draws the single moment `at` into `ctx`. |
 | `captureWarnings` | function |  |
 | `Compositor` | class | One tick. |
 | `copyFrame` | function | Copies any frame into a canvas we own. |
@@ -1524,10 +1529,12 @@ Every name each entry exports, read from the code. The sections above explain th
 | `DecoderPool` | class | Keeps a ClipDecoder for every media placement near the play head and drops the rest, and a second one reading the matte for a clip with `cutout`. |
 | `defaultCreateCanvas` | function |  |
 | `devWarn` | function | Warn once per key. |
+| `DrawingContext` | type | A 2D context that can draw live DOM (HTML-in-Canvas. |
 | `DrawOp` | interface |  |
 | `DrawRect` | interface | A rectangle in composition pixels. |
 | `Frame` | interface | One decoded picture. |
 | `frameIndex` | function | The frame a composition time falls in, counted in exact ticks. |
+| `frameShutter` | function | The composition seconds a frame at `t` averages, as the export draws it. |
 | `FrameSource` | interface |  |
 | `FrameSourceFactory` | type |  |
 | `FrameSourceInfo` | interface |  |
@@ -1539,15 +1546,21 @@ Every name each entry exports, read from the code. The sections above explain th
 | `MediabunnyInputs` | class | One mediabunny `Input` per asset, shared by the video and audio sources of that asset. |
 | `MediaHandle` | type | Where an asset's bytes come from. |
 | `MediaResolver` | interface |  |
+| `MomentOptions` | interface | How `captureMoment` draws a moment. |
+| `MomentSource` | interface | What a moment is drawn from. |
 | `OVERLAY_KINDS` | const | Kinds the overlay plane draws (as DOM, in the preview and the export) rather than the canvas. |
 | `overlayPlacement` | function | Where the overlay `id` is drawn at composition time `t`, as the player's DOM layer draws it. |
 | `OverlayPlacement` | interface | Where an overlay is drawn on screen at one moment, for a tool that draws over the picture (an editor's handles). |
+| `painted` | function | The canvas's subtree has been laid out and painted, so drawElementImage sees this frame. |
 | `paramsAt` | function | An effect's params, with the ones its keys animate evaluated at element-relative `rel`. |
 | `PICK_EPS` | const | Container timestamps are often rounded to the millisecond, so the frame for the exact time n/fps can sit a fraction of a millisecond after it. |
 | `placementSourceTime` | function | Source seconds a media placement shows at composition time `t`. |
+| `PLAYING_SAMPLES` | const | The most moments a frame averages while playing. |
+| `playingShutter` | function | The moments a frame at `t` averages while playing. |
 | `refsAt` | function | Every reference read at a frame, at composition time `t`, in one pass. |
 | `RefsAt` | interface | What every reference read at a frame gives, at one moment. |
 | `rootSpace` | function | The composition as a space. |
+| `settle` | function | After a step. |
 | `SETTLE_MS` | const | Quiet time after the last setState before a paused preview fetches its exact frame. |
 | `Space` | interface | Where an overlay is placed from. |
 | `spaceOf` | function | The space `p` is placed in at composition time `t`, for a caller that places one element. |

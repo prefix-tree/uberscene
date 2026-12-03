@@ -11,6 +11,7 @@ import { BUILT_IN_SHADERS } from "@uberscene/kit/schema";
 import { manifest as mediaManifest } from "../../../player/e2e/app/composition";
 import generateMedia, { mediaDir } from "../../../player/e2e/gen-media";
 import { directoryResolver, loadVideo, renderStill } from "../../src";
+import { encodePng } from "../../src/png";
 import { readImage } from "../helpers/output";
 
 const goldens = join(import.meta.dirname, "..", "goldens");
@@ -32,11 +33,28 @@ function warmCube(): string {
   return lines.join("\n");
 }
 
+/** A 64x36 displacement map: red a sine down, green a sine across, so the chart's straight edges come out wavy. */
+function wavesPng(): Uint8Array {
+  const width = 64,
+    height = 36;
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      rgba[i] = Math.round(128 + 120 * Math.sin((y / height) * Math.PI * 4));
+      rgba[i + 1] = Math.round(128 + 120 * Math.sin((x / width) * Math.PI * 6));
+      rgba[i + 2] = 128;
+      rgba[i + 3] = 255;
+    }
+  return encodePng({ width, height, rgba });
+}
+
 beforeAll(() => {
   generateMedia();
   mkdirSync(scratch, { recursive: true });
   dir = mkdtempSync(join(scratch, "g-"));
   writeFileSync(join(dir, "warm.cube"), warmCube());
+  writeFileSync(join(dir, "waves.png"), wavesPng());
   if (update) mkdirSync(goldens, { recursive: true });
 });
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -134,6 +152,40 @@ const CASES: readonly Case[] = [
     name: "fractalNoise",
     effects: `{ type: "fractalNoise", size: 50, octaves: 6, blend: "softLight", opacity: 0.8, seed: 2 }`,
   },
+  { name: "directionalBlur", effects: `{ type: "directionalBlur", angle: 60, length: 24 }` },
+  { name: "bokehBlur", effects: `{ type: "bokehBlur", radius: 6, highlights: 0.8 }` },
+  { name: "ripple", effects: `{ type: "ripple", amplitude: 6, wavelength: 30, speed: 40, center: [0.4, 0.5] }` },
+  { name: "twirl", effects: `{ type: "twirl", angle: 150, radius: 110, center: [0.5, 0.5] }` },
+  { name: "bulge", effects: `{ type: "bulge", amount: 0.7, radius: 70, center: [0.35, 0.45] }` },
+  { name: "waveWarp", effects: `{ type: "waveWarp", amplitude: 7, wavelength: 50, angle: 30, speed: 30 }` },
+  { name: "displacementMap", effects: `{ type: "displacementMap", src: "asset:waves", x: 12, y: -8 }` },
+  { name: "mirror", effects: `{ type: "mirror", axis: "horizontal", position: 0.4, flip: true }` },
+  { name: "kaleidoscope", effects: `{ type: "kaleidoscope", segments: 6, angle: 20, center: [0.45, 0.5] }` },
+  { name: "posterize", effects: `{ type: "posterize", levels: 4 }` },
+  { name: "emboss", effects: `{ type: "emboss", strength: 3, distance: 2 }` },
+  { name: "findEdges", effects: `{ type: "findEdges", strength: 2, inverted: true }` },
+  { name: "tiles", effects: `{ type: "tiles", size: 20, gap: 3, color: "#202020" }` },
+  {
+    name: "tiltShift",
+    effects: `{ type: "tiltShift", center: [0.5, 0.45], width: 30, feather: 40, radius: 6, angle: 20 }`,
+  },
+  { name: "sharpen", effects: `{ type: "sharpen", strength: 2, radius: 3 }` },
+  { name: "lensDistortion", effects: `{ type: "lensDistortion", amount: 0.7 }` },
+  { name: "lensDistortion-pincushion", effects: `{ type: "lensDistortion", amount: -0.7, zoom: 1.2 }` },
+  { name: "turbulentDisplace", effects: `{ type: "turbulentDisplace", amplitude: 14, size: 50, seed: 3 }` },
+  { name: "polarCoordinates", effects: `{ type: "polarCoordinates" }` },
+  { name: "offset", effects: `{ type: "offset", x: 60, y: -40 }` },
+  { name: "glitch", effects: `{ type: "glitch", amount: 0.9, blockSize: 10, seed: 4 }` },
+  { name: "vhs", effects: `{ type: "vhs", amount: 0.8, tracking: 1, noise: 0.5, seed: 1 }` },
+  { name: "threshold", effects: `{ type: "threshold", level: 0.4, softness: 0.1, dark: "#102040", light: "#ffcc66" }` },
+  { name: "dither", effects: `{ type: "dither", levels: 2, size: 2 }` },
+  { name: "dither-noise", effects: `{ type: "dither", levels: 3, size: 1, pattern: "noise" }` },
+  { name: "oilPaint", effects: `{ type: "oilPaint", radius: 5, sharpness: 1 }` },
+  { name: "bloom", effects: `{ type: "bloom", threshold: 0.5, radius: 8, intensity: 1.5 }` },
+  {
+    name: "lightRays",
+    effects: `{ type: "lightRays", center: [0.3, 0.2], length: 120, threshold: 0.5, intensity: 2 }`,
+  },
   { name: "blur", effects: `{ type: "blur", radius: 4 }` },
   { name: "blur-shape", shape: true, effects: `{ type: "blur", radius: 6 }` },
   {
@@ -162,7 +214,11 @@ const CASES: readonly Case[] = [
 async function still(c: Case): Promise<string> {
   const file = join(dir, `${c.name}.tsx`);
   const manifest = {
-    assets: { ...mediaManifest.assets, warm: { id: "warm", kind: "lut" as const, duration: 0 } },
+    assets: {
+      ...mediaManifest.assets,
+      warm: { id: "warm", kind: "lut" as const, duration: 0 },
+      waves: { id: "waves", kind: "image" as const, duration: 0, width: 64, height: 36 },
+    },
   };
   writeFileSync(
     file,
@@ -194,7 +250,10 @@ export default function Video() {
   const out = join(dir, `${c.name}.png`);
   await renderStill({
     state: loaded.state,
-    media: directoryResolver(mediaDir, loaded.manifest, { warm: join(dir, "warm.cube") }),
+    media: directoryResolver(mediaDir, loaded.manifest, {
+      warm: join(dir, "warm.cube"),
+      waves: join(dir, "waves.png"),
+    }),
     out,
     time: 0.5,
     source: loaded.source,

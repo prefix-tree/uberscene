@@ -2254,24 +2254,29 @@ function onElement(error: ResolveError): ResolveError {
 
 /**
  * Effect params that name an asset (`"asset:ID"`, a texture the shader reads): the asset must be in the manifest, a
- * LUT for a `lut` effect, and an image or a LUT for an effect the file declares.
+ * LUT for a `lut` effect, an image for another built-in (`displacementMap`), and an image or a LUT for an effect the
+ * file declares.
  */
 function textureErrors(effects: readonly Placement[], manifest: AssetManifest): ResolveError[] {
   const out: ResolveError[] = [];
   for (const p of effects) {
     if (p.kind !== "effect") continue;
     const params = (p.props.params ?? {}) as Readonly<Record<string, unknown>>;
+    // lut reads a LUT, the other built-ins (displacementMap) an image, and an effect the file declares either.
+    const type = p.props.type;
+    const builtIn = VIDEO_EFFECT_TYPES.some((t) => t === type);
+    const wants: readonly string[] = type === "lut" ? ["lut"] : builtIn ? ["image"] : ["image", "lut"];
     for (const [name, value] of Object.entries(params)) {
       if (typeof value !== "string" || !value.startsWith("asset:")) continue;
       const asset = lookupAsset(manifest, value);
       const prop = `params.${name}`;
       if (!asset) out.push({ code: "MISSING_ASSET", id: p.id, prop, message: `asset ${value} is not in the manifest` });
-      else if (p.props.type === "lut" ? asset.kind !== "lut" : asset.kind !== "image" && asset.kind !== "lut")
+      else if (!wants.includes(asset.kind))
         out.push({
           code: "SCHEMA",
           id: p.id,
           prop,
-          message: `asset ${value} is ${asset.kind === "image" ? "an image" : `a ${asset.kind}`}; ${p.props.type === "lut" ? "a lut effect reads a .cube file (kind lut)" : "a shader reads an image or a LUT"}`,
+          message: `asset ${value} is ${asset.kind === "image" ? "an image" : `a ${asset.kind}`}; ${type === "lut" ? "a lut effect reads a .cube file (kind lut)" : builtIn ? `${String(type)} reads an image` : "a shader reads an image or a LUT"}`,
         });
     }
   }

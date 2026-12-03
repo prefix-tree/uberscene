@@ -52,7 +52,9 @@ The `Compositor` draws the canvas. Each tick, for a time `t`, runs four steps:
 3. **Gather frames.** Each op asks its decoder for the picture at its source time. A nested sequence ticks its own
    compositor at its own time and is drawn as a picture.
 4. **Paint.** The `CanvasPainter` runs the plan on a 2D context, once per band: each op under its own transform, alpha, blend and
-   filter. Masks clip, and an adjustment re-filters everything drawn so far through a scratch canvas.
+   filter. One hard mask clips; several masks, or one that is soft, faded, inverted or not `add`, are drawn into an
+   alpha on a scratch canvas (each joined by its `mode`) that the element is kept through. An adjustment re-filters
+   everything drawn so far through a scratch canvas.
 
 A tick that arrives while another is running is merged into one re-run. A tick on the frame already painted only keeps
 the decoders reading ahead.
@@ -91,6 +93,15 @@ everything beneath it.
 
 `DomLayer` renders the overlays as React, one positioned group per track, in compositing order. Positions and
 keyframes use the same transform maths as the canvas ops, so an overlay lines up with the footage under it.
+
+The overlay plane is its own stacking context, so a CSS blend there never reaches the footage, and the canvas has the
+masks, vignette and grain. An overlay with a `blend` other than `normal`, a `<Mask>`, a vignette or grain is drawn
+into the canvas instead. `ShaderBox` draws its DOM into a picture of the frame (HTML-in-Canvas), and the plan holds an
+op of kind `overlay` for it, in the band of its track, with the overlay's own box and matrix. The painter gives that
+picture what footage gets: its blend, its masks and its vignette or grain. Its track counts as
+canvas content (`trackBands`), so overlays above it stay above it. The DOM is kept, laid out but not shown, for hit
+testing, the layout check and the editor's handles. In a browser without HTML-in-Canvas it stays a plain overlay,
+unblended and unmasked, with one warning.
 
 An overlay with shader effects is drawn by `ShaderBox`. Its DOM lives inside a canvas (HTML-in-Canvas,
 `drawElementImage` in Chrome), and the shaders run over that picture. In a browser without HTML-in-Canvas, the

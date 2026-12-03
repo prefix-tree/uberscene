@@ -1,6 +1,6 @@
 import type { ShaderTextures } from "../media/shader-textures";
 import { fitRect } from "../model/box";
-import type { BackgroundGradient, DrawOp, FramePlan } from "../model/frame-plan";
+import type { BackgroundGradient, DrawOp, FramePlan, MaskSpec } from "../model/frame-plan";
 import { hasCssFallback } from "../model/shaders";
 import type { Matrix2D } from "../model/transform";
 import type { AnyCanvas, CreateCanvas, Ctx2D, Frame } from "../types";
@@ -20,6 +20,11 @@ export interface PaintInputs {
   /** For an op with `matte`: the matte's frame at the same source time, whose luminance becomes the op's alpha. */
   readonly mattes?: ReadonlyMap<string, Frame | null>;
   readonly nested: ReadonlyMap<string, AnyCanvas>;
+  /**
+   * For an `overlay` op: the overlay's picture, the whole frame as the DOM layer draws it (HTML-in-Canvas). An overlay
+   * with none (a browser without HTML-in-Canvas, where it stays DOM) is not painted.
+   */
+  readonly overlays?: ReadonlyMap<string, AnyCanvas>;
   /** The textures effect params name (`"asset:ID"`), loaded. */
   readonly textures?: ShaderTextures;
 }
@@ -31,8 +36,12 @@ export interface PaintInputs {
  */
 export class CanvasPainter {
   private scratch: AnyCanvas | null = null;
-  /** An element drawn on its own before compositing: a feathered mask, vignette, grain. */
+  /** An element drawn on its own before compositing: masks it cannot clip by, vignette, grain. */
   private layer: AnyCanvas | null = null;
+  /** The alpha several masks (or a soft one) make, which the element is drawn through. */
+  private maskLayer: AnyCanvas | null = null;
+  /** One mask of them, drawn on its own before it joins the others. */
+  private oneMask: AnyCanvas | null = null;
   private grain: AnyCanvas | null = null;
   /** A clip's matte drawn where the clip is, its luminance turned into alpha (`cutout`). */
   private matteLayer: AnyCanvas | null = null;
@@ -78,10 +87,17 @@ export class CanvasPainter {
 
   private drawOp(ctx: Ctx2D, given: DrawOp, inputs: PaintInputs): void {
     const op = this.withoutWebGl(given);
-    const frame = op.kind === "nested" ? null : (inputs.frames.get(op.id) ?? null);
-    const nested = op.kind === "nested" ? (inputs.nested.get(op.id) ?? null) : null;
-    if (op.kind !== "nested" && !frame) return;
-    if (op.kind === "nested" && !nested) return;
+    // A picture made elsewhere: a nested composition's canvas, or an overlay's picture of the frame.
+    const made = op.kind === "nested" || op.kind === "overlay";
+    const frame = made ? null : (inputs.frames.get(op.id) ?? null);
+    const nested =
+      op.kind === "nested"
+        ? (inputs.nested.get(op.id) ?? null)
+        : op.kind === "overlay"
+          ? (inputs.overlays?.get(op.id) ?? null)
+          : null;
+    if (!made && !frame) return;
+    if (made && !nested) return;
     // A cutout without its matte's frame is not drawn, rather than drawn whole over what it should sit on.
     this.mattes = inputs.mattes ?? new Map();
     if (op.matte && !this.mattes.get(op.id)) return;
@@ -96,13 +112,13 @@ export class CanvasPainter {
     ctx.filter = op.filter || "none";
     clipFrame(ctx, op);
     setMatrix(ctx, op.matrix);
-    const clipped = this.clip(ctx, op);
-    const feathered = !!op.mask && op.mask.feather > 0 && clipped;
-    if (feathered || op.post || op.matte) {
+    const masked = needsMaskLayer(op);
+    if (masked || op.post || op.matte) {
       ctx.restore();
-      this.drawLayered(ctx, op, frame, nested, feathered);
+      this.drawLayered(ctx, op, frame, nested, masked);
       return;
     }
+    this.clip(ctx, op);
     this.blit(ctx, op, frame, nested);
     ctx.restore();
   }
@@ -113,8 +129,7 @@ export class CanvasPainter {
    * blended in one pass.
    */
   private drawShaded(ctx: Ctx2D, op: DrawOp, frame: Frame | null, nested: AnyCanvas | null): void {
-    const feathered = !!op.mask && op.mask.feather > 0;
-    const layer = this.alone(op, frame, nested, feathered);
+    const layer = this.alone(op, frame, nested, needsMaskLayer(op));
     if (!layer) return;
     const runner = this.runner();
     let picture: AnyCanvas | null = layer;
@@ -204,7 +219,14 @@ export class CanvasPainter {
 
   private blit(ctx: Ctx2D, op: DrawOp, frame: Frame | null, nested: AnyCanvas | null): void {
     const { w, h } = op.rect;
-    if (nested) {
+    if (nested && op.kind === "overlay") {
+      // The overlay's picture is the whole frame with the overlay already in place: drawn as it is, under the clip and
+      // mask the element's own matrix set.
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(nested, 0, 0, this.width, this.height);
+      ctx.restore();
+    } else if (nested) {
       // A crop is in the nested composition's pixels, which its canvas is made at.
       const c = op.crop;
       if (c) ctx.drawImage(nested, c.x, c.y, c.w, c.h, 0, 0, w, h);
@@ -225,36 +247,36 @@ export class CanvasPainter {
     }
   }
 
-  /** Applies the border radius and mask as a clip in local coordinates. Returns true when a mask clip was set. */
-  private clip(ctx: Ctx2D, op: DrawOp): boolean {
+  /**
+   * Applies the border radius as a clip in local coordinates, and the mask too when it is one a clip draws (one hard,
+   * whole `add` mask; `needsMaskLayer` sends any other to the mask layer, and `withMask` false leaves it there).
+   */
+  private clip(ctx: Ctx2D, op: DrawOp, withMask = true): void {
     if (op.borderRadius > 0) {
       ctx.beginPath();
       roundedRect(ctx, 0, 0, op.rect.w, op.rect.h, op.borderRadius);
       ctx.clip();
     }
-    if (!op.mask) return false;
+    const mask = withMask && !needsMaskLayer(op) ? op.masks?.[0] : undefined;
+    if (!mask) return;
     ctx.beginPath();
-    if (!traceMask(ctx, op.mask, op.rect)) return false;
-    if (op.mask.inverted) {
-      ctx.rect(0, 0, op.rect.w, op.rect.h);
-      ctx.clip("evenodd");
-    } else {
-      ctx.clip();
-    }
-    return true;
+    if (traceMask(ctx, mask, op.rect)) ctx.clip();
   }
 
   /**
-   * The element alone on the layer canvas, then composited: a feathered mask punches it out with a
-   * blurred alpha there, and vignette and grain darken or speckle only its own pixels.
+   * The element alone on the layer canvas, then composited: masks a clip cannot draw cut it there with the alpha they
+   * make, and vignette and grain darken or speckle only its own pixels.
    */
-  private drawLayered(ctx: Ctx2D, op: DrawOp, frame: Frame | null, nested: AnyCanvas | null, feathered: boolean): void {
-    const layer = this.alone(op, frame, nested, feathered);
+  private drawLayered(ctx: Ctx2D, op: DrawOp, frame: Frame | null, nested: AnyCanvas | null, masked: boolean): void {
+    const layer = this.alone(op, frame, nested, masked);
     if (layer) this.composite(ctx, op, layer);
   }
 
-  /** The element drawn alone on the layer canvas, at its place in the frame, its mask and vignette or grain applied. */
-  private alone(op: DrawOp, frame: Frame | null, nested: AnyCanvas | null, feathered: boolean): AnyCanvas | null {
+  /**
+   * The element drawn alone on the layer canvas, at its place in the frame, its masks and vignette or grain applied.
+   * `masked`: its masks are drawn as an alpha (`maskAlpha`) the element is kept through, not as a clip.
+   */
+  private alone(op: DrawOp, frame: Frame | null, nested: AnyCanvas | null, masked: boolean): AnyCanvas | null {
     this.layer ??= this.createCanvas(this.width, this.height);
     const layer = this.layer;
     const lctx = layer.getContext("2d") as Ctx2D | null;
@@ -263,27 +285,59 @@ export class CanvasPainter {
     lctx.clearRect(0, 0, this.width, this.height);
     lctx.save();
     setMatrix(lctx, op.matrix);
-    if (!feathered) this.clip(lctx, op);
+    this.clip(lctx, op, !masked);
     this.blit(lctx, op, frame, nested);
     lctx.restore();
     const matte = op.matte ? (this.mattes.get(op.id) ?? null) : null;
     if (op.matte && matte) this.cutOut(lctx, op, matte);
-    if (feathered) {
-      // Punch the mask through with a blurred alpha: draw the mask shape blurred, keep the element where it lands.
+    const alpha = masked ? this.maskAlpha(op) : null;
+    if (alpha) {
+      // Keep the element where the masks let it through, as much as they do.
       lctx.save();
+      lctx.setTransform(1, 0, 0, 1, 0, 0);
       lctx.globalCompositeOperation = "destination-in";
-      lctx.filter = `blur(${op.mask!.feather}px)`;
-      setMatrix(lctx, op.matrix);
-      lctx.beginPath();
-      traceMask(lctx, op.mask!, op.rect);
-      if (op.mask!.inverted) {
-        lctx.rect(0, 0, op.rect.w, op.rect.h);
-        lctx.fill("evenodd");
-      } else lctx.fill();
+      lctx.drawImage(alpha, 0, 0);
       lctx.restore();
     }
     this.paintPost(lctx, op.post, op.matrix, op.rect);
     return layer;
+  }
+
+  /**
+   * The alpha an element's masks make together, on a canvas of the frame's size: in file order, from nothing (or from
+   * everything, when the first one subtracts or intersects, as After Effects does), each mask drawn on its own (its outline, inverted when it says so,
+   * softened by its feather) and joined at its opacity: `add` unites (source-over), `subtract` takes away
+   * (destination-out), `intersect` keeps the overlap (destination-in). Null when no canvas can be had.
+   */
+  private maskAlpha(op: DrawOp): AnyCanvas | null {
+    const masks = op.masks ?? [];
+    this.maskLayer ??= this.createCanvas(this.width, this.height);
+    this.oneMask ??= this.createCanvas(this.width, this.height);
+    const actx = this.maskLayer.getContext("2d") as Ctx2D | null;
+    const octx = this.oneMask.getContext("2d") as Ctx2D | null;
+    if (!actx || !octx) return null;
+    reset(actx);
+    actx.clearRect(0, 0, this.width, this.height);
+    actx.fillStyle = "#fff";
+    if (masks[0] && masks[0].mode !== "add") actx.fillRect(0, 0, this.width, this.height);
+    for (const mask of masks) {
+      reset(octx);
+      octx.clearRect(0, 0, this.width, this.height);
+      octx.fillStyle = "#fff";
+      // Inverted: everything, less the outline. The blur softens the outline's edge only, never the frame's.
+      if (mask.inverted) octx.fillRect(0, 0, this.width, this.height);
+      octx.globalCompositeOperation = mask.inverted ? "destination-out" : "source-over";
+      octx.filter = mask.feather > 0 ? `blur(${mask.feather}px)` : "none";
+      setMatrix(octx, op.matrix);
+      octx.beginPath();
+      if (traceMask(octx, mask, op.rect)) octx.fill();
+      reset(actx);
+      actx.globalAlpha = mask.opacity;
+      actx.globalCompositeOperation = MASK_JOIN[mask.mode];
+      actx.drawImage(this.oneMask, 0, 0);
+    }
+    reset(actx);
+    return this.maskLayer;
   }
 
   /**
@@ -473,6 +527,33 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+/** How a mask joins the alpha of the masks before it, by its `mode`. */
+const MASK_JOIN: Readonly<Record<MaskSpec["mode"], GlobalCompositeOperation>> = {
+  add: "source-over",
+  subtract: "destination-out",
+  intersect: "destination-in",
+};
+
+/**
+ * Whether an element's masks need the mask layer: anything but one hard, whole, plain `add` mask, which a clip draws
+ * as it is (the fast path). Several masks, a feather, an opacity under 1, an inverted mask or another mode all do.
+ */
+export function needsMaskLayer(op: Pick<DrawOp, "masks">): boolean {
+  const masks = op.masks ?? [];
+  if (masks.length === 0) return false;
+  if (masks.length > 1) return true;
+  const m = masks[0]!;
+  return m.mode !== "add" || m.feather > 0 || m.opacity < 1 || m.inverted;
+}
+
+/** A context back to drawing plainly: no transform, full alpha, source-over, no filter. */
+function reset(ctx: Ctx2D): void {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.filter = "none";
+}
+
 export function setMatrix(ctx: Ctx2D, m: Matrix2D): void {
   ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
 }
@@ -509,7 +590,7 @@ export function coversCanvas(op: DrawOp, width: number, height: number): boolean
     op.blend === "source-over" &&
     !op.filter &&
     op.borderRadius === 0 &&
-    !op.mask &&
+    !op.masks?.length &&
     !op.clip &&
     !op.post
   );

@@ -211,7 +211,9 @@ One PR each, from fresh `main`, each with its decision section moved to accepted
    `cutout` as the short form of the `asset` source; the text behind a person recipe and test.
 3. **`<Camera>`** around tracks, with keys, the layout check after the camera, and `push` (done).
 4. **Generators**: `wiggle`, `drift` and `loop`, over a `base`; the camera's drift is one (done).
-5. **Preview motion blur** (a).
+5. **Preview motion blur** (a) (done, 3 December 2026: paused, the player draws the frame with the export's own
+   code and all the file's samples; playing, the canvas averages up to 3 samples of the footage and the overlays drawn
+   into it, and other overlays stay sharp; see [the guide](../guide/exporting.md#in-the-preview)).
 6. **Styled runs and word-ended durations** (b, c).
 7. **`tracking` analysis and `follow`**, from `subjects` first, a point and planar tracker after.
 8. **The blocks and `examples/kinetic-interview`**, a recreation of the edit's style on public domain footage: the

@@ -158,7 +158,7 @@ Every action has `validate`, `apply`, `invert` and `fold`; the inverse is never 
 | `mask/remove` | `{ id }` | Deletes a mask. |
 | `mask/restore` | `{ id, parentId, node, after }` | The undo of mask/remove: puts the mask back on its element. |
 | `mask/setPath` | `{ id, path }` | Gives a mask a drawn `path`, replacing its preset `shape`. |
-| `mask/update` | `{ id, props }` | Sets literal props on a mask. |
+| `mask/update` | `{ id, props }` | Sets literal props on a mask: its `shape`, `mode` (add, subtract or intersect), `feather`, `inverted` or `opacity`. |
 
 ## `multicam/`
 

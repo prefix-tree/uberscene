@@ -258,6 +258,56 @@ test("a generator shows as a marked lane, its params edited in the inspector", a
   await agrees(page);
 });
 
+/** A key on a lane of the mask `mask`, under its element's bar. */
+const maskKey = (page: Page, mask: string, path: string, at: number) =>
+  page.locator(`[data-editor-lane-element="${mask}"] [data-editor-key="${path}@${at}"]`);
+/** The tag's mask, as the file now writes it. */
+const reveal = async (page: Page) => {
+  const out = await source(page);
+  const start = out.indexOf('id="reveal"');
+  return out.slice(start, out.indexOf("/>", start));
+};
+
+test("a mask's keyed value has a lane under its element, and dragging its key moves it", async ({ page }) => {
+  await bar(page, "tag").click();
+  const lane = page.locator('[data-editor-lane-element="reveal"][data-editor-lane="opacity"]');
+  await expect(lane).toContainText("reveal · opacity");
+  await expect(maskKey(page, "reveal", "opacity", 0)).toBeVisible();
+  const box = (await maskKey(page, "reveal", "opacity", 1).boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y, { steps: 8 }); // half a second at 80 px a second
+  await page.mouse.up();
+  expect(await reveal(page)).toContain("{ at: 1.5, value: 1 }");
+  await expect(maskKey(page, "reveal", "opacity", 1.5)).toHaveAttribute("aria-pressed", "true");
+  await agrees(page);
+});
+
+test("+ on a mask's lane adds a key on the mask at the playhead, holding its value there", async ({ page }) => {
+  await bar(page, "tag").click();
+  await seekTo(page, 0.5);
+  await page.locator('[data-editor-lane-element="reveal"] [data-editor-add-key="opacity"]').click();
+  expect(await reveal(page)).toContain("{ at: 0.5, value: 0.5 }");
+  await expect(maskKey(page, "reveal", "opacity", 0.5)).toHaveAttribute("aria-pressed", "true");
+  await agrees(page);
+});
+
+test("a mask's key re-eases in the inspector, and Delete removes it, not the element", async ({ page }) => {
+  await bar(page, "tag").click();
+  await maskKey(page, "reveal", "opacity", 1).click();
+  const panel = page.locator('[data-editor-key-element="reveal"][data-editor-key-panel="opacity@1"]');
+  await panel.getByRole("combobox", { name: "easing" }).click();
+  await page.getByRole("option", { name: "easeOut", exact: true }).click();
+  expect(await reveal(page)).toContain('{ at: 1, value: 1, easing: "easeOut" }');
+  await maskKey(page, "reveal", "opacity", 1).click();
+  await page.keyboard.press("Delete");
+  await expect(maskKey(page, "reveal", "opacity", 1)).toHaveCount(0);
+  await expect(bar(page, "tag")).toBeVisible();
+  expect(await reveal(page)).not.toContain("at: 1");
+  await agrees(page);
+});
+
 // ── handles on the picture ──────────────────────────────────────────────────
 
 const grip = (page: Page, name: string) => page.locator(`[data-editor-grip="${name}"]`);

@@ -45,7 +45,7 @@ import { withBase } from "vitepress";
 <ol class="p-grid">
 <li><h3>An editor</h3><p>Clips on tracks, cuts on transcript words and shots, every trim mode (roll, slip, slide), transitions and multicam.</p></li>
 <li><h3>An animation studio</h3><p>Shapes, SVG and masks, any value keyed over time with easing, a camera that makes room, and any React on the video's clock.</p></li>
-<li><h3>A compositor</h3><p>Layers, keying and cut-outs, 45 shader effects and transitions or your own GLSL, and three.js scenes that play like footage.</p></li>
+<li><h3>A compositor</h3><p>Layers, keying and cut-outs, 71 shader effects and transitions or your own GLSL, and three.js scenes that play like footage.</p></li>
 <li><h3>Captions and sound</h3><p>Captions from the transcript that follow every trim, music cut on the beat, fades, ducking and pan.</p></li>
 <li><h3>Review without watching</h3><p>An agent reads the timeline as text and looks at sheets of frames with the sound under them, then fixes what it sees.</p></li>
 <li><h3>Its own export</h3><p>MP4, WebM, AV1, stills and subtitles from headless Chrome, with no FFmpeg. Native ProRes and HEVC codecs, experimental.</p></li>
@@ -95,7 +95,7 @@ import { withBase } from "vitepress";
 <ul class="home-why-list">
 <li><span><strong>An editor, as code</strong> Clips on tracks, cuts on words, trims, roll, slip and slide, transitions and multicam. The player is your monitor, and a drag on the timeline writes one value back into the file.</span></li>
 <li><span><strong>An animation studio, as code</strong> Shapes, SVG and masks on the stage, any prop keyed over time with easing, and Motion or canvas on the video's clock, frame-exact when you scrub.</span></li>
-<li><span><strong>A compositor, as code</strong> Layers and keys, 46 effects and transitions running as shaders or your own GLSL, a three.js scene with its camera and lights, and an export from the same file.</span></li>
+<li><span><strong>A compositor, as code</strong> Layers and keys, 72 effects and transitions running as shaders or your own GLSL, a three.js scene with its camera and lights, and an export from the same file.</span></li>
 </ul>
 
 <p class="p-sub">Two skills: one sets UberScene up, one knows the whole language. Then ask for a video in plain words. Node 22.19 or later, no FFmpeg.</p>

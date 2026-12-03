@@ -49,8 +49,9 @@ export const KINDS: readonly Kind[] = [
 
 const rowOf = (kind: Kind): KindTraits =>
   isMigratedKind(kind) ? KIT_ELEMENTS[kind].traits : HELD_ELEMENTS[kind].traits;
-/** A held kind's schema is not read here: none takes a transform, sounds or holds keys. */
-const schemaOf = (kind: Kind): z.ZodType | undefined => (isMigratedKind(kind) ? KIT_ELEMENTS[kind].schema : undefined);
+/** A held kind's schema, when its entry names one (a mask's, for its key paths): none takes a transform or sounds. */
+const schemaOf = (kind: Kind): z.ZodType | undefined =>
+  isMigratedKind(kind) ? KIT_ELEMENTS[kind].schema : HELD_ELEMENTS[kind].schema;
 
 /** A kind's whole entry: its row, and what its schema says. */
 function entryOf(kind: Kind): ElementCapabilities {

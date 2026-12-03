@@ -67,9 +67,9 @@ describe("the stylizers and generators", () => {
     expect(effectEntry("pixelate")?.neutral).toEqual({ size: 1 });
   });
 
-  it("are listed in two families of their own", () => {
-    expect(EFFECT_FAMILIES.Stylize).toEqual(["halftone", "pixelate", "scanlines"]);
-    expect(EFFECT_FAMILIES["Light and texture"]).toEqual(["lightLeak", "fractalNoise"]);
+  it("are listed in their two families", () => {
+    expect(EFFECT_FAMILIES.Stylize?.slice(0, 3)).toEqual(["halftone", "pixelate", "scanlines"]);
+    expect(EFFECT_FAMILIES["Light and texture"]?.slice(0, 2)).toEqual(["lightLeak", "fractalNoise"]);
   });
 
   it("move with time where they say they do", () => {

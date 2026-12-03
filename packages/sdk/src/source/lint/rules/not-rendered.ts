@@ -42,7 +42,6 @@ export const notRendered: Rule = {
         id: site.id,
         ...(prop ? { prop } : {}),
       });
-    const masks = new Map<string, number>();
     for (const site of index.elements.values()) {
       for (const v of RENDERED_VALUES) {
         if (v.kind !== site.kind) continue;
@@ -71,11 +70,8 @@ export const notRendered: Rule = {
         });
       if (site.kind === "mask" && site.parent) {
         const parent = index.elements.get(site.parent);
-        const count = (masks.get(site.parent) ?? 0) + 1;
-        masks.set(site.parent, count);
         if (parent && !(MASKED_KINDS as readonly string[]).includes(parent.kind))
           warn(site, `on ${parent.kind} "${parent.id}"`, MASK_NOT_RENDERED.kind);
-        else if (count > 1) warn(site, "", MASK_NOT_RENDERED.second);
       }
     }
     return out;

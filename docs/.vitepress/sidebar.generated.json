@@ -292,6 +292,76 @@
       ]
     },
     {
+      "text": "Blur",
+      "items": [
+        {
+          "text": "directionalBlur",
+          "link": "/reference/effects/directionalBlur"
+        },
+        {
+          "text": "bokehBlur",
+          "link": "/reference/effects/bokehBlur"
+        },
+        {
+          "text": "tiltShift",
+          "link": "/reference/effects/tiltShift"
+        },
+        {
+          "text": "sharpen",
+          "link": "/reference/effects/sharpen"
+        }
+      ]
+    },
+    {
+      "text": "Distort",
+      "items": [
+        {
+          "text": "ripple",
+          "link": "/reference/effects/ripple"
+        },
+        {
+          "text": "twirl",
+          "link": "/reference/effects/twirl"
+        },
+        {
+          "text": "bulge",
+          "link": "/reference/effects/bulge"
+        },
+        {
+          "text": "waveWarp",
+          "link": "/reference/effects/waveWarp"
+        },
+        {
+          "text": "displacementMap",
+          "link": "/reference/effects/displacementMap"
+        },
+        {
+          "text": "mirror",
+          "link": "/reference/effects/mirror"
+        },
+        {
+          "text": "kaleidoscope",
+          "link": "/reference/effects/kaleidoscope"
+        },
+        {
+          "text": "lensDistortion",
+          "link": "/reference/effects/lensDistortion"
+        },
+        {
+          "text": "turbulentDisplace",
+          "link": "/reference/effects/turbulentDisplace"
+        },
+        {
+          "text": "polarCoordinates",
+          "link": "/reference/effects/polarCoordinates"
+        },
+        {
+          "text": "offset",
+          "link": "/reference/effects/offset"
+        }
+      ]
+    },
+    {
       "text": "Stylize",
       "items": [
         {
@@ -305,6 +375,42 @@
         {
           "text": "scanlines",
           "link": "/reference/effects/scanlines"
+        },
+        {
+          "text": "posterize",
+          "link": "/reference/effects/posterize"
+        },
+        {
+          "text": "emboss",
+          "link": "/reference/effects/emboss"
+        },
+        {
+          "text": "findEdges",
+          "link": "/reference/effects/findEdges"
+        },
+        {
+          "text": "tiles",
+          "link": "/reference/effects/tiles"
+        },
+        {
+          "text": "glitch",
+          "link": "/reference/effects/glitch"
+        },
+        {
+          "text": "vhs",
+          "link": "/reference/effects/vhs"
+        },
+        {
+          "text": "threshold",
+          "link": "/reference/effects/threshold"
+        },
+        {
+          "text": "dither",
+          "link": "/reference/effects/dither"
+        },
+        {
+          "text": "oilPaint",
+          "link": "/reference/effects/oilPaint"
         }
       ]
     },
@@ -318,6 +424,14 @@
         {
           "text": "fractalNoise",
           "link": "/reference/effects/fractalNoise"
+        },
+        {
+          "text": "bloom",
+          "link": "/reference/effects/bloom"
+        },
+        {
+          "text": "lightRays",
+          "link": "/reference/effects/lightRays"
         }
       ]
     }

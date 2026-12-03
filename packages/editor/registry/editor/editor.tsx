@@ -7,6 +7,7 @@ import { type Executor, startSeconds } from "@uberscene/sdk";
 
 import { AutoKeyToggle, Handles } from "./handles";
 import { Inspector } from "./inspector";
+import { keyedChildrenOf } from "./keys";
 import { Layers } from "./layers";
 import { Source } from "./source";
 import { Timeline } from "./timeline";
@@ -137,8 +138,14 @@ function Shortcuts() {
       } else if (!mod && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setAutoKey(!autoKey);
-      } else if ((e.key === "Delete" || e.key === "Backspace") && pick && "at" in pick && pick.element === selected) {
-        // A key picked on the timeline goes, not its element.
+      } else if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        pick &&
+        "at" in pick &&
+        selected &&
+        (pick.element === selected || keyedChildrenOf(state, selected).includes(pick.element))
+      ) {
+        // A key picked on the timeline, the element's own or a mask's, goes, not its element.
         e.preventDefault();
         const result = edit.execute({ type: "key/remove", params: { id: pick.element, path: pick.path, at: pick.at } });
         if (result.ok) setPick(null);

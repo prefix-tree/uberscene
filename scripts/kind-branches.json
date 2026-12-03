@@ -15,8 +15,8 @@
     "player": {
       "compare": 0,
       "list": 0,
-      "cast": 20,
-      "read": 16
+      "cast": 17,
+      "read": 12
     },
     "render": {
       "compare": 9,

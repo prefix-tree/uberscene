@@ -18,6 +18,7 @@ import {
   MASK_NOT_RENDERED,
   MASKED_KINDS,
   NOT_RENDERED,
+  OVERLAY_ON_CANVAS,
   RENDERED_VALUES,
   TRANSITION_FAMILIES,
   TRANSITIONS,
@@ -168,7 +169,10 @@ const LISTED_ELEMENTS: Record<ElementGroup, readonly (readonly [element: string,
   ],
   "Effects and colour": [
     ["Adjustment"],
-    ["Mask", "Shows only a shape of its clip, with a feathered edge or inverted."],
+    [
+      "Mask",
+      "Shows only a shape of its element, with a feathered edge or inverted. Several on one element join in file order by their `mode`, and a drawn outline, its feather and its opacity take keys.",
+    ],
   ],
   Structure: [
     ["Nested"],
@@ -547,22 +551,22 @@ function effectsIndex(): string {
     "",
     "| Kind | Scale | Params |",
     "|---|---|---|",
-    "| strength, mix or share | a fraction, 0 to 1, or -1 to 1 when it goes both ways | `amount`, `opacity`, `softness`, `tolerance`, `tint`, `temperature`, `shadows`, `highlights`, `threshold`, `spill`, `black`, `white`, `smear`, `coverage` (a share of the spacing), `roundness`, `star`, `spread` (of the frame's diagonal) |",
-    "| gain | a multiplier | `intensity`, `scale`, `contrast` |",
+    "| strength, mix or share | a fraction, 0 to 1, or -1 to 1 when it goes both ways | `amount`, `opacity`, `softness`, `tolerance`, `tint`, `temperature`, `shadows`, `highlights`, `threshold`, `spill`, `black`, `white`, `smear`, `coverage` (a share of the spacing), `roundness`, `star`, `spread` (of the frame's diagonal), `level`, `sharpness`, `tracking`, `noise` |",
+    "| gain | a multiplier | `intensity`, `scale`, `contrast`, `strength`, `zoom` |",
     "| exponent | a power, 1 changes nothing | `gamma` |",
-    "| distance | pixels of the composition; a blur's `radius`, a shadow's `blur` (and `bevel`'s `size`) is its Gaussian's standard deviation, as CSS `blur()` reads it | `radius`, `blur`, `thickness`, `feather`, `length`, `distance`, `size`, `spacing`, `edge`, `x`, `y` |",
+    "| distance | pixels of the composition; a blur's `radius`, a shadow's `blur` (and `bevel`'s `size`) is its Gaussian's standard deviation, as CSS `blur()` reads it | `radius`, `blur`, `thickness`, `feather`, `length`, `distance`, `size`, `spacing`, `gap`, `amplitude`, `wavelength`, `edge`, `x`, `y`, `width`, `blockSize` |",
     "| angle | degrees, clockwise from up | `angle`, `rotation`, `startAngle` |",
-    "| position | fractions of the frame, `[x, y]` from the top left | `center`, `box`, the corners |",
+    "| position | fractions of the frame, `[x, y]` from the top left (one fraction for a line's `position`) | `center`, `box`, the corners, `position` |",
     '| colour | `"#rgb"` or `"#rrggbb"` | `color`, `dark`, `light`, `ink`, `paper` |',
     "| exposure | stops | `stops` |",
     "| duration | seconds | `holdDuration` |",
     "| rate | per second: pixels for `speed`, changes of the pattern for `evolution` | `speed`, `evolution` |",
-    "| count | a whole number | `sides`, `slats`, `columns`, `rows`, `samples`, `octaves` |",
+    "| count | a whole number | `sides`, `slats`, `columns`, `rows`, `samples`, `octaves`, `levels`, `segments` |",
     "| seed | a whole number; the same seed draws the same pattern | `seed` |",
-    "| switch | `true` or `false` | `fade`, `inverted`, `outlineOnly`, `pushOut`, `radial` |",
+    "| switch | `true` or `false` | `fade`, `inverted`, `outlineOnly`, `pushOut`, `radial`, `flip`, `grey`, `wrap` |",
     "| curve | `[input, output]` points, 0 to 1 | `rgb`, `red`, `green`, `blue` |",
     '| asset | `"asset:<id>"` from the manifest | `src` |',
-    "| choice | a string | `direction`, `curve`, `type`, `blend` |",
+    "| choice | a string | `direction`, `curve`, `type`, `blend`, `axis`, `pattern` |",
     "",
   );
   return lines.join("\n");
@@ -716,9 +720,8 @@ function renderingPage(): string {
       : "no value renders; any value";
     lines.push(`- ${code(r.prop)} on ${on(kinds)}: ${only} ${why(r.reason)}.`);
   }
-  lines.push(
-    `- A \`<Mask>\` on an element other than ${on([...MASKED_KINDS])} ${why(MASK_NOT_RENDERED.kind)}; a second \`<Mask>\` ${why(MASK_NOT_RENDERED.second)}.`,
-  );
+  lines.push(`- A \`<Mask>\` on an element other than ${on([...MASKED_KINDS])} ${why(MASK_NOT_RENDERED.kind)}.`);
+  lines.push(`- ${OVERLAY_ON_CANVAS}`);
   lines.push(
     "",
     "## Accepted but not rendered",

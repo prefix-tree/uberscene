@@ -50,7 +50,7 @@ describe("the kind table answers what the packages' own lists did", () => {
     ],
     ["sdk plays, moments, captions, lint: clip or audio", kindsWhere((k) => k.playsAsset), ["clip", "audio"]],
     ["kit MAIN_TRACK_KINDS", MAIN_TRACK_KINDS, ["clip", "transition", "gap"]],
-    ["kit MASKED_KINDS", MASKED_KINDS, ["clip", "nested"]],
+    ["kit MASKED_KINDS", MASKED_KINDS, ["clip", "nested", "title", "shape", "svg", "sticker", "layer"]],
     ["kit theme MOTION_KINDS", kindsWhere((k) => k.themeMotion), ["title", "shape", "svg", "sticker"]],
     ["kit theme LOOK_KINDS", kindsWhere((k) => k.themeStyle === "look"), ["title", "captions"]],
     ["kit STYLED_KINDS", kindsWhere((k) => k.themeStyle !== "none"), [...STYLED_KINDS]],

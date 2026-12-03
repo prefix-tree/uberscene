@@ -4,7 +4,9 @@ import { createRoot } from "react-dom/client";
 import { Player, type PlayerRef } from "@uberscene/player";
 import { collectModule, resolve } from "@uberscene/sdk/resolver";
 
+import * as blend from "./blend";
 import * as bars from "./composition";
+import * as motionBlur from "./motion-blur";
 import * as overlays from "./overlays";
 import * as transitions from "./transitions";
 
@@ -28,7 +30,10 @@ console.error = (...args: unknown[]) => {
 async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const video = params.get("video") ?? "bars.webm";
-  const file = ({ overlays, transitions } as Record<string, typeof bars>)[params.get("comp") ?? ""] ?? bars;
+  const file =
+    ({ blend, "motion-blur": motionBlur, overlays, transitions } as Record<string, typeof bars>)[
+      params.get("comp") ?? ""
+    ] ?? bars;
   const blob = await (await fetch(`/${video}`)).blob();
   const media = { bars: blob, tone: "/tone.ogg", logo: "/logo.png", solid: "/solid.webm" };
   const state = resolve(collectModule(file), file.manifest);

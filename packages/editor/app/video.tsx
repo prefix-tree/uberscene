@@ -1,4 +1,4 @@
-import { Composition, Title, Track } from "@uberscene/kit";
+import { Composition, Mask, Title, Track } from "@uberscene/kit";
 
 /** The notes' size, shared by name: the editor shows it locked, since an edit cannot rewrite a name. */
 const NOTE = 28;
@@ -42,6 +42,19 @@ export default function Video() {
           transform={{ rotation: { type: "wiggle", amount: 1, frequency: 0.5 } }}
         >
           Every part is a shadcn component
+        </Title>
+      </Track>
+      <Track id="tags" name="Tags" layout="free">
+        <Title id="tag" start={0} duration={2.5} style={{ size: NOTE }} box={{ x: 200, y: 90, origin: "center" }}>
+          Masks take keys too
+          <Mask
+            id="reveal"
+            shape={{ rect: { x: 0, y: 0, width: 1, height: 1 } }}
+            opacity={[
+              { at: 0, value: 0 },
+              { at: 1, value: 1 },
+            ]}
+          />
         </Title>
       </Track>
     </Composition>
