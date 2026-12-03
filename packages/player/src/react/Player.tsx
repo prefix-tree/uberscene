@@ -10,20 +10,24 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
+import { motionBlurOf } from "@uberscene/kit/schema";
 import type { ResolvedState } from "@uberscene/sdk/resolver";
 
 import { backdropTracks, trackBands } from "../model/backdrop";
 import { compositionBackground } from "../model/frame-plan";
 import { indexLayerInteriors } from "../overlays/layer-interiors";
 import { PlayerCore, type PlayerOptions } from "../player";
+import { BlurSurface } from "../render/blur-surface";
 import { backgroundCss } from "../render/painter";
 import type { MediaResolver, PlayerEvents } from "../types";
 import { Controls } from "./Controls";
 import { PlayerContext } from "./context";
 import { DomLayer } from "./DomLayer";
 import { retainUseT, usePlayer } from "./hooks";
+import { htmlInCanvas } from "./html-in-canvas";
 
 export interface PlayerProviderProps {
   readonly state: ResolvedState;
@@ -32,6 +36,11 @@ export interface PlayerProviderProps {
   readonly autoPlay?: boolean;
   readonly initiallyMuted?: boolean;
   readonly playbackRate?: number;
+  /**
+   * Draw the file's motion blur in the preview (`<Composition motionBlur>`); default true. Paused, as the export draws
+   * it; playing, with fewer samples. False keeps the preview sharp.
+   */
+  readonly previewMotionBlur?: boolean;
   readonly audioContext?: AudioContext;
   readonly onError?: (e: PlayerEvents["error"]) => void;
   readonly onFrame?: (e: PlayerEvents["frameupdate"]) => void;
@@ -92,6 +101,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
     autoPlay,
     initiallyMuted,
     playbackRate,
+    previewMotionBlur,
     audioContext,
     onError,
     onFrame,
@@ -110,6 +120,7 @@ export function PlayerProvider(props: PlayerProviderProps) {
       loop: loop ?? false,
       initiallyMuted: initiallyMuted ?? false,
       ...(playbackRate !== undefined ? { playbackRate } : {}),
+      ...(previewMotionBlur !== undefined ? { previewMotionBlur } : {}),
       ...(coreOptions ?? {}),
     });
     const release = retainUseT();
@@ -129,6 +140,9 @@ export function PlayerProvider(props: PlayerProviderProps) {
   useEffect(() => {
     if (core && playbackRate !== undefined) core.playbackRate = playbackRate;
   }, [core, playbackRate]);
+  useEffect(() => {
+    if (core && previewMotionBlur !== undefined) core.previewMotionBlur = previewMotionBlur;
+  }, [core, previewMotionBlur]);
   useEffect(() => (core && onError ? core.addEventListener("error", onError) : undefined), [core, onError]);
   useEffect(() => (core && onFrame ? core.addEventListener("frameupdate", onFrame) : undefined), [core, onFrame]);
   useEffect(() => {
@@ -155,21 +169,51 @@ export const PlayerView = forwardRef<PlayerRef, PlayerViewProps>(function Player
   const rootRef = useRef<HTMLDivElement>(null);
   const interiors = useMemo(() => indexLayerInteriors(element ?? null), [element]);
   const [scale, setScale] = useState(1);
+  // The paused preview's motion blur is captured from the live layers, which then live inside a canvas
+  // (HTML-in-Canvas). Switching it remounts the layers, so it follows the file and the option, never play or pause.
+  const blurOn = useSyncExternalStore(
+    (fn) => core.addEventListener("previewmotionblur", fn),
+    () => core.previewMotionBlur,
+    () => core.previewMotionBlur,
+  );
+  const surfaced = blurOn && motionBlurOf(state) !== null && htmlInCanvas();
+  const surfaceRef = useRef<HTMLCanvasElement>(null);
+  const surfaceRootRef = useRef<HTMLDivElement>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the canvas is made anew when the layers move into or out of the blur surface.
   useLayoutEffect(() => {
     core.attachCanvas(canvasRef.current);
     return () => core.attachCanvas(null);
-  }, [core]);
+  }, [core, surfaced]);
+
+  useLayoutEffect(() => {
+    const canvas = surfaceRef.current;
+    const inner = surfaceRootRef.current;
+    if (!surfaced || !canvas || !inner) return;
+    core.attachBlurSurface(new BlurSurface(canvas, inner));
+    const fit = () => {
+      const dpr = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
+      core.fitBlurSurface(canvas.clientWidth * dpr, canvas.clientHeight * dpr);
+    };
+    fit();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    ro?.observe(canvas);
+    return () => {
+      ro?.disconnect();
+      core.attachBlurSurface(null);
+    };
+  }, [core, surfaced]);
 
   // A canvas for each run of footage tracks above the first, when overlay tracks sit between them.
   const bandCount = trackBands(state, core.resolveNested).count;
   const upperRefs = useRef(new Map<number, HTMLCanvasElement>());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the canvases are made anew when the layers move into or out of the blur surface.
   useLayoutEffect(() => {
     for (let band = 1; band < bandCount; band++) core.attachCanvas(upperRefs.current.get(band) ?? null, band);
     return () => {
       for (let band = 1; band < bandCount; band++) core.attachCanvas(null, band);
     };
-  }, [core, bandCount]);
+  }, [core, bandCount, surfaced]);
 
   // Scale the DOM layer with the box the canvas is shown in.
   useEffect(() => {
@@ -182,7 +226,8 @@ export const PlayerView = forwardRef<PlayerRef, PlayerViewProps>(function Player
     return () => ro.disconnect();
   }, [fit, state.composition.width]);
 
-  useImperativeHandle(ref, () => refOf(core, canvasRef.current), [core]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the canvas is made anew when the layers move into or out of the blur surface.
+  useImperativeHandle(ref, () => refOf(core, canvasRef.current), [core, surfaced]);
 
   const { width, height } = state.composition;
   const snapshot = core.getTime();
@@ -208,15 +253,8 @@ export const PlayerView = forwardRef<PlayerRef, PlayerViewProps>(function Player
           background: "#000",
           ...style,
         };
-  return (
-    <div
-      ref={rootRef}
-      className={className}
-      style={rootStyle}
-      data-time={snapshot.time.toFixed(4)}
-      data-frame={snapshot.frame}
-      data-player=""
-    >
+  const layers = (
+    <>
       {/* Overlays beneath the footage: the background, then those tracks, then the canvas over a transparent ground. */}
       {backdrop && (
         <div
@@ -270,6 +308,35 @@ export const PlayerView = forwardRef<PlayerRef, PlayerViewProps>(function Player
           <DomLayer state={state} interiors={interiors} />
         )}
       </div>
+    </>
+  );
+  return (
+    <div
+      ref={rootRef}
+      className={className}
+      style={rootStyle}
+      data-time={snapshot.time.toFixed(4)}
+      data-frame={snapshot.frame}
+      data-player=""
+    >
+      {surfaced ? (
+        <canvas
+          ref={surfaceRef}
+          data-blur-surface=""
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
+          {...{ layoutsubtree: "", content: "drawable" }}
+        >
+          <div
+            ref={surfaceRootRef}
+            style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%" }}
+            {...{ drawable: "" }}
+          >
+            {layers}
+          </div>
+        </canvas>
+      ) : (
+        layers
+      )}
       {controls && <Controls />}
     </div>
   );

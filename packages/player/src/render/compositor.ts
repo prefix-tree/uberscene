@@ -7,7 +7,7 @@ import { type ShaderTextures, textureRefs } from "../media/shader-textures";
 import { bandPlan, buildFramePlan, type FramePlan, type ResolveNested } from "../model/frame-plan";
 import { frameIndex } from "../model/time";
 import type { AnyCanvas, CreateCanvas, Ctx2D, Frame, PlayerErrorEvent } from "../types";
-import { CanvasPainter } from "./painter";
+import { CanvasPainter, type PaintInputs } from "./painter";
 
 export interface CompositorDeps {
   readonly sources: AssetSources;
@@ -60,6 +60,10 @@ export class Compositor {
   private lastPlan: FramePlan | null = null;
   private readonly nested = new Map<string, { compositor: Compositor; canvas: AnyCanvas }>();
   private disposed = false;
+  /** The moments a frame at `t` averages (motion blur while playing), or null for the one moment. */
+  private shutter: ((t: number) => readonly number[]) | null = null;
+  /** Where each band's moments are painted before they are added up, made on the first blurred frame. */
+  private readonly shutterCanvases = new Map<number, AnyCanvas>();
 
   constructor(
     state: ResolvedState,
@@ -99,9 +103,21 @@ export class Compositor {
   setState(state: ResolvedState): void {
     this.state = state;
     if (state.composition.width !== this.painter.width || state.composition.height !== this.painter.height) {
+      this.shutterCanvases.clear();
       this.painter.dispose();
       this.painter = new CanvasPainter(state.composition.width, state.composition.height, this.deps.createCanvas);
     }
+    this.lastFrame = -1;
+  }
+
+  /**
+   * Motion blur painted by the canvas itself: each frame is the plan painted at every moment `shutter(t)` gives, with
+   * the footage frames decoded for `t` (no more decoding; transforms, keys and generators move), and averaged. The
+   * player sets it while playing a file with `motionBlur`; null paints the one moment, as before.
+   */
+  setShutter(shutter: ((t: number) => readonly number[]) | null): void {
+    if (shutter === this.shutter) return;
+    this.shutter = shutter;
     this.lastFrame = -1;
   }
 
@@ -188,6 +204,7 @@ export class Compositor {
     this.pool.dispose();
     // Its WebGL context goes back too: a nested compositor is made anew on every edit inside it.
     this.painter.dispose();
+    this.shutterCanvases.clear();
     for (const n of this.nested.values()) n.compositor.dispose();
     this.nested.clear();
   }
@@ -248,10 +265,16 @@ export class Compositor {
       const count = plan.bands ?? 1;
       let split = count > 1;
       for (let band = 1; band < count; band++) if (!this.upper.has(band)) split = false;
-      if (!split) this.painter.paint(this.ctx, plan, inputs);
-      else
-        for (let band = 0; band < count; band++)
-          this.painter.paint(band === 0 ? this.ctx : this.upper.get(band)!, bandPlan(plan, band), inputs);
+      const times = this.shutter?.(t) ?? [];
+      // Each moment's plan; the first is this frame's own when the shutter opens at `t`.
+      const plans = times.length > 1 ? times.map((at) => (at === t ? plan : this.plan(at))) : null;
+      const paint = (ctx: Ctx2D, band: number | null): void => {
+        const of = (p: FramePlan) => (band === null ? p : bandPlan(p, band));
+        if (plans) this.paintShutter(ctx, band ?? 0, plans.map(of), inputs);
+        else this.painter.paint(ctx, of(plan), inputs);
+      };
+      if (!split) paint(this.ctx, null);
+      else for (let band = 0; band < count; band++) paint(band === 0 ? this.ctx : this.upper.get(band)!, band);
     }
     for (const op of plan.ops) {
       this.pool.decoderFor(op.id)?.advance(t);
@@ -259,6 +282,37 @@ export class Compositor {
     }
     this.lastFrame = frame;
     this.deps.onFrame?.(t, frame);
+  }
+
+  /**
+   * The average of `plans` on `ctx`: each painted on its own canvas and added at 1/N (`lighter` adds premultiplied
+   * colour and alpha, so a clear band stays clear where no moment drew).
+   */
+  private paintShutter(ctx: Ctx2D, band: number, plans: readonly FramePlan[], inputs: PaintInputs): void {
+    const { width, height } = this.state.composition;
+    let canvas = this.shutterCanvases.get(band);
+    if (!canvas) {
+      canvas = this.deps.createCanvas(width, height);
+      this.shutterCanvases.set(band, canvas);
+    }
+    const sctx = canvas.getContext("2d") as Ctx2D | null;
+    if (!sctx) {
+      this.painter.paint(ctx, plans[0]!, inputs);
+      return;
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.filter = "none";
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, width, height);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 1 / plans.length;
+    for (const p of plans) {
+      this.painter.paint(sctx, p, inputs);
+      ctx.drawImage(canvas as CanvasImageSource, 0, 0);
+    }
+    ctx.restore();
   }
 
   /** Tell `onError` about a failed frame, once per error, and return it. */
