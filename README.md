@@ -19,7 +19,7 @@
   <a href="https://uberscene.prefixtree.xyz/">Documentation</a> ·
   <a href="https://uberscene.prefixtree.xyz/blog/">Changes Blog</a> ·
   <a href="https://uberscene.prefixtree.xyz/guide/introduction">Guide</a> ·
-  <a href="https://uberscene.prefixtree.xyz/reference/elements/">Reference</a> ·
+  <a href="https://uberscene.prefixtree.xyz/reference/elements/">Reference</a>
 </p>
 
 ---
@@ -30,7 +30,7 @@
 > `uberscene lint --fix` moves most of it for you.
 
 UberScene is a React library for making videos and building editors around them. One TSX file is the video: clips,
-captions, audio, transitions, effects, and any React, Motion or three.js on top. Play it in the browser, adjust it on a timeline, export it to MP4.
+captions, audio, transitions, effects, masks and keyframes, and any React, Motion or three.js on top. Play it in the browser, adjust it on a timeline, export it to MP4.
 
 <p align="center">
   <a href="https://uberscene.prefixtree.xyz/examples/coffee"><img src="docs/public/readme/coffee.gif" width="640" alt="The coffee film: an espresso pours under FAST SHOT, a Warm LUT badge comes in as the grade warms, then three glasses under EVERY GLASS, A LINE OF CODE"></a>
@@ -84,8 +84,8 @@ that cuts your video should also render what those models take, frame for frame 
 
 | | Roadmap |
 |---|---|
-| ✅ | Editing as code: tracks, captions, audio, transitions, effects, React, Motion and three.js layers |
-| ✅ | One file, every editor: agent edits and timeline edits write back to the same source |
+| ✅ | Editing as code: tracks, captions, audio, transitions, effects, masks, keyframes, React, Motion and three.js layers |
+| ✅ | One file, every editor: agent edits and timeline edits, keys and on-canvas moves included, write back to the same source |
 | 🚧 | 3D scenes with a camera path on the video's clock |
 | 🔜 | Guidance passes: shaded preview, depth, masks, pose skeletons, per-frame camera |
 | 🔜 | glTF export, so the scene opens in Blender |
@@ -151,6 +151,14 @@ npx shadcn add https://uberscene.prefixtree.xyz/r/editor.json
 
 Drag a bar to move it, drag its end to trim it, or type in the inspector. Every edit can be undone, and each one lands
 in the file as the one value it changed.
+
+- **Keys on the timeline.** Under the selected bar, a lane per keyed value, its masks' included, with a diamond per
+  key. Drag a key to move it, press + to add one at the playhead, pick one to change its value and easing, Delete to
+  remove it.
+- **On the picture.** Move, scale and turn the selected overlay where it is drawn. With Auto-key on (K), a drag
+  writes a key at the playhead.
+- **Footage on the bars.** Video and image bars show a filmstrip of what they play, and bars with sound a waveform,
+  both following trims, speed and freezes.
 
 [Try it](https://uberscene.prefixtree.xyz/editor/) or read [the shadcn editor](https://uberscene.prefixtree.xyz/guide/editor).
 
