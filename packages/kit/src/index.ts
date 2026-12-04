@@ -52,8 +52,14 @@ export { holdLayerFrame } from "./jsx/engines";
 export { type Knob, type KnobKind, knob } from "./jsx/knobs";
 export * from "./jsx/narrate";
 export {
+  isLightEntry,
   isScene,
+  LIGHT_SCHEMAS,
+  LIGHT_TYPES,
+  type LightProblem,
+  type LightType,
   lensFov,
+  lightProblems,
   type Scene,
   type SceneBuildArgs,
   type SceneSampleArgs,
