@@ -536,7 +536,7 @@ export default function Video() {
     [["size", "weight"], `style={{ color: "#ff0000", font }}`],
   ])("removes %j whole", (gone, written) => {
     const exec = open();
-    const style: Record<string, unknown> = { size: 64, color: "#ff0000", weight: 700, font: "Inter" };
+    const style: Record<string, string | number> = { size: 64, color: "#ff0000", weight: 700, font: "Inter" };
     for (const key of gone) delete style[key];
     expect(exec.execute({ type: "element/update", params: { id: "a", props: { style } } }).ok).toBe(true);
     const result = foldToSource(file, exec.log(), exec.state());
