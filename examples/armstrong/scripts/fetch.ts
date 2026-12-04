@@ -1,4 +1,4 @@
-// The film's pictures: NASA photographs from the NASA Image and Video Library, and the Moon's surface from NASA's
+// The film's pictures and the room's materials: NASA photographs from the NASA Image and Video Library, and the Moon's surface from NASA's
 // Scientific Visualization Studio, all public domain. Each is read from its original, scaled with ffmpeg to at most
 // 2048 pixels a side and written into media/ as a JPEG, then added to the manifest. CREDITS.md lists them.
 //
@@ -6,7 +6,7 @@
 //
 // Needs ffmpeg. It skips a file that is already there.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { addAsset } from "@uberscene/render";
@@ -27,6 +27,29 @@ const PHOTOS = {
 
 /** The Moon's colour map (LRO), from the Scientific Visualization Studio's CGI Moon Kit. */
 const MOON = "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_2k.tif";
+
+/**
+ * What the room is made of, kept as the files they are: the film names each by its file (`asset:capsule.glb`).
+ * NASA's model of the Gemini spacecraft; a studio's light and a table's wood from Poly Haven (CC0).
+ */
+const POLY_HAVEN = "https://dl.polyhaven.org/file/ph-assets";
+const FILES = {
+  "capsule.glb": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Gemini/Gemini.glb",
+  "studio.hdr": `${POLY_HAVEN}/HDRIs/hdr/1k/studio_small_08_1k.hdr`,
+  "wood.jpg": `${POLY_HAVEN}/Textures/jpg/2k/wood_table_001/wood_table_001_diff_2k.jpg`,
+  "wood-rough.jpg": `${POLY_HAVEN}/Textures/jpg/2k/wood_table_001/wood_table_001_rough_2k.jpg`,
+  "wood-normal.jpg": `${POLY_HAVEN}/Textures/jpg/2k/wood_table_001/wood_table_001_nor_gl_2k.jpg`,
+} as const;
+
+async function download(name: string, url: string): Promise<void> {
+  const file = join(media, name);
+  if (!existsSync(file)) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${name}: ${new URL(url).host} answered ${response.status}`);
+    writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+  }
+  process.stdout.write(`${name}\n`);
+}
 
 /** The largest JPEG the library has of a photograph. */
 async function original(nasaId: string): Promise<string> {
@@ -51,3 +74,4 @@ async function picture(id: string, url: string): Promise<void> {
 
 for (const [id, nasaId] of Object.entries(PHOTOS)) await picture(id, await original(nasaId));
 await picture("moon", MOON);
+for (const [name, url] of Object.entries(FILES)) await download(name, url);

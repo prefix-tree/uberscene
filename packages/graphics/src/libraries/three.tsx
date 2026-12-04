@@ -1,6 +1,8 @@
 import { Canvas, type CanvasProps, useFrame, useThree } from "@react-three/fiber";
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
+import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 
 import { holdLayerFrame, useAssetResolver, useLayer } from "@uberscene/kit";
 
@@ -76,6 +78,13 @@ export interface ThreeSetupMedia {
   readonly asset: (ref: string) => Promise<string>;
   /** Keeps an export from capturing until the promise settles, then draws the scene again. Returns the promise. */
   readonly hold: <T>(loading: Promise<T>) => Promise<T>;
+  /** A glTF model of the manifest (`"asset:capsule.glb"`), read and held: its `scene` is ready to add. */
+  readonly model: (ref: string) => Promise<GLTF>;
+  /**
+   * An HDR picture of the manifest (`"asset:studio.hdr"`) as an environment map, read and held: assign it to
+   * `scene.environment` to light the scene by it and reflect it.
+   */
+  readonly environment: (ref: string) => Promise<THREE.Texture>;
 }
 
 /** What `update` gets on every frame. */
@@ -191,6 +200,19 @@ function Setup({ setup }: { readonly setup: ThreeSetupFn }) {
       ).catch((error: unknown) => console.error(error));
       return made;
     };
+    const model = (ref: string): Promise<GLTF> => hold(asset(ref).then((url) => new GLTFLoader().loadAsync(url)));
+    const environment = (ref: string): Promise<THREE.Texture> =>
+      hold(
+        asset(ref)
+          .then((url) => new HDRLoader().loadAsync(url))
+          .then((picture) => {
+            const maker = new THREE.PMREMGenerator(gl);
+            const map = maker.fromEquirectangular(picture).texture;
+            picture.dispose();
+            maker.dispose();
+            return map;
+          }),
+      );
     const result = setup({
       scene,
       camera,
@@ -201,6 +223,8 @@ function Setup({ setup }: { readonly setup: ThreeSetupFn }) {
       texture,
       asset,
       hold,
+      model,
+      environment,
     });
     update.current = typeof result === "function" ? result : (result?.update ?? null);
     const dispose = typeof result === "object" && result ? result.dispose : undefined;

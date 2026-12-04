@@ -11,3 +11,11 @@ The pictures, written into `media/` by `scripts/fetch.ts`. All are NASA's and in
 | `control` | [S69-39817](https://images.nasa.gov/details/S69-39817) | Mission Control during the Apollo 11 moonwalk, the television picture on its wall |
 | `portrait64` | [s64-31452](https://images.nasa.gov/details/s64-31452) | Armstrong's portrait, 1964 |
 | `moon` | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) | the Moon's surface in colour, from the Lunar Reconnaissance Orbiter (NASA's Scientific Visualization Studio) |
+
+The room, kept in `media/` under their file names.
+
+| File | Source | Licence |
+|---|---|---|
+| `capsule.glb` | [Gemini](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Gemini), NASA 3D Resources | public domain |
+| `studio.hdr` | [Studio Small 08](https://polyhaven.com/a/studio_small_08), Poly Haven | CC0 |
+| `wood.jpg`, `wood-rough.jpg`, `wood-normal.jpg` | [Wood Table 001](https://polyhaven.com/a/wood_table_001), Poly Haven | CC0 |
