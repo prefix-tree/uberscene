@@ -51,16 +51,16 @@ export class DecoderPool {
       else if (w.p !== m.placement) m.update(w.p, w.children);
     }
     for (const [id, w] of want) {
-      const speed = () => w.p.source!.speed * this.rate;
+      const rate = () => this.rate;
       if (!this.decoders.has(id)) {
         const { source } = this.sources.acquire(w.p.source!.asset);
-        const d = new ClipDecoder(source, w.p, w.children, speed);
+        const d = new ClipDecoder(source, w.p, w.children, rate);
         this.decoders.set(id, d);
         void d.prime(Math.max(t, startSeconds(w.p)));
       }
       if (w.matte && !this.mattes.has(id)) {
         const { source } = this.sources.acquire(w.matte);
-        const m = new ClipDecoder(source, w.p, w.children, speed, w.matte);
+        const m = new ClipDecoder(source, w.p, w.children, rate, w.matte);
         this.mattes.set(id, m);
         void m.prime(Math.max(t, startSeconds(w.p)));
       }

@@ -1,18 +1,16 @@
 // `uberscene matte`: a footage file in, its matte beside it, and both in the manifest. The model runs in the export's
 // headless Chrome, on a page of its own (page.ts) that this module serves with the footage, the model and the two
 // libraries it loads.
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import { availableParallelism } from "node:os";
 import { basename, dirname, extname, join, normalize } from "node:path";
 
-import type { AssetManifest } from "@uberscene/sdk";
-
 import { addAsset, probe } from "../add";
 import { writeAtomically } from "../atomic";
+import { updateManifest } from "../manifest-file";
 import { findChrome } from "../web/chrome";
 import { FLAGS } from "../web/engine";
 import { ensureModel, type MatteModel, matteModel, matteModels } from "./models";
@@ -151,9 +149,6 @@ async function record(
   const footageEntry = await addAsset(footage, { id, ...(manifestOption ? { manifest: manifestOption } : {}) });
   const path = footageEntry.manifest;
   await addAsset(file, { id: `${id}.matte`, manifest: path });
-  const manifest = JSON.parse(readFileSync(path, "utf8")) as AssetManifest;
-  const entry = manifest.assets[id];
-  if (!entry) throw new Error(`${id} is missing from ${path} after adding it`);
   const subjects = summary.subjects.map((s) => ({
     t: s.at,
     x: round(s.x),
@@ -161,19 +156,22 @@ async function record(
     w: round(s.w),
     h: round(s.h),
   }));
-  const next: AssetManifest = {
-    ...manifest,
-    assets: {
-      ...manifest.assets,
-      [id]: {
-        ...entry,
-        matte: `${id}.matte`,
-        matteModel: { name: model.name, sha256: model.sha256 },
-        ...(subjects.length ? { subjects } : {}),
+  await updateManifest(path, (manifest) => {
+    const entry = manifest.assets[id];
+    if (!entry) throw new Error(`${id} is missing from ${path} after adding it`);
+    return {
+      ...manifest,
+      assets: {
+        ...manifest.assets,
+        [id]: {
+          ...entry,
+          matte: `${id}.matte`,
+          matteModel: { name: model.name, sha256: model.sha256 },
+          ...(subjects.length ? { subjects } : {}),
+        },
       },
-    },
-  };
-  await writeFile(path, `${JSON.stringify(next, null, 2)}\n`);
+    };
+  });
   return path;
 }
 

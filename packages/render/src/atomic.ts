@@ -7,10 +7,9 @@ export function partialPath(out: string): string {
 
 /**
  * Writes the bytes beside `out`, then renames them over it, so a write that fails leaves the file that was there
- * before, not half of the new one.
+ * before, not half of the new one. Writers that may run at once each name their own `partial`.
  */
-export async function writeAtomically(out: string, bytes: Uint8Array): Promise<void> {
-  const partial = partialPath(out);
+export async function writeAtomically(out: string, bytes: Uint8Array, partial = partialPath(out)): Promise<void> {
   try {
     await writeFile(partial, bytes);
     await rename(partial, out);

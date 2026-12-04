@@ -59,6 +59,9 @@ export class ClipDecoder {
   private primed: Promise<void> | null = null;
   /** The prime still fetching its first frame, and the source time it is for; one is never cancelled for a near time. */
   private priming: { st: number; generation: number; run: Promise<void> } | null = null;
+  /** The mode the last frame was asked in; a change drops what the old mode read ahead and starts afresh. */
+  private lastMode: DecodeMode | null = null;
+  private restart = false;
 
   private _placement: Placement;
   private _children: readonly Placement[];
@@ -70,7 +73,8 @@ export class ClipDecoder {
     private readonly source: FrameSource,
     placement: Placement,
     children: readonly Placement[],
-    private readonly effectiveSpeed: () => number,
+    /** The play rate: the clip's own speed is read from its placement, so an edit to it takes effect at once. */
+    private readonly rate: () => number,
     asset?: string,
   ) {
     this.id = placement.id;
@@ -104,7 +108,8 @@ export class ClipDecoder {
 
   get mode(): DecodeMode {
     if (playsBackwards(this.placement)) return "reverse";
-    return Math.abs(this.effectiveSpeed()) > SEEK_MODE_SPEED ? "seek" : "forward";
+    const speed = (this.placement.source?.speed ?? 1) * this.rate();
+    return Math.abs(speed) > SEEK_MODE_SPEED ? "seek" : "forward";
   }
 
   get queued(): number {
@@ -121,6 +126,8 @@ export class ClipDecoder {
   /** Jump to composition time `t`: cancel streaming, fetch the frame, restart from there. */
   prime(t: number): Promise<void> {
     this.cancelStream();
+    this.restart = false;
+    this.lastMode = this.mode;
     const st = this.sourceTime(t);
     const run = async (): Promise<void> => {
       const gen = this.generation;
@@ -148,8 +155,18 @@ export class ClipDecoder {
     const freeze = this.activeFreeze(t);
     if (freeze) return this.freezeFrame(freeze, wait);
     const st = this.sourceTime(t);
-    if (this.mode === "seek") return this.seekFrame(st, wait);
-    if (this.mode === "reverse") return this.reverseFrame(st, wait);
+    const mode = this.mode;
+    if (mode !== this.lastMode) {
+      // A speed or rate edit that crosses the seek threshold: a forward stream left idle (or ended) would otherwise
+      // hold its last frame until the head ran far enough past it to reseek.
+      if (this.lastMode !== null) {
+        this.cancelStream();
+        this.restart = true;
+      }
+      this.lastMode = mode;
+    }
+    if (mode === "seek") return this.seekFrame(st, wait);
+    if (mode === "reverse") return this.reverseFrame(st, wait);
     return this.forwardFrame(st, wait, exact);
   }
 
@@ -183,7 +200,7 @@ export class ClipDecoder {
       this.current !== null &&
       st + PICK_EPS < this.current.timestamp &&
       !this.queue.some((f) => f.timestamp <= st + PICK_EPS);
-    if (this.gen === null && this.queue.length === 0 && this.current === null) {
+    if (this.restart || (this.gen === null && this.queue.length === 0 && this.current === null)) {
       const run = this.primeNear(st);
       if (wait) {
         await run;
@@ -252,6 +269,7 @@ export class ClipDecoder {
 
   private primeAtSource(st: number): Promise<void> {
     this.cancelStream();
+    this.restart = false;
     const gen = this.generation;
     const run = this.setPrimed(
       this.source.frameAt(st).then((frame) => {

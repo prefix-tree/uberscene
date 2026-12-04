@@ -72,6 +72,11 @@ export interface RenderOptions {
   readonly frameTimeout?: number;
   readonly onLog?: (message: string) => void;
   readonly signal?: AbortSignal;
+  /**
+   * The caller handles SIGINT and SIGTERM itself and aborts with `signal`: Chrome is then closed by the export, which
+   * removes its partial file first, not by Playwright's own handlers, which exit the process as soon as Chrome is closed.
+   */
+  readonly ownSignals?: boolean;
   /** What to do when an asset cannot be opened or decoded: stop (default) or draw the grey placeholder and go on. */
   readonly onAssetError?: "throw" | "continue";
 }
@@ -135,6 +140,7 @@ export async function openEngine(options: {
   readonly codecs?: CodecModes | undefined;
   readonly warnings: string[];
   readonly onLog?: ((message: string) => void) | undefined;
+  readonly ownSignals?: boolean | undefined;
 }): Promise<BrowserEngine> {
   // The file's fonts (`font()`, `googleFont()`), read here, Google's from the cache, and served to the page.
   const fonts = [...(await loadFonts(options.state.fonts, options.media)), ...(options.fonts ?? [])];
@@ -148,6 +154,7 @@ export async function openEngine(options: {
     ...(options.source.executablePath ? { executablePath: options.source.executablePath } : {}),
     ...(options.tabs ? { tabs: options.tabs } : {}),
     ...(options.frameTimeout ? { frameTimeout: options.frameTimeout } : {}),
+    ...(options.ownSignals ? { ownSignals: true } : {}),
     ...(options.disabled?.length ? { disabled: options.disabled } : {}),
     codecs: options.codecs ?? codecModes(),
     ...(options.onLog ? { log: options.onLog } : {}),

@@ -220,6 +220,32 @@ const USAGE = `Usage: uberscene <file.tsx> --out <video.mp4|.webm|.mp3|.wav> [--
   --quiet               no progress
 `;
 
+/**
+ * One for the whole command: a Ctrl-C or a kill while a video is exported stops it, and the export removes its partial
+ * file and closes its codec processes. Outside an export the signals do what they always do.
+ */
+const interrupt = new AbortController();
+let interruptedBy: "SIGINT" | "SIGTERM" | null = null;
+const SIGNAL_EXIT = { SIGINT: 130, SIGTERM: 143 } as const;
+
+/** Runs `work` with SIGINT and SIGTERM aborting `interrupt`; a second signal quits at once. */
+async function interruptible<T>(work: () => Promise<T>): Promise<T> {
+  const stop = (signal: "SIGINT" | "SIGTERM"): void => {
+    if (interruptedBy) process.exit(SIGNAL_EXIT[signal]);
+    interruptedBy = signal;
+    process.stderr.write(`\nstopping the export and removing its partial file (${signal} again to quit at once)\n`);
+    interrupt.abort();
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  try {
+    return await work();
+  } finally {
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
+  }
+}
+
 async function main(): Promise<number> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -644,22 +670,28 @@ async function exportVideo(common: Omit<RenderOptions, "out">, out: string, how:
   const tty = process.stderr.isTTY && !how.quiet;
   // A draft goes beside the file --out names, under its own name: it never replaces the video.
   const written = how.draft ? draftPath(out) : out;
-  const result = await renderVideo({
-    ...common,
-    out: resolve(written),
-    ...(how.draft ? { draft: true } : {}),
-    tabs: how.tabs,
-    ...(how.from !== undefined ? { from: how.from } : {}),
-    ...(how.to !== undefined ? { to: how.to } : {}),
-    ...(how.codec ? { videoCodec: how.codec } : {}),
-    ...(how.bitrate !== undefined ? { bitrate: how.bitrate } : {}),
-    ...(how.quality ? { quality: how.quality } : {}),
-    ...(how.silent ? { silent: true } : {}),
-    ...(how.copy ? { smartCopy: true } : {}),
-    ...(how.keyframe !== undefined ? { keyFrameInterval: how.keyframe } : {}),
-    ...(how.continue ? { onAssetError: "continue" as const } : {}),
-    onProgress: tty ? (p) => process.stderr.write(`\rframe ${p.frame}/${p.frames}`) : () => undefined,
-  });
+  // A queue stopped during one job does not start the next.
+  if (interrupt.signal.aborted) throw new Error("render aborted");
+  const result = await interruptible(() =>
+    renderVideo({
+      ...common,
+      signal: interrupt.signal,
+      ownSignals: true,
+      out: resolve(written),
+      ...(how.draft ? { draft: true } : {}),
+      tabs: how.tabs,
+      ...(how.from !== undefined ? { from: how.from } : {}),
+      ...(how.to !== undefined ? { to: how.to } : {}),
+      ...(how.codec ? { videoCodec: how.codec } : {}),
+      ...(how.bitrate !== undefined ? { bitrate: how.bitrate } : {}),
+      ...(how.quality ? { quality: how.quality } : {}),
+      ...(how.silent ? { silent: true } : {}),
+      ...(how.copy ? { smartCopy: true } : {}),
+      ...(how.keyframe !== undefined ? { keyFrameInterval: how.keyframe } : {}),
+      ...(how.continue ? { onAssetError: "continue" as const } : {}),
+      onProgress: tty ? (p) => process.stderr.write(`\rframe ${p.frame}/${p.frames}`) : () => undefined,
+    }),
+  );
   if (tty) process.stderr.write("\n");
   for (const w of result.warnings) process.stderr.write(`warning: ${w}\n`);
   const seconds = (result.wallMs / 1000).toFixed(1);
@@ -917,8 +949,12 @@ function readImport(spec: string): [string, string] {
 }
 
 main().then(
-  (code) => process.exit(code),
+  (code) => process.exit(interruptedBy ? SIGNAL_EXIT[interruptedBy] : code),
   (error: unknown) => {
+    if (interruptedBy) {
+      process.stderr.write(`stopped by ${interruptedBy}\n`);
+      process.exit(SIGNAL_EXIT[interruptedBy]);
+    }
     process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(1);
   },

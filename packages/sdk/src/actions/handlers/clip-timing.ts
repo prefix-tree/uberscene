@@ -696,6 +696,7 @@ export const clipTimingHandlers = {
               node: nodeSpecOf(node),
               trackId: node.parent as string,
               place: placementOf(before, item.id),
+              after: siblingBefore(before, item.id),
               affected,
             },
           };
@@ -710,7 +711,8 @@ export const clipTimingHandlers = {
     validate: (a, state) =>
       state.tree.byId.has(a.params.id) ? invalid({ code: "DUPLICATE_ID", message: `"${a.params.id}" exists` }) : ok,
     apply: (a, log) => {
-      const after = "after" in a.params.place ? a.params.place.after : null;
+      const after =
+        a.params.after !== undefined ? a.params.after : "after" in a.params.place ? a.params.place.after : null;
       insertNode(log, a.params.trackId, after, a.params.node);
       for (const p of a.params.affected) setProps(log, p.id, { start: p.start });
     },

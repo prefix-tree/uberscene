@@ -45,13 +45,13 @@ export function overlay(tree: CollectedTree, log: PatchLog | undefined): Collect
       if (n.props.size > 0) ({ props, interior } = overlaidProps(node, n));
       if (n.text !== undefined) ({ text, runs } = { text: n.text, runs: n.runs });
     }
-    const kept: CollectedNode[] = [];
+    // A removed child keeps its slot (null) while additions are placed, so one made after it stands where it stood.
+    const kept: Slot[] = [];
     for (const child of node.children) {
       if (movedAway.has(child.id)) continue;
       // Back inside a node the log inserted: it is drawn there, not at its place in the source.
       if (net.get(child.id)?.within !== undefined && tree.byId.get(child.id) === child) continue;
-      const built = rebuild(child, node.id);
-      if (built) kept.push(built);
+      kept.push({ id: child.id, node: rebuild(child, node.id) });
     }
     const children = insertAdditions(kept, additions.get(node.id) ?? [], node.id, rebuild);
     const { runs: _runs, ...base } = node;
@@ -198,22 +198,26 @@ function push<T>(map: Map<string, T[]>, key: string, value: T): void {
   else map.set(key, [value]);
 }
 
+/** A child by id, or null once removed: its place still counts for what was put after it. */
+interface Slot {
+  readonly id: string;
+  readonly node: CollectedNode | null;
+}
+
 function insertAdditions(
-  children: CollectedNode[],
+  children: Slot[],
   additions: { after: string | null; node: CollectedNode; seq: number }[],
   parent: string,
   rebuild: (node: CollectedNode, parent: string | null) => CollectedNode | null,
 ): CollectedNode[] {
-  if (additions.length === 0) return children;
   const result = [...children];
-  // In the order they were written: each `after` names a sibling as it stood when that insert or move was made.
+  // In the order they were written: each `after` names a sibling as it stood when that insert or move was made. A
+  // sibling removed since keeps its slot, so the element stays where it was put, as the file writes it.
   for (const { after, node } of [...additions].sort((a, b) => a.seq - b.seq)) {
-    const built = rebuild({ ...node, parent }, parent);
-    if (!built) continue;
     const index = after === null ? -1 : result.findIndex((c) => c.id === after);
-    result.splice(index + 1, 0, built);
+    result.splice(index + 1, 0, { id: node.id, node: rebuild({ ...node, parent }, parent) });
   }
-  return result;
+  return result.flatMap((slot) => (slot.node ? [slot.node] : []));
 }
 
 /** Apply a net's prop writes: `interior.<name>` keys go to the Layer's handles, the rest to the node's own props. */
