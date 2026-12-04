@@ -1,5 +1,6 @@
 // The crossing edit from examples/3d in the Player, loaded from its text as an editor loads a file: the video file and
 // the scene module it imports. The test seeks it and reads the composition canvas, where the scene clip is drawn.
+// `scene.html?edit=lit` loads the lit sphere edit beside this page instead.
 /// <reference types="vite/client" />
 import { createRef, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -8,9 +9,11 @@ import { Player, type PlayerRef } from "@uberscene/player";
 import { loadModule } from "@uberscene/sdk";
 import { collect, resolve } from "@uberscene/sdk/resolver";
 
-import sceneSource from "../../../../../examples/3d/crossing.scene.js?raw";
-import source from "../../../../../examples/3d/crossing.tsx?raw";
+import crossingScene from "../../../../../examples/3d/crossing.scene.js?raw";
+import crossing from "../../../../../examples/3d/crossing.tsx?raw";
 import { installFreeCodeLibraries } from "../../../src/libraries";
+import litScene from "./lit.scene.js?raw";
+import lit from "./lit.tsx?raw";
 
 const imports = installFreeCodeLibraries();
 
@@ -25,7 +28,12 @@ declare global {
   }
 }
 
-const video = loadModule(source, { imports, files: { "crossing.scene.js": sceneSource } });
+const edits = {
+  crossing: { source: crossing, files: { "crossing.scene.js": crossingScene } },
+  lit: { source: lit, files: { "lit.scene.js": litScene } },
+};
+const chosen = new URLSearchParams(location.search).get("edit") === "lit" ? edits.lit : edits.crossing;
+const video = loadModule(chosen.source, { imports, files: chosen.files });
 const element = video.default({}) as ReactElement;
 const state = resolve(collect(element), { assets: {} });
 const ref = createRef<PlayerRef>();

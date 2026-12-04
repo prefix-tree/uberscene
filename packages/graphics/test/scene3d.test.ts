@@ -3,8 +3,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
+import type { Scene, Stage } from "@uberscene/kit";
 import { collectModule, editStage, gatherLocalFiles, loadModule, resolve, type SceneUse } from "@uberscene/sdk";
 
 import { buildScene, poseScene } from "../src/libraries/scene3d";
@@ -116,5 +118,113 @@ describe("posing a scene", () => {
   it("refuses a build that returns something that is not a three.js object", () => {
     const bad = sceneText.replace("return { table, flat, walker };", "return { table, flat, walker, note: 42 };");
     expect(() => buildScene(use(edit, bad).use)).toThrow(/"note", which is not an Object3D/);
+  });
+});
+
+describe("lights in the stage", () => {
+  const lit = (stage: Stage, build: Scene["build"] = () => ({})): SceneUse => ({
+    scene: { length: 4, stage, build },
+    times: { dawn: 3 },
+    width: 320,
+    height: 180,
+    fps: 30,
+  });
+  const stageOfLights: Stage = {
+    camera: { position: [0, 2, 8], lookAt: [0, 0, 0], fov: 40 },
+    fill: { type: "ambient", color: "#406080", intensity: 0.4 },
+    sun: {
+      type: "directional",
+      position: [5, 10, 3],
+      intensity: [
+        { at: 0, value: 0.2 },
+        { at: "dawn", value: 2.5 },
+      ],
+      color: [
+        { at: 0, value: "#ff0000" },
+        { at: "dawn", value: "#0000ff" },
+      ],
+    },
+    lamp: { type: "point", position: [0, 1, 0], color: "#ffcc88", intensity: 3, distance: 6, decay: 1 },
+    spot: {
+      type: "spot",
+      position: [2, 4, 2],
+      lookAt: [
+        { at: 0, value: [0, 0, 0] },
+        { at: 2, value: [1, 0, -1] },
+      ],
+      angle: [
+        { at: 0, value: 20 },
+        { at: 2, value: 40 },
+      ],
+      penumbra: 0.3,
+      intensity: 4,
+    },
+  };
+
+  it("makes a three.js light of the right kind for each, named by its entry, after build", () => {
+    const built = buildScene(lit(stageOfLights));
+    expect(built.lights.fill).toBeInstanceOf(THREE.AmbientLight);
+    expect(built.lights.sun).toBeInstanceOf(THREE.DirectionalLight);
+    expect(built.lights.lamp).toBeInstanceOf(THREE.PointLight);
+    expect(built.lights.spot).toBeInstanceOf(THREE.SpotLight);
+    for (const name of ["fill", "sun", "lamp", "spot"])
+      expect(built.root.getObjectByName(name)).toBe(built.lights[name]);
+    // A directional or spot light's target is in the scene, so its lookAt moves it.
+    expect((built.lights.spot as THREE.SpotLight).target.parent).toBe(built.root);
+    expect(Object.keys(built.objects)).toEqual([]);
+  });
+
+  it("sets each light's channels at the frame's time: keyed intensity and colour, the spot's target and angle", () => {
+    const u = lit(stageOfLights);
+    const built = buildScene(u);
+    const sun = built.lights.sun as THREE.DirectionalLight;
+    const spot = built.lights.spot as THREE.SpotLight;
+    poseScene(u, built, 0);
+    expect(sun.intensity).toBe(0.2);
+    expect(sun.color.getHexString(THREE.SRGBColorSpace)).toBe("ff0000");
+    expect(spot.target.position.toArray()).toEqual([0, 0, 0]);
+    expect(spot.angle).toBeCloseTo((20 * Math.PI) / 180, 9);
+    poseScene(u, built, 3);
+    expect(sun.intensity).toBe(2.5);
+    expect(sun.color.getHexString(THREE.SRGBColorSpace)).toBe("0000ff");
+    expect(spot.target.position.toArray()).toEqual([1, 0, -1]);
+    expect(spot.angle).toBeCloseTo((40 * Math.PI) / 180, 9);
+    expect(spot.penumbra).toBe(0.3);
+    expect(sun.position.toArray()).toEqual([5, 10, 3]);
+    // Unwritten channels keep their defaults: the sun aims at the origin.
+    expect(sun.target.position.toArray()).toEqual([0, 0, 0]);
+    const lamp = built.lights.lamp as THREE.PointLight;
+    expect([lamp.intensity, lamp.distance, lamp.decay]).toEqual([3, 6, 1]);
+    expect(lamp.color.getHexString(THREE.SRGBColorSpace)).toBe("ffcc88");
+    const fill = built.lights.fill as THREE.AmbientLight;
+    expect([fill.intensity, fill.color.getHexString(THREE.SRGBColorSpace)]).toEqual([0.4, "406080"]);
+  });
+
+  it("is the same light at a time however it was reached", () => {
+    const u = lit(stageOfLights);
+    const jump = buildScene(u);
+    poseScene(u, jump, 1.5);
+    const played = buildScene(u);
+    for (let f = 0; f <= 90; f++) poseScene(u, played, f / 30);
+    poseScene(u, played, 1.5);
+    const read = (b: ReturnType<typeof buildScene>) =>
+      Object.values(b.lights).map((l) => [l.intensity, l.color.getHex(), ...l.position.toArray()]);
+    expect(read(played)).toEqual(read(jump));
+  });
+
+  it("refuses a light named like an object build returned", () => {
+    const u = lit(stageOfLights, ({ THREE: T }) => ({ lamp: new T.Mesh() }));
+    expect(() => buildScene(u)).toThrow(/a light "lamp", and its build returned an object of that name/);
+  });
+
+  it("moves the crossing's sun: warmer and dimmer at the end of the shot", () => {
+    const s = stage();
+    const sun = s.built.lights.sun as THREE.DirectionalLight;
+    s.showScene(0);
+    const early = { i: sun.intensity, c: sun.color.clone() };
+    s.showScene(5);
+    expect(sun.intensity).toBeLessThan(early.i);
+    expect(sun.color.b).toBeLessThan(early.c.b);
+    expect(s.built.lights.fill).toBeInstanceOf(THREE.AmbientLight);
   });
 });
