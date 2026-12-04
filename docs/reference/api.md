@@ -1737,7 +1737,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `ThreeScene` | function | A React Three Fiber canvas on the video's clock. |
 | `ThreeSceneProps` | type |  |
 | `ThreeSetup` | interface | What `setup` gets once, when the scene is created. |
-| `ThreeSetupFn` | type | Return an update function, or `{ update, dispose }`; objects `setup` added to the scene are removed after it. |
+| `ThreeSetupFn` | type |  |
 | `ThreeUpdate` | type |  |
 | `useLayerTime` | function | Seconds since the layer started, as a Motion value. |
 | `useTimeline` | function | A Motion sequence (`[selector or element, keyframes, options]`, with `at` for placement) played on the video's clock. |
@@ -1762,7 +1762,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `ThreeScene` | function | A React Three Fiber canvas on the video's clock. |
 | `ThreeSceneProps` | type |  |
 | `ThreeSetup` | interface | What `setup` gets once, when the scene is created. |
-| `ThreeSetupFn` | type | Return an update function, or `{ update, dispose }`; objects `setup` added to the scene are removed after it. |
+| `ThreeSetupFn` | type |  |
 | `ThreeUpdate` | type |  |
 | `useLayerTime` | function | Seconds since the layer started, as a Motion value. |
 | `useTimeline` | function | A Motion sequence (`[selector or element, keyframes, options]`, with `at` for placement) played on the video's clock. |
@@ -1779,7 +1779,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `ThreeScene` | function | A React Three Fiber canvas on the video's clock. |
 | `ThreeSceneProps` | type |  |
 | `ThreeSetup` | interface | What `setup` gets once, when the scene is created. |
-| `ThreeSetupFn` | type | Return an update function, or `{ update, dispose }`; objects `setup` added to the scene are removed after it. |
+| `ThreeSetupFn` | type |  |
 | `ThreeSetupMedia` | interface | What `setup` gets beyond the scene. |
 | `ThreeUpdate` | type |  |
 

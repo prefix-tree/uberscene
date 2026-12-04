@@ -34,6 +34,10 @@ export interface ThreeSetupMediaArgs {
   readonly asset: (ref: string) => Promise<string>;
   /** Keeps an export from capturing until the promise settles, then draws the scene again. Returns the promise. */
   readonly hold: <T>(loading: Promise<T>) => Promise<T>;
+  /** A glTF model of the manifest (`"asset:capsule.glb"`), read and held: its `scene` is ready to add. */
+  readonly model: (ref: string) => Promise<any>;
+  /** An HDR picture of the manifest as an environment map, read and held: assign it to `scene.environment`. */
+  readonly environment: (ref: string) => Promise<any>;
 }
 // biome-ignore-end lint/suspicious/noExplicitAny: end of the three.js setup types.
 
