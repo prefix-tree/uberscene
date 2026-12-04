@@ -7,6 +7,14 @@
 export const FPS = 30;
 export const SHUTTER = { shutterAngle: 180, samples: 24 } as const;
 
+let samples: number = SHUTTER.samples;
+
+/** The shutter with fewer draws a frame, for a render made to be watched once. `aim` spreads over the same count. */
+export function shutter(draws: number = SHUTTER.samples) {
+  samples = draws;
+  return { shutterAngle: SHUTTER.shutterAngle, samples: draws };
+}
+
 type Vec = readonly [number, number, number];
 
 export interface Shot {
@@ -25,7 +33,7 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 function drawOf(time: number): number {
   const frames = time * FPS;
   const into = Math.max(0, frames - Math.floor(frames + 1e-6));
-  return Math.round((into / (SHUTTER.shutterAngle / 360)) * SHUTTER.samples) % SHUTTER.samples;
+  return Math.round((into / (SHUTTER.shutterAngle / 360)) * samples) % samples;
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: three.js objects are untyped in a film file.
@@ -42,7 +50,7 @@ export function aim(camera: any, THREE: any, shot: Shot, time: number): void {
   camera.updateMatrixWorld();
   const draw = drawOf(time);
   // A sunflower of points over the disc, turned a little each frame so the pattern never stands still.
-  const radius = shot.aperture * Math.sqrt((draw + 0.5) / SHUTTER.samples);
+  const radius = shot.aperture * Math.sqrt((draw + 0.5) / samples);
   const angle = draw * GOLDEN + Math.floor(time * FPS + 1e-6) * 1.7;
   const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
   const above = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
