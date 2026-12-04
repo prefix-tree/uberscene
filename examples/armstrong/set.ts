@@ -37,6 +37,10 @@ export const PRINTS = {
 export const MODEL = { x: 0.2, z: -0.1, height: 0.23, tall: 0.2 } as const;
 
 const PAPER = "#ebe5d6";
+/** How strongly the studio's map lights the desk. */
+const STUDIO = 0.12;
+/** The lamp's and the red light's strength at the desk. */
+export const LIGHT = { key: 34, rim: 2.2, fill: 0.18 } as const;
 
 /** A photograph as a paper print: a white border, the picture toned, a faint paper tooth. */
 async function printPicture({ asset }: Setup, THREE: Three, print: Print): Promise<Three> {
@@ -221,8 +225,14 @@ async function capsule({ model }: Setup, THREE: Three): Promise<{ stand: Three; 
 }
 
 export interface Room {
-  /** The capsule model, to turn. */
-  readonly craft: Promise<Three>;
+  /** The lamp over the desk, the red light behind the model, the cold fill; set their `intensity`. */
+  readonly key: Three;
+  readonly rim: Three;
+  readonly fill: Three;
+  /** How strongly the studio's map lights the scene; 1 is the desk's own level. */
+  readonly studio: (level: number) => void;
+  /** The model's stand and the capsule on it, once read; the capsule can be taken off (`scene.attach`). */
+  readonly model: Promise<{ stand: Three; craft: Three }>;
   /** Sets the lights for this moment and aims the lens. */
   readonly frame: (shot: Shot, time: number) => void;
 }
@@ -238,13 +248,13 @@ export function room(setup: Setup): Room {
 
   void environment("asset:studio.hdr").then((map) => {
     scene.environment = map;
-    scene.environmentIntensity = 0.12;
   });
+  scene.environmentIntensity = STUDIO;
 
   // The lamp: one warm, soft key from up and to the left, the only light that throws shadows.
-  const key = new THREE.SpotLight("#ffdcb0", 34, 0, 0.4, 1, 2);
+  const key = new THREE.SpotLight("#ffdcb0", LIGHT.key, 0, 0.5, 1, 2);
   key.position.set(-0.75, 1.15, 0.5);
-  key.target.position.set(0.08, 0, 0.08);
+  key.target.position.set(0.1, 0, 0.02);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.near = 0.4;
@@ -253,10 +263,10 @@ export function room(setup: Setup): Room {
   key.shadow.normalBias = 0.002;
   key.shadow.radius = 5;
   // A red edge on the model from behind, as a darkroom's safelight would give.
-  const rim = new THREE.PointLight("#ff2a1a", 2.2, 1.6, 2);
+  const rim = new THREE.PointLight("#ff2a1a", LIGHT.rim, 1.6, 2);
   rim.position.set(MODEL.x + 0.25, MODEL.height + 0.1, MODEL.z - 0.35);
   // A cold breath from the right, so the shadow side is never dead black.
-  const fill = new THREE.DirectionalLight("#7f9cc8", 0.18);
+  const fill = new THREE.DirectionalLight("#7f9cc8", LIGHT.fill);
   fill.position.set(1.5, 0.8, 1);
   scene.add(key, key.target, rim, fill);
 
@@ -273,7 +283,13 @@ export function room(setup: Setup): Room {
   void made.then(({ stand }) => scene.add(stand));
 
   return {
-    craft: made.then(({ craft }) => craft),
+    key,
+    rim,
+    fill,
+    studio: (level) => {
+      scene.environmentIntensity = STUDIO * level;
+    },
+    model: made,
     frame: (shot, time) => {
       // The canvas can be configured again after setup; say it on every draw.
       renderer.shadowMap.enabled = true;
