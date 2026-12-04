@@ -155,6 +155,28 @@ describe("ClipDecoder", () => {
     expect(fresh!.timestamp).toBeCloseTo(0.5);
   });
 
+  it("lets a slow reseek land while playback runs on behind, instead of restarting it every tick", async () => {
+    const { source, d, p } = decoder("c1");
+    const start = p.range.start.toSeconds();
+    await d.prime(start);
+    await flush();
+    // Every seek from here takes longer than a frame: it answers only when released.
+    const pending: (() => void)[] = [];
+    const frameAt = source.frameAt.bind(source);
+    source.frameAt = (t: number) => {
+      source.frameAtCalls.push(t);
+      return new Promise((ok) => pending.push(() => void frameAt(t).then(ok)));
+    };
+    const calls = source.frameAtCalls.length;
+    // The head is now well past the queue: each tick at 30 fps finds the decoder behind.
+    for (let i = 0; i < 10; i++) await d.frameFor(start + 2 + i / 30, false);
+    expect(source.frameAtCalls.length - calls).toBe(1);
+    for (const release of pending.splice(0)) release();
+    await flush();
+    const f = await d.frameFor(start + 2 + 10 / 30, false);
+    expect(f!.timestamp).toBeGreaterThanOrEqual(2);
+  });
+
   it("fetches the exact frame when waiting after a jump back", async () => {
     const { d, p } = decoder("c1");
     await d.prime(p.range.start.toSeconds() + 2);

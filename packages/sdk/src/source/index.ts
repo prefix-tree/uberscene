@@ -555,16 +555,15 @@ function enclosingElementId(path: { parentPath: unknown }): string | null {
       continue;
     }
     if (t.isJSXElement(p.node)) {
-      const attrs = p.node.openingElement.attributes;
-      for (const attr of attrs) {
+      // The composition is filed as "composition" whatever id it is written with, so its children point there.
+      if (jsxName(p.node.openingElement.name) === "Composition") return "composition";
+      for (const attr of p.node.openingElement.attributes) {
         if (t.isJSXAttribute(attr) && t.isJSXIdentifier(attr.name) && attr.name.name === "id") {
-          if (t.isStringLiteral(attr.value)) return attr.value.value;
-          if (t.isJSXExpressionContainer(attr.value) && t.isStringLiteral(attr.value.expression))
-            return attr.value.expression.value;
+          const value = t.isJSXExpressionContainer(attr.value) ? attr.value.expression : attr.value;
+          const id = literalOf(value as t.Node | null | undefined);
+          return id.ok && typeof id.value === "string" ? id.value : null;
         }
       }
-      const name = jsxName(p.node.openingElement.name);
-      if (name === "Composition") return "composition";
       return null;
     }
     p = p.parentPath as typeof p;

@@ -57,6 +57,8 @@ export class ClipDecoder {
   private readonly freezes = new Map<string, Promise<Frame | null>>();
   private disposed = false;
   private primed: Promise<void> | null = null;
+  /** The prime still fetching its first frame, and the source time it is for; one is never cancelled for a near time. */
+  private priming: { st: number; generation: number; run: Promise<void> } | null = null;
 
   private _placement: Placement;
   private _children: readonly Placement[];
@@ -182,19 +184,19 @@ export class ClipDecoder {
       st + PICK_EPS < this.current.timestamp &&
       !this.queue.some((f) => f.timestamp <= st + PICK_EPS);
     if (this.gen === null && this.queue.length === 0 && this.current === null) {
+      const run = this.primeNear(st);
       if (wait) {
-        await this.primeAtSource(st);
+        await run;
         return this.current;
       }
-      void this.primeAtSource(st);
       return null;
     }
     if (behind || before) {
+      const run = this.primeNear(st);
       if (wait) {
-        await this.primeAtSource(st);
+        await run;
         return this.current;
       }
-      void this.primeAtSource(st);
       return this.current;
     }
     if (!wait) {
@@ -237,10 +239,21 @@ export class ClipDecoder {
     return best;
   }
 
+  /**
+   * A prime at `st`, or the one still fetching for a time within `BEHIND_RESEEK_S` of it. Restarting it on every tick
+   * as playback runs on would cancel each seek before it lands whenever one seek takes longer than a frame.
+   */
+  private primeNear(st: number): Promise<void> {
+    const pending = this.priming;
+    if (pending && pending.generation === this.generation && Math.abs(st - pending.st) <= BEHIND_RESEEK_S)
+      return pending.run;
+    return this.primeAtSource(st);
+  }
+
   private primeAtSource(st: number): Promise<void> {
     this.cancelStream();
     const gen = this.generation;
-    return this.setPrimed(
+    const run = this.setPrimed(
       this.source.frameAt(st).then((frame) => {
         if (gen !== this.generation || this.disposed) {
           frame?.close();
@@ -250,6 +263,13 @@ export class ClipDecoder {
         this.startStream(st);
       }),
     );
+    const priming = { st, generation: gen, run };
+    this.priming = priming;
+    const settle = () => {
+      if (this.priming === priming) this.priming = null;
+    };
+    run.then(settle, settle);
+    return run;
   }
 
   /**

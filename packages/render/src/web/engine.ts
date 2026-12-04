@@ -24,6 +24,12 @@ import { type PageServer, servePage } from "./server";
 const PLAYER_WARNING = "[uberscene] ";
 /** Bytes read from the page per call: base64 over the DevTools protocol, so kept well under its message limit. */
 const READ_CHUNK = 4 * 1024 * 1024;
+/** How often a page doing work is asked whether it still answers. */
+const PROBE_EVERY_MS = 2000;
+/** How long the paint-fallback count may take at shutdown before the browser is closed without it. */
+const SHUTDOWN_ASK_MS = 2000;
+/** How long closing the browser may take before it is left to die with the process. */
+const CLOSE_MS = 5000;
 export const FLAGS = [
   // HTML-in-Canvas: the export captures the page's DOM, WebGL and canvases with drawElementImage.
   "--enable-features=CanvasDrawElement",
@@ -91,6 +97,8 @@ export class BrowserEngine {
     private readonly server: PageServer,
     readonly composition: PageApi["composition"],
     private readonly warn: ((message: string) => void) | undefined,
+    /** How long a page may go without answering (its main thread held by the file's code) before it is killed. */
+    private readonly stallMs: number,
   ) {
     this.idle = [...pages];
   }
@@ -107,6 +115,7 @@ export class BrowserEngine {
       ...(options.log ? { log: options.log } : {}),
     });
     const codecs = options.codecs ?? BROWSER_CODECS;
+    const frameTimeout = (options.frameTimeout ?? 60) * 1000;
     const native = usesNative(codecs) ? { binary: await ensureCodecBinary(options.log), modes: codecs } : undefined;
     const server = await servePage(
       {
@@ -115,7 +124,7 @@ export class BrowserEngine {
         props: options.props ?? {},
         manifest: options.manifest,
         startedAt: Date.now(),
-        frameTimeout: (options.frameTimeout ?? 60) * 1000,
+        frameTimeout,
         ...(options.disabled?.length ? { disabled: options.disabled } : {}),
         ...(codecs.decode === "native" ? { decoder: "native" as const } : {}),
       },
@@ -138,7 +147,7 @@ export class BrowserEngine {
       for (let i = 0; i < tabs; i++)
         pages.push(await openPage(browser, server.url, i === 0 ? options.warn : undefined));
       const composition = await (pages[0] as Page).evaluate<PageApi["composition"]>("window.__uberscene.composition");
-      return new BrowserEngine(browser, pages, server, composition, options.warn);
+      return new BrowserEngine(browser, pages, server, composition, options.warn, frameTimeout);
     } catch (error) {
       await browser?.close();
       await server.close();
@@ -225,7 +234,13 @@ export class BrowserEngine {
   /** Asset errors the pages' players have reported so far, with the resolver's reason for media it could not serve. */
   async errors(): Promise<readonly string[]> {
     const all = await Promise.all(
-      this.pages.map((p) => p.evaluate<readonly string[]>("[...window.__uberscene.errors]")),
+      // A page killed for not answering has nothing more to say, and must not hide why it was killed.
+      this.pages.map((p) =>
+        within(p.evaluate<readonly string[]>("[...window.__uberscene.errors]"), SHUTDOWN_ASK_MS).then(
+          (e) => e ?? [],
+          () => [],
+        ),
+      ),
     );
     return [...new Set([...this.server.mediaErrors, ...all.flat()])];
   }
@@ -240,31 +255,100 @@ export class BrowserEngine {
 
   private async shutDown(): Promise<void> {
     // Said once, here, so every command that drew frames reports it.
+    // A page held by the file's code never answers; the count is not worth waiting on it for.
     const counts = await Promise.all(
-      this.pages.map((p) => p.evaluate<number>("window.__uberscene.paintFallbacks").catch(() => 0)),
+      this.pages.map((p) =>
+        within(p.evaluate<number>("window.__uberscene.paintFallbacks"), SHUTDOWN_ASK_MS).then(
+          (n) => n ?? 0,
+          () => 0,
+        ),
+      ),
     );
     const fallbacks = counts.reduce((a, b) => a + b, 0);
     if (fallbacks > 0)
       this.warn?.(
         `${fallbacks} frame${fallbacks === 1 ? " was" : "s were"} captured without the browser confirming the paint, and may show the frame before`,
       );
-    await this.browser.close().catch(() => undefined);
+    await within(this.browser.close(), CLOSE_MS).catch(() => undefined);
     await this.server.close();
   }
 
   /** Runs `work` on a free page, waiting for one when all are busy. */
   private async on<T>(work: (page: Page) => Promise<T>): Promise<T> {
     const page = this.idle.pop() ?? (await new Promise<Page>((ok) => this.waiting.push(ok)));
+    const watch = this.watch(page);
     try {
-      return await work(page);
+      return await Promise.race([work(page), watch.stalled]);
     } catch (error) {
+      if (error instanceof PageStalled) {
+        // The page's own frame timeout runs on the same thread, so it cannot fire: close Chrome from here, or the
+        // command waits forever.
+        await within(this.browser.close(), CLOSE_MS).catch(() => undefined);
+        throw error;
+      }
       throw pageError(error, this.server.mediaErrors);
     } finally {
+      watch.stop();
       const next = this.waiting.shift();
       if (next) next(page);
       else this.idle.push(page);
     }
   }
+
+  /**
+   * Asks `page` every `PROBE_EVERY_MS` for a trivial value. Work in the page that waits (a frame, a fetch) leaves its
+   * thread free and the probe is answered; code that never yields holds it, and `stalled` rejects once a probe has
+   * gone `stallMs` unanswered.
+   */
+  private watch(page: Page): { stalled: Promise<never>; stop: () => void } {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let fail: (error: Error) => void = () => undefined;
+    const stalled = new Promise<never>((_, reject) => {
+      fail = reject;
+    });
+    stalled.catch(() => undefined);
+    const probe = (): void => {
+      if (stopped) return;
+      timer = setTimeout(() => {
+        if (!stopped) fail(new PageStalled(this.stallMs));
+      }, this.stallMs);
+      // A rejection (the page closed, crashed) is the work's own error to report, not a stall.
+      const answered = (): void => {
+        if (stopped) return;
+        clearTimeout(timer);
+        timer = setTimeout(probe, PROBE_EVERY_MS);
+      };
+      page.evaluate<number>("0").then(answered, answered);
+    };
+    timer = setTimeout(probe, PROBE_EVERY_MS);
+    return {
+      stalled,
+      stop: () => {
+        stopped = true;
+        clearTimeout(timer);
+      },
+    };
+  }
+}
+
+/** A page whose main thread stopped answering: code in the file that never yields, such as `for (;;) {}`. */
+export class PageStalled extends Error {
+  constructor(ms: number) {
+    super(
+      `the export page stopped answering for ${ms / 1000} s: the file's code is stuck (an endless loop?) and the export was stopped`,
+    );
+    this.name = "PageStalled";
+  }
+}
+
+/** `promise`'s value, or undefined once `ms` have passed; the timer is cleared either way. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((ok) => {
+    timer = setTimeout(() => ok(undefined), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 /**

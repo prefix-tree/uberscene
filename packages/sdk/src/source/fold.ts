@@ -733,13 +733,19 @@ function keyedObject(text: string, site: PropSite, value: Readonly<Record<string
   const entries = site.entries ?? [];
   const [start, end] = site.valueRange as Range;
   const edits: { range: Range; text: string }[] = [];
+  const removed = (entry: PropEntry) =>
+    !entry.isExpression && (!(entry.key in value) || value[entry.key] === undefined);
   entries.forEach((entry, i) => {
     if (entry.isExpression) return;
-    if (!(entry.key in value) || value[entry.key] === undefined) {
-      // With the comma between it and the key before; the first key goes up to the next (one key is always kept,
-      // an expression).
+    if (removed(entry)) {
+      // A run of removed keys goes as one edit, so no two edits overlap. With the comma between it and the key before;
+      // a run from the first key goes up to the key after it (one key is always kept, an expression).
+      if (i > 0 && removed(entries[i - 1] as PropEntry)) return;
+      let last = i;
+      while (last + 1 < entries.length && removed(entries[last + 1] as PropEntry)) last += 1;
+      const lastEntry = entries[last] as PropEntry;
       const from = i > 0 ? (entries[i - 1] as PropEntry).range[1] : start + 1;
-      const to = i > 0 ? entry.range[1] : (entries[i + 1]?.range[0] ?? entry.range[1]);
+      const to = i > 0 ? lastEntry.range[1] : (entries[last + 1]?.range[0] ?? lastEntry.range[1]);
       edits.push({ range: [from, to], text: i > 0 ? "" : " " });
       return;
     }
