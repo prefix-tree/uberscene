@@ -1,7 +1,7 @@
 // A clip may play a 3D scene module instead of a file: `<Clip src={crossing} />`. The resolver gives each such clip
 // an asset of its own in the state's manifest, so trims, speed, holds, transitions and the player's decoders treat it
 // as footage, and hands the player the scene with its named times in scene seconds.
-import { isScene, type Scene, stageTimeNames } from "@uberscene/kit";
+import { isScene, lightProblems, type Scene, stageTimeNames } from "@uberscene/kit";
 
 import type { AssetEntry, AssetManifest } from "../../manifest/types";
 import type { ResolveError } from "../../resolve/errors";
@@ -105,6 +105,13 @@ export function placeScene(
         prop: "times",
         message: `the scene's keys use the time "${name}"; hand it in: times={{ ${name}: "marker:${name}" }}`,
       });
+  for (const p of lightProblems(scene.stage))
+    errors.push({
+      code: "SCHEMA",
+      id: clip.id,
+      prop: "src",
+      message: `the scene's light "${p.light}": ${p.message}`,
+    });
   const base = manifest.assets[sceneAssetId(clip.id)];
   const key = Object.entries(times)
     .sort(([a], [b]) => a.localeCompare(b))
