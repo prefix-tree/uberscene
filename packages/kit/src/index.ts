@@ -4,7 +4,7 @@
 export * from "./components/index";
 export * from "./diagram/index";
 export { builtInShader } from "./effects/registry";
-export type { ThreeFrameArgs, ThreeSetupArgs, ThreeSetupFunction } from "./elements/layer/schema";
+export type { ThreeFrameArgs, ThreeSetupArgs, ThreeSetupFunction, ThreeSetupMediaArgs } from "./elements/layer/schema";
 export { Mark, type MarkProps } from "./elements/title/mark";
 export {
   type Extrapolate,
@@ -69,6 +69,7 @@ export {
   stageValueAt,
 } from "./jsx/scene3d";
 export { type EffectRef, effect, type TransitionRef, transition } from "./jsx/shaders";
+export { type AssetResolver, useAssetResolver, useAssetUrl } from "./jsx/use-asset";
 export * from "./jsx/use-seekable";
 export { type LayerClock, useLayer, useT } from "./jsx/use-t";
 export { THEME_NAMES, THEMES, type ThemeName } from "./theme/builtins";
