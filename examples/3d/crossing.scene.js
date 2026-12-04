@@ -29,6 +29,22 @@ export const stage = {
     stride: 1.4,
     swing: 28,
   },
+  // The lights are stage data too: the engine makes them, and keys move them like anything else. A soft fill lifts
+  // the shadows; the sun is late-afternoon light that warms and sinks as the camera slides.
+  fill: { type: "ambient", color: "#f2efe8", intensity: 0.8 },
+  sun: {
+    type: "directional",
+    position: [3, 5, 4],
+    lookAt: [0, 1, 0],
+    intensity: [
+      { at: 0, value: 2.4, easing: "easeInOut" },
+      { at: 5, value: 1.1 },
+    ],
+    color: [
+      { at: 0, value: "#ffffff" },
+      { at: 5, value: "#ffb27a" },
+    ],
+  },
 };
 
 export function build({ THREE, scene }) {
@@ -40,10 +56,6 @@ export function build({ THREE, scene }) {
   };
 
   scene.background = new THREE.Color(0x1d1b18);
-  scene.add(new THREE.HemisphereLight(0xf2efe8, 0x3a3631, 1.4));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(3, 5, 4);
-  scene.add(sun);
   scene.add(box(14, 0.02, 10, mat(0x8d877c), 0, -0.01, -1));
   scene.add(box(14, 4, 0.1, mat(0xb9b2a6), 0, 2, -3));
 

@@ -416,7 +416,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit`
 
-113 exports.
+119 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -464,6 +464,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `holdLayerFrame` | function | Hold the frame until the returned release is called (once; later calls do nothing). |
 | `interpolate` | function | Maps `input` from `inputRange` onto `outputRange`, piecewise. |
 | `InterpolateOptions` | interface |  |
+| `isLightEntry` | function | Whether a stage entry is a light. |
 | `isScene` | function | Whether a value is a scene module. |
 | `Key` | interface | One key of a value that changes over time. |
 | `knob` | const | Schema helpers for values that are strings to zod but want their own control. |
@@ -475,6 +476,11 @@ Every name each entry exports, read from the code. The sections above explain th
 | `Layer` | const | The `<Layer>` element ([reference](/reference/elements/layer)). |
 | `LayerClock` | interface | Time inside a `<Layer>`. |
 | `lensFov` | function | The vertical field of view, in degrees, of a lens of `focal` millimetres on a full-frame sensor (24 mm tall). |
+| `LIGHT_SCHEMAS` | const | The channels of each kind of light. |
+| `LIGHT_TYPES` | const | The kinds of light a stage entry may be. |
+| `LightProblem` | interface | What is wrong with one of a stage's lights. |
+| `lightProblems` | function | What is wrong with the stage's lights, each said with its fix. |
+| `LightType` | type | A kind of light a stage entry may be. |
 | `LowerThird` | function | A name and a role in the lower third of the frame. |
 | `Mark` | function | `<Mark>`. |
 | `Marker` | const | The `<Marker>` element ([reference](/reference/elements/marker)). |

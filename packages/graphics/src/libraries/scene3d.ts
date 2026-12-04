@@ -3,7 +3,8 @@
 // back and jumping give the same picture.
 import * as THREE from "three";
 
-import { lensFov, type Scene, stageAt } from "@uberscene/kit";
+import { isLightEntry, LIGHT_TYPES, type LightType, lensFov, type Scene, stageAt } from "@uberscene/kit";
+import { parseColor } from "@uberscene/kit/schema";
 
 type Vec3 = readonly [number, number, number];
 
@@ -16,11 +17,12 @@ export interface SceneUse {
   readonly fps: number;
 }
 
-/** What `build` made: the named objects and the camera. */
+/** What `build` made: the named objects and the camera; and the lights the stage names, which the engine made. */
 export interface BuiltScene {
   readonly root: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly objects: Readonly<Record<string, THREE.Object3D>>;
+  readonly lights: Readonly<Record<string, THREE.Light>>;
 }
 
 const DEG = Math.PI / 180;
@@ -33,12 +35,75 @@ export function buildScene(use: SceneUse): BuiltScene {
   for (const [name, object] of Object.entries(objects ?? {}))
     if (!(object instanceof THREE.Object3D))
       throw new Error(`the scene's build returned "${name}", which is not an Object3D`);
-  return { root, camera, objects: objects as Record<string, THREE.Object3D> };
+  const lights = makeLights(use.scene, root, objects ?? {});
+  return { root, camera, objects: objects as Record<string, THREE.Object3D>, lights };
 }
 
 /**
- * Puts a built scene at scene time `t`: each staged object and the camera where `stage` has them, then what the
- * module computes (`sample`). A channel the stage does not write keeps what `build` gave it, which nothing changes
+ * A three.js light for each light in the stage, named by its entry and added to the scene; a directional or spot
+ * light's target goes in too, so `lookAt` can move it. Its channels are set by `poseScene`.
+ */
+function makeLights(scene: Scene, root: THREE.Scene, objects: Readonly<Record<string, unknown>>) {
+  const lights: Record<string, THREE.Light> = {};
+  for (const [name, entry] of Object.entries(scene.stage)) {
+    if (name === "camera" || !isLightEntry(entry)) continue;
+    const type = entry.type;
+    if (!(LIGHT_TYPES as readonly unknown[]).includes(type)) continue;
+    if (name in objects)
+      throw new Error(
+        `the scene's stage has a light "${name}", and its build returned an object of that name; rename one of them`,
+      );
+    const light = lightOf(type as LightType);
+    light.name = name;
+    root.add(light);
+    if (light instanceof THREE.DirectionalLight || light instanceof THREE.SpotLight) {
+      light.target.name = `${name}.target`;
+      root.add(light.target);
+    }
+    lights[name] = light;
+  }
+  return lights;
+}
+
+function lightOf(type: LightType): THREE.Light {
+  switch (type) {
+    case "ambient":
+      return new THREE.AmbientLight(0xffffff, 1);
+    case "directional":
+      return new THREE.DirectionalLight(0xffffff, 1);
+    case "point":
+      return new THREE.PointLight(0xffffff, 1);
+    case "spot":
+      return new THREE.SpotLight(0xffffff, 1);
+  }
+}
+
+/** Sets a light's channels at this moment; one the stage does not write keeps its default. */
+function poseLight(light: THREE.Light, channels: Readonly<Record<string, unknown>>): void {
+  const { color, intensity, position, lookAt, distance, decay, angle, penumbra, visible } = channels;
+  const rgba = typeof color === "string" ? parseColor(color) : null;
+  if (rgba) light.color.setRGB(rgba.r, rgba.g, rgba.b, THREE.SRGBColorSpace);
+  if (typeof intensity === "number") light.intensity = intensity;
+  if (typeof visible === "boolean") light.visible = visible;
+  if (Array.isArray(position) && !(light instanceof THREE.AmbientLight))
+    light.position.set(...(position as unknown as Vec3));
+  if (light instanceof THREE.DirectionalLight || light instanceof THREE.SpotLight) {
+    if (Array.isArray(lookAt)) light.target.position.set(...(lookAt as unknown as Vec3));
+    else light.target.position.set(0, 0, 0);
+  }
+  if (light instanceof THREE.PointLight || light instanceof THREE.SpotLight) {
+    if (typeof distance === "number") light.distance = distance;
+    if (typeof decay === "number") light.decay = decay;
+  }
+  if (light instanceof THREE.SpotLight) {
+    if (typeof angle === "number") light.angle = angle * DEG;
+    if (typeof penumbra === "number") light.penumbra = penumbra;
+  }
+}
+
+/**
+ * Puts a built scene at scene time `t`: each staged object, the camera and the lights where `stage` has them, then
+ * what the module computes (`sample`). A channel the stage does not write keeps what `build` gave it, which nothing changes
  * after, so every visit to `t` sets the same transforms.
  */
 export function poseScene(use: SceneUse, built: BuiltScene, t: number): void {
@@ -65,6 +130,7 @@ export function poseScene(use: SceneUse, built: BuiltScene, t: number): void {
   }
   if (Array.isArray(cam.position)) built.camera.position.set(...(cam.position as unknown as Vec3));
   if (Array.isArray(cam.lookAt)) built.camera.lookAt(...(cam.lookAt as unknown as Vec3));
+  for (const [name, light] of Object.entries(built.lights)) poseLight(light, stage[name] ?? {});
   use.scene.sample?.(t, { THREE, camera: built.camera, objects: built.objects, stage, times: use.times });
   built.camera.updateMatrixWorld(true);
   built.root.updateMatrixWorld(true);

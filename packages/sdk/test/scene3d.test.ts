@@ -64,6 +64,27 @@ describe("a clip that plays a 3D scene", () => {
     expect(unknown.errors.map((e) => e.message).join()).toContain('no <Marker id="beat">');
   });
 
+  it("says what is wrong with a light in the stage, on the clip, naming the light and the fix", () => {
+    const broken = scene
+      .replace('type: "ambient", color: "#f2efe8"', 'type: "hemisphere", color: "#f2efe8"')
+      .replace("lookAt: [0, 1, 0],", "lookAt: [0, 1, 0],\n    angle: 30,\n    distance: -1,");
+    const errors = load(edit, broken).errors.filter((e) => e.prop === "src");
+    expect(errors.every((e) => e.id === "crossing-shot" && e.code === "SCHEMA")).toBe(true);
+    expect(errors.map((e) => e.message)).toEqual([
+      'the scene\'s light "fill": no light type "hemisphere"; use one of "ambient", "directional", "point", "spot"',
+      'the scene\'s light "sun": a directional light has no "angle"; it takes color, intensity, visible, position, lookAt',
+      'the scene\'s light "sun": a directional light has no "distance"; it takes color, intensity, visible, position, lookAt',
+    ]);
+    const shape = load(edit, scene.replace('value: "#ffb27a"', "value: 7")).errors;
+    expect(shape.map((e) => e.message)).toEqual([
+      'the scene\'s light "sun": sun.color is a colour as CSS writes it ("#ffcc88"), or keys of one',
+    ]);
+    const keyed = load(edit, scene.replace('type: "ambient"', 'type: [{ at: 0, value: "ambient" }]')).errors;
+    expect(keyed.map((e) => e.message).join()).toContain("a light's type is constant");
+    const camera = load(edit, scene.replace("lens: 38,", 'lens: 38,\n    type: "spot",')).errors;
+    expect(camera.map((e) => e.message).join()).toContain('"camera" is the camera, not a light');
+  });
+
   it("refuses a value that is not a scene module", () => {
     const state = load(edit.replace("src={crossing}", "src={{ length: 5 }}"));
     expect(state.errors.some((e) => e.id === "crossing-shot")).toBe(true);
@@ -149,6 +170,49 @@ describe("what the viewport writes to the scene file", () => {
     expect(() => editStage(scene, { kind: "set", path: "walker.position", value: [0, 0, 0] })).toThrow(/has keys/);
     const coded = scene.replace("table: { position: [0, 0, 0.6] }", "table: { position: spot() }");
     expect(() => editStage(coded, { kind: "key", path: "table.position", at: 1, value: [0, 0, 0] })).toThrow(/is code/);
+  });
+
+  it("edits a light's channels like any other: set, key, move and remove a key", () => {
+    const keyed = editStage(scene, { kind: "key", path: "sun.intensity", at: 2.5, value: 1.8 });
+    expect((stageOf(keyed).sun as { intensity: unknown }).intensity).toEqual([
+      { at: 0, value: 2.4, easing: "easeInOut" },
+      { at: 2.5, value: 1.8 },
+      { at: 5, value: 1.1 },
+    ]);
+    const warmer = editStage(scene, { kind: "key", path: "sun.color", at: 5, value: "#ff9a50" });
+    expect(diff(scene, warmer)).toEqual(['- { at: 5, value: "#ffb27a" },', '+ { at: 5, value: "#ff9a50" },']);
+    const later = editStage(scene, { kind: "moveKey", path: "sun.color", at: 5, to: 4 });
+    expect((stageOf(later).sun as { color: unknown }).color).toEqual([
+      { at: 0, value: "#ffffff" },
+      { at: 4, value: "#ffb27a" },
+    ]);
+    const fewer = editStage(scene, { kind: "removeKey", path: "sun.intensity", at: 0 });
+    expect((stageOf(fewer).sun as { intensity: unknown }).intensity).toEqual([{ at: 5, value: 1.1 }]);
+    const aimed = editStage(scene, { kind: "set", path: "sun.lookAt", value: [0.5, 1, 0] });
+    expect(diff(scene, aimed)).toEqual(["- lookAt: [0, 1, 0],", "+ lookAt: [0.5, 1, 0],"]);
+    const dimmer = editStage(scene, { kind: "set", path: "fill.intensity", value: 0.5 });
+    expect(stageOf(dimmer).fill).toEqual({ type: "ambient", color: "#f2efe8", intensity: 0.5 });
+    expect(load(edit, keyed).errors).toEqual([]);
+  });
+
+  it("adds a light: its type first, then its channels", () => {
+    let next = editStage(scene, { kind: "set", path: "lamp.type", value: "spot" });
+    next = editStage(next, { kind: "set", path: "lamp.position", value: [2, 4, 2] });
+    next = editStage(next, { kind: "key", path: "lamp.angle", at: 1, value: 25 });
+    expect(stageOf(next).lamp).toEqual({
+      type: "spot",
+      position: [2, 4, 2],
+      angle: [{ at: 1, value: 25 }],
+    });
+    expect(Object.keys(stageOf(next).lamp as object)[0]).toBe("type");
+    expect(load(edit, next).errors).toEqual([]);
+  });
+
+  it("refuses to write a light's channel that is code", () => {
+    const coded = scene.replace("lookAt: [0, 1, 0],", "lookAt: aim(),");
+    expect(() => editStage(coded, { kind: "key", path: "sun.lookAt", at: 1, value: [0, 0, 0] })).toThrow(/is code/);
+    const tinted = scene.replace("color: [", "color: dusk ?? [");
+    expect(() => editStage(tinted, { kind: "key", path: "sun.color", at: 5, value: "#fff" })).toThrow(/is code/);
   });
 
   it("leaves the scene loadable, and the edit resolves with the new stage", () => {
