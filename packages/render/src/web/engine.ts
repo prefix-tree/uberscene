@@ -333,7 +333,7 @@ export class BrowserEngine {
 }
 
 /** A page whose main thread stopped answering: code in the file that never yields, such as `for (;;) {}`. */
-export class PageStalled extends Error {
+class PageStalled extends Error {
   constructor(ms: number) {
     super(
       `the export page stopped answering for ${ms / 1000} s: the file's code is stuck (an endless loop?) and the export was stopped`,
