@@ -56,6 +56,17 @@ import * as crossing from "./crossing.scene.js";
    keyed camera props on `<Three>`, the `shot/set` action and the shot paths in the key actions. None was released.
    `<Three>` is free code over the video again, as before 0037.
 
+## Note, 4 December 2026: lights are stage data
+
+As 0037 foresaw, lights now sit in the stage as data rather than in `build`. An entry with a `type` of `ambient`,
+`directional`, `point` or `spot` is a light the engine makes after `build`, names by the entry and sets on every frame
+beside the camera. Its channels (`color`, `intensity`, `position`, `lookAt`, `distance`, `decay`, `angle` in degrees,
+`penumbra`, `visible`) are constants or keys like any other, a `color` key blending through OKLab, and `editStage`
+writes them as it writes the rest. The resolver reports an unknown type, a channel the type does not take, a value of
+the wrong shape, a keyed `type` and a light named `camera` on the clip; a light named like an object `build` returned
+is an error when the scene is built. The crossing example's sun and fill moved into its stage. Hemisphere and
+rect-area lights, and shadow settings, are later additions.
+
 ## Alternatives set aside
 
 - **Keep 0037's shape.** The staging diff stays in the video file, which was its one advantage. Every other part of

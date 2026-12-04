@@ -361,6 +361,26 @@ import * as crossing from "./crossing.scene.js";
   `visible`, each a constant or keys. `camera` takes `position`, `lookAt`, and `fov` in degrees or `lens` in
   millimetres on a full-frame sensor. Any other value on an object (a stride, a colour) is the scene's own, read by
   its code.
+- **Lights.** An entry with a `type` is a light the engine makes, so a light moves and keys like anything else:
+
+  ```js
+  export const stage = {
+    fill: { type: "ambient", color: "#406080", intensity: 0.4 },
+    sun: {
+      type: "directional", position: [5, 10, 3], lookAt: [0, 0, 0],
+      intensity: [{ at: 0, value: 0.2 }, { at: "dawn", value: 2.5, easing: "easeOut" }],
+    },
+    lamp: { type: "point", position: [0, 1, 0], color: "#ffcc88", intensity: 3, distance: 6 },
+    spot: { type: "spot", position: [2, 4, 2], lookAt: [0, 0, 0], angle: 25, penumbra: 0.3, intensity: 4 },
+  };
+  ```
+
+  The types are `ambient`, `directional`, `point` and `spot`, and `type` is a constant. Every light takes `color`
+  (keys blend as colours), `intensity` and `visible`; all but ambient take `position`; directional and spot take
+  `lookAt`, the point they shine toward; point and spot take `distance` and `decay`; spot takes `angle` in degrees and
+  `penumbra` from 0 to 1. A light is white, of intensity 1, aimed at the origin unless the stage says otherwise. A
+  channel a type does not take, a value of the wrong shape, an unknown type or a light named `camera` is an error on
+  the clip, and `build` must not return an object with a light's name.
 - **Named times.** A key's `at` may be a name. The clip hands the moment in with `times`, as seconds of the video or
   `"marker:ID"`, so the walker comes out on the beat wherever the clip or the marker moves. A name the clip does not
   hand in is an error.
