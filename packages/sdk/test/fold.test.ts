@@ -480,3 +480,67 @@ export default function Video() {
     expect(back).toContain("x: 40");
   });
 });
+
+describe("fold under a composition written with an id", () => {
+  const file = `import { Composition, Title, Track } from "@uberscene/kit";
+
+export default function Video() {
+  return (
+    <Composition id="intro" fps={30} width={640} height={360}>
+      <Track id="keep" layout="free">
+        <Title id="k" start={0} duration={1}>Kept</Title>
+      </Track>
+      <Track id={\`written\`} layout="free">
+        <Title id="w" start={0} duration={1}>Written</Title>
+      </Track>
+    </Composition>
+  );
+}
+`;
+  const open = () => new Executor({ tree: collectModule(loadModule(file) as never), manifest: { assets: {} } });
+
+  it("files the composition's children under the composition, so a track added beside them is written", () => {
+    const index = buildSourceIndex(file);
+    expect(index.elements.get("keep")?.parent).toBe("composition");
+    expect(index.elements.get("w")?.parent).toBe("written");
+    const exec = open();
+    expect(exec.execute({ type: "track/add", params: { trackId: "added", layout: "free" } }).ok).toBe(true);
+    const result = foldToSource(file, exec.log(), exec.state());
+    expect(result.skipped).toEqual([]);
+    expect(result.text).toContain('<Track id="added"');
+  });
+});
+
+describe("fold of style keys removed together", () => {
+  const file = `import { Composition, Title, Track } from "@uberscene/kit";
+
+const font = "Inter";
+
+export default function Video() {
+  return (
+    <Composition fps={30} width={640} height={360}>
+      <Track id="t" layout="free">
+        <Title id="a" start={0} duration={1} style={{ size: 64,   color: "#ff0000",
+          weight: 700, font }}>A</Title>
+      </Track>
+    </Composition>
+  );
+}
+`;
+  const open = () => new Executor({ tree: collectModule(loadModule(file) as never), manifest: { assets: {} } });
+
+  it.each([
+    [["size", "color"], "style={{ weight: 700, font }}"],
+    [["color", "weight"], "style={{ size: 64, font }}"],
+    [["size", "color", "weight"], "style={{ font }}"],
+    [["size", "weight"], `style={{ color: "#ff0000", font }}`],
+  ])("removes %j whole", (gone, written) => {
+    const exec = open();
+    const style: Record<string, string | number> = { size: 64, color: "#ff0000", weight: 700, font: "Inter" };
+    for (const key of gone) delete style[key];
+    expect(exec.execute({ type: "element/update", params: { id: "a", props: { style } } }).ok).toBe(true);
+    const result = foldToSource(file, exec.log(), exec.state());
+    expect(result.skipped).toEqual([]);
+    expect(result.text).toContain(written);
+  });
+});
