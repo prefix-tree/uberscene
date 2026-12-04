@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -292,5 +292,67 @@ export default function Video() {
     expect(made.status).toBe(0);
     expect(made.stdout).toMatch(/talk\.matte\.webm: 60 frames, 640x360, matte of talk as talk\.matte/);
     expect(probe(join(dir, "talk.matte.webm")).frames).toBe(60);
+  });
+});
+
+/** Every process under `pid`, from `ps`: Chrome, its helpers and any codec process the export started. */
+function descendants(pid: number): number[] {
+  const rows = execFileSync("ps", ["-e", "-o", "pid=,ppid="], { encoding: "utf8" })
+    .trim()
+    .split("\n")
+    .map((l) => l.trim().split(/\s+/).map(Number) as [number, number]);
+  const out: number[] = [];
+  const walk = (p: number) => {
+    for (const [child, parent] of rows)
+      if (parent === p) {
+        out.push(child);
+        walk(child);
+      }
+  };
+  walk(pid);
+  return out;
+}
+
+/** Whether `pid` still runs: a zombie waiting to be reaped has ended. */
+const alive = (pid: number) => {
+  try {
+    return !execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).includes("Z");
+  } catch {
+    return false;
+  }
+};
+
+describe("uberscene, interrupted", () => {
+  it("stops an export on Ctrl-C, removes its partial file and leaves no process behind", async () => {
+    const out = join(dir, "stopped.webm");
+    const child = spawn(
+      join(root, "node_modules", ".bin", "tsx"),
+      [cli, composition, "--media", mediaDir, "--out", out],
+      {
+        cwd: dir,
+        stdio: ["ignore", "ignore", "pipe"],
+      },
+    );
+    let stderr = "";
+    child.stderr.on("data", (d: Buffer) => {
+      stderr += d.toString();
+    });
+    const exited = new Promise<number | null>((ok) => child.on("exit", (code) => ok(code)));
+    // Once the export is writing, its partial file is there.
+    const deadline = Date.now() + 60_000;
+    while (!existsSync(`${out}.partial`) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+    expect(existsSync(`${out}.partial`)).toBe(true);
+    const under = descendants(child.pid!);
+    expect(under.length).toBeGreaterThan(0);
+    // As a terminal sends it: to the whole group would reach Chrome too, so to the command alone is the harder case.
+    child.kill("SIGINT");
+    expect(await exited).toBe(130);
+    expect(existsSync(`${out}.partial`)).toBe(false);
+    expect(existsSync(out)).toBe(false);
+    // Chrome's helpers end a moment after the browser does.
+    const gone = Date.now() + 10_000;
+    while (under.some(alive) && Date.now() < gone) await new Promise((r) => setTimeout(r, 100));
+    expect(under.filter(alive)).toEqual([]);
+    expect(stderr).toContain("stopping the export");
   });
 });

@@ -3,7 +3,7 @@
 // words live, so the preview and the export always agree on `word:N`. A `.cube` file is a LUT, checked and listed.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { ALL_FORMATS, AudioSampleSink, FilePathSource, Input } from "mediabunny";
@@ -12,7 +12,7 @@ import { type AssetEntry, type AssetManifest, parseCube, parseTranscript, type W
 
 import { type BeatTrack, beatGrid, detectBeats } from "./beats";
 import { imageSize } from "./image-size";
-import { findManifest, MANIFEST_FILE, OLD_MANIFEST_FILE } from "./manifest-file";
+import { findManifest, MANIFEST_FILE, OLD_MANIFEST_FILE, updateManifest } from "./manifest-file";
 
 const IMAGE = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]);
 /** Transcripts beside the media, best first: JSON from a speech-to-text tool has word times; subtitles do not. */
@@ -123,17 +123,22 @@ export async function addAsset(media: string, options: AddOptions = {}): Promise
           ...(probed.kind === "audio" ? { onset: onsetOf(sound.samples, sound.sampleRate) } : {}),
         }
       : {};
-  // Fields this command does not own (shots, silences, subjects) stay as they were; the waveform is measured again.
-  const entry: AssetEntry = {
-    ...previous,
-    ...probed,
-    id,
-    ...(transcript ? { transcript } : previous?.transcript ? { transcript: previous.transcript } : {}),
-    ...(beats && beats.beats.length > 0 ? { beats: beats.beats, tempo: beats.tempo } : {}),
-    ...measured,
-  };
-  const next = { ...manifest, assets: { ...manifest.assets, [id]: entry } };
-  await writeFile(manifestPath, `${JSON.stringify(next, null, 2)}\n`);
+  // Fields this command does not own (shots, silences, subjects) stay as they are in the manifest as it is read again
+  // to write it; the waveform is measured again.
+  let entry: AssetEntry | undefined;
+  await updateManifest(manifestPath, (current) => {
+    const now = current.assets?.[id];
+    entry = {
+      ...now,
+      ...probed,
+      id,
+      ...(transcript ? { transcript } : now?.transcript ? { transcript: now.transcript } : {}),
+      ...(beats && beats.beats.length > 0 ? { beats: beats.beats, tempo: beats.tempo } : {}),
+      ...measured,
+    };
+    return { ...current, assets: { ...current.assets, [id]: entry } };
+  });
+  if (!entry) throw new Error(`${id} was not written to ${manifestPath}`);
   return {
     manifest: manifestPath,
     entry,

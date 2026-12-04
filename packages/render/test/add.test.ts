@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -188,6 +188,16 @@ export default function Video() {
       expect(
         cues.some((c) => w.start >= c.range.start.toSeconds() - 0.001 && w.end <= c.range.end.toSeconds() + 0.001),
       ).toBe(true);
+  });
+
+  it("keeps both entries when two adds write one manifest at once, and leaves no partial file", async () => {
+    const own = mkdtempSync(join(scratch, "both-"));
+    const manifest = join(own, "uberscene.json");
+    writeFileSync(manifest, `${JSON.stringify({ assets: { kept: { id: "kept", kind: "image", duration: 0 } } })}\n`);
+    // Both read the manifest before either writes it: the bars probe and its waveform take longer than the logo's.
+    await Promise.all([addAsset(join(dir, "bars.webm"), { manifest }), addAsset(join(dir, "logo.png"), { manifest })]);
+    expect(Object.keys(manifestAt(manifest).assets).sort()).toEqual(["bars", "kept", "logo"]);
+    expect(readdirSync(own)).toEqual(["uberscene.json"]);
   });
 
   it("writes the nearest uberscene.json above the current folder", async () => {

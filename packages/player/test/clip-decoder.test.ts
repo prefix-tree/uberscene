@@ -21,10 +21,10 @@ const state = makeState({
   ],
 });
 
-function decoder(id: string, speed = 1) {
+function decoder(id: string, rate = 1) {
   const source = new FakeFrameSource("a");
   const p = state.items.get(id)!;
-  return { source, d: new ClipDecoder(source, p, childrenOf(state, id), () => speed), p };
+  return { source, d: new ClipDecoder(source, p, childrenOf(state, id), () => rate), p };
 }
 
 describe("ClipDecoder", () => {
@@ -70,7 +70,7 @@ describe("ClipDecoder", () => {
   });
 
   it("drops frames at double speed", async () => {
-    const { source, d, p } = decoder("c2", 2);
+    const { source, d, p } = decoder("c2");
     await d.prime(p.range.start.toSeconds());
     await flush();
     const f = await d.frameFor(p.range.start.toSeconds() + 0.25, true);
@@ -86,6 +86,31 @@ describe("ClipDecoder", () => {
     const f = await d.frameFor(p.range.start.toSeconds() + 1, true);
     expect(f!.timestamp).toBeCloseTo(1);
     expect(source.streamsStarted).toBe(0);
+  });
+
+  it("follows an edit to the clip's speed, from streaming to seeking and back", async () => {
+    const fast = makeState({
+      tracks: [{ id: "main", items: [{ id: "c1", kind: "clip", source: { in: 0, out: 4, speed: 8, asset: "a" } }] }],
+    });
+    const { source, d, p } = decoder("c1");
+    const start = p.range.start.toSeconds();
+    await d.prime(start);
+    await flush();
+    expect(d.mode).toBe("forward");
+    expect(source.streamsStarted).toBe(1);
+    d.update(fast.items.get("c1")!, childrenOf(fast, "c1"));
+    expect(d.mode).toBe("seek");
+    // At 8x the source runs at 8 s a second: the frame is fetched where it is, not streamed to.
+    const f = await d.frameFor(start + 0.25, true);
+    expect(f!.timestamp).toBeCloseTo(2);
+    expect(d.queued).toBe(0);
+    // Back to 1x: the stream starts again from the head at once, not once the head is a second past the old frame.
+    d.update(p, childrenOf(state, "c1"));
+    expect(d.mode).toBe("forward");
+    await d.frameFor(start + 0.3, true);
+    expect(source.streamsStarted).toBe(2);
+    await flush();
+    expect(d.queued).toBeGreaterThan(0);
   });
 
   it("serves descending frames in reverse", async () => {

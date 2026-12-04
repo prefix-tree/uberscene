@@ -62,7 +62,7 @@ Every action has `validate`, `apply`, `invert` and `fold`; the inverse is never 
 | `clip/move` | `{ id, trackId?, place }` | Moves an element: reorders it in a sequence (`after`), sets its start on a free track, or re-anchors it; `trackId` moves it to another track. A generated element must be baked first. |
 | `clip/restoreTiming` | `{ id, in?, out?, duration?, start? }` | Writes back the given timing props (`in`, `out`, `duration`, `start`) as they were; used to undo timing edits. |
 | `clip/rippleDelete` | `{ id }` | Deletes the element and, on a free track, pulls every later element left by its length; a sequence closes up by itself. What was placed from it comes along as with element/remove. |
-| `clip/rippleRestore` | `{ id, node, trackId, place, affected }` | The undo of clip/rippleDelete: puts the element back and restores the starts it shifted. |
+| `clip/rippleRestore` | `{ id, node, trackId, place, after?, affected }` | The undo of clip/rippleDelete: puts the element back and restores the starts it shifted. |
 | `clip/rippleTrim` | `{ id, edge, value }` | Trims like clip/trim on a sequence. On a free track it keeps the element's start and shifts later elements by the change in duration. Anchors follow their targets. Undo restores the trim and the starts it shifted. |
 | `clip/roll` | `{ leftId, rightId, delta }` | Moves the cut between two adjacent source clips by `delta`; the total length stays the same. |
 | `clip/setAnchor` | `{ id, anchor?, offset? }` | Anchors the element to another element (or `"start"`) at `offset` seconds; omit `anchor` to unanchor. A new anchor drops a word `at`. |

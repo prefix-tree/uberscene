@@ -155,3 +155,22 @@ describe("DecoderPool", () => {
     expect(pool.mounted).toEqual([]);
   });
 });
+
+describe("DecoderPool and speed", () => {
+  it("decodes a clip by its speed as edited, not as it was when its decoder was mounted", () => {
+    const { pool } = setup();
+    const at = (speed: number) =>
+      makeState({
+        tracks: [{ id: "main", items: [{ id: "c1", kind: "clip", source: { in: 0, out: 4, speed, asset: "a" } }] }],
+      });
+    pool.sync(at(1), 0);
+    const d = pool.decoderFor("c1")!;
+    expect(d.mode).toBe("forward");
+    pool.sync(at(8), 0);
+    expect(pool.decoderFor("c1")).toBe(d);
+    expect(d.mode).toBe("seek");
+    pool.setRate(1 / 8);
+    expect(d.mode).toBe("forward");
+    pool.dispose();
+  });
+});

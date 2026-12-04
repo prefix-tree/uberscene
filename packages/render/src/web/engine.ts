@@ -59,6 +59,12 @@ export interface BrowserEngineOptions {
   readonly disabled?: readonly string[];
   /** Seconds one frame may take before the export fails; default 60. */
   readonly frameTimeout?: number;
+  /**
+   * The caller handles SIGINT and SIGTERM itself and aborts with `signal`: Chrome is then closed by the export, which
+   * removes its partial file first, not by Playwright's own handlers, which exit the process as soon as Chrome is closed.
+   */
+  readonly ownSignals?: boolean;
+
   /** Who decodes and encodes: the browser (default) or the native codec process (`UBERSCENE_CODECS`). */
   readonly codecs?: CodecModes;
   /** Messages the page warns with (an asset it cannot read, an engine that is missing). */
@@ -134,11 +140,14 @@ export class BrowserEngine {
     );
     let browser: Browser | null = null;
     try {
-      browser = await chromium.launch({ headless: true, args: FLAGS, executablePath }).catch((error: unknown) => {
-        throw new Error(
-          `the export could not start Chrome at ${executablePath} (${error instanceof Error ? error.message.split("\n")[0] : String(error)}); set UBERSCENE_CHROMIUM to a Chrome ${CHROME_MILESTONE} binary`,
-        );
-      });
+      const signals = options.ownSignals ? { handleSIGINT: false, handleSIGTERM: false } : {};
+      browser = await chromium
+        .launch({ headless: true, args: FLAGS, executablePath, ...signals })
+        .catch((error: unknown) => {
+          throw new Error(
+            `the export could not start Chrome at ${executablePath} (${error instanceof Error ? error.message.split("\n")[0] : String(error)}); set UBERSCENE_CHROMIUM to a Chrome ${CHROME_MILESTONE} binary`,
+          );
+        });
       const wrong = wrongChrome(browser.version(), executablePath);
       if (wrong && !anyChrome()) throw new Error(wrong);
       if (wrong) options.warn?.(otherChromeWarning(browser.version(), executablePath));

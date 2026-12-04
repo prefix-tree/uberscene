@@ -152,6 +152,8 @@ export interface ClipActions {
     node: NodeSpec;
     trackId: Id;
     place: PlacementSpec;
+    /** The sibling it went after, when that differs from what `place` gives (a free element keeps its line). */
+    after?: Id | null;
     affected: readonly { id: Id; start: number }[];
   };
   /**
