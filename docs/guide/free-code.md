@@ -250,6 +250,24 @@ earlier one after a scrub. What `setup` added is removed when the tag ends.
 `camera` (`position`, `lookAt`, `fov`, `near`, `far`, `zoom`, `orthographic`) and `background` are props the inspector
 can edit.
 
+`setup` also gets the project's media. `texture("asset:portrait")` is an image of the manifest as a three.js texture:
+it is returned at once and filled in when the file is read. `asset(ref)` is the file's URL, for a loader of your own,
+and `hold(promise)` keeps an export from capturing a frame until that load is done:
+
+```tsx
+setup={({ scene, THREE, texture, asset, hold }) => {
+  const print = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2.5),
+    new THREE.MeshBasicMaterial({ map: texture("asset:portrait") }),
+  );
+  scene.add(print);
+  void hold(asset("asset:capsule").then((url) => new GLTFLoader().loadAsync(url))).then((gltf) => scene.add(gltf.scene));
+}}
+```
+
+In a plain `<Layer>`, `useAssetUrl("asset:portrait")` gives the same URL for an `<img>` (null until it is read), and
+an export waits for it too.
+
 React Three Fiber works as children too, in place of `setup` or next to it, and `useFrame`'s `clock.elapsedTime` is
 the same `time`:
 

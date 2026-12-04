@@ -2,7 +2,7 @@ import { Canvas, type CanvasProps, useFrame, useThree } from "@react-three/fiber
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 
-import { holdLayerFrame, useLayer } from "@uberscene/kit";
+import { holdLayerFrame, useAssetResolver, useLayer } from "@uberscene/kit";
 
 export type ThreeSceneProps = Omit<CanvasProps, "frameloop">;
 
@@ -62,6 +62,22 @@ export interface ThreeSetup {
   readonly height: number;
 }
 
+/** What `setup` gets beyond the scene: the manifest's media, and a way to draw again after a late load. */
+export interface ThreeSetupMedia {
+  /**
+   * An image of the manifest (`"asset:portrait"`) as a texture, in sRGB. It is returned at once and filled in when
+   * the file is read; the scene is drawn again then, and an export waits for it.
+   */
+  readonly texture: (ref: string) => THREE.Texture;
+  /**
+   * The URL of an asset of the manifest, for a loader of your own (a glTF model). Pass the promise of your load to
+   * `hold` so an export waits for it too.
+   */
+  readonly asset: (ref: string) => Promise<string>;
+  /** Keeps an export from capturing until the promise settles, then draws the scene again. Returns the promise. */
+  readonly hold: <T>(loading: Promise<T>) => Promise<T>;
+}
+
 /** What `update` gets on every frame. */
 export interface ThreeFrame extends ThreeSetup {
   /** Seconds since the layer started. */
@@ -77,7 +93,8 @@ export interface ThreeFrame extends ThreeSetup {
 export type ThreeUpdate = (frame: ThreeFrame) => void;
 /** Return an update function, or `{ update, dispose }`; objects `setup` added to the scene are removed after it. */
 // biome-ignore lint/suspicious/noConfusingVoidType: a setup may return nothing; `void` lets one without a return statement type-check.
-export type ThreeSetupFn = (setup: ThreeSetup) => ThreeUpdate | { update?: ThreeUpdate; dispose?: () => void } | void;
+type ThreeSetupResult = ThreeUpdate | { update?: ThreeUpdate; dispose?: () => void } | void;
+export type ThreeSetupFn = (setup: ThreeSetup & ThreeSetupMedia) => ThreeSetupResult;
 
 export interface ThreeCamera {
   readonly position?: readonly [number, number, number];
@@ -126,18 +143,71 @@ function CameraRig({ position, lookAt, fov, near, far, zoom }: ThreeCamera) {
 
 /** Runs plain three.js: `setup` once per scene, its `update` on every frame the video shows. */
 function Setup({ setup }: { readonly setup: ThreeSetupFn }) {
-  const { scene, camera, gl, size } = useThree();
+  const { scene, camera, gl, size, advance } = useThree();
   const clock = useLayer();
+  const resolve = useAssetResolver();
   const update = useRef<ThreeUpdate | null>(null);
   const layer = useRef(clock);
   layer.current = clock;
   // biome-ignore lint/correctness/useExhaustiveDependencies: setup runs once per scene; a resize must not rebuild what it added.
   useLayoutEffect(() => {
     const before = new Set(scene.children);
-    const result = setup({ scene, camera, renderer: gl, THREE, width: size.width, height: size.height });
+    let live = true;
+    const holds = new Set<() => void>();
+    const hold = <T,>(loading: Promise<T>): Promise<T> => {
+      const release = holdLayerFrame();
+      holds.add(release);
+      const done = () => {
+        // Draw the frame the layer is on with what has loaded, before an export is let through to capture it.
+        if (live) advance(layer.current.elapsed, true);
+        holds.delete(release);
+        release();
+      };
+      loading.then(done, done);
+      return loading;
+    };
+    const asset = (ref: string): Promise<string> =>
+      resolve(ref).then((url) => {
+        if (url === null) throw new Error(`<Three>: "${ref}" has no file to load`);
+        return url;
+      });
+    const texture = (ref: string): THREE.Texture => {
+      const made = new THREE.Texture();
+      made.colorSpace = THREE.SRGBColorSpace;
+      void hold(
+        asset(ref).then(
+          (url) =>
+            new Promise<void>((loaded, failed) => {
+              const image = new Image();
+              image.onload = () => {
+                made.image = image;
+                made.needsUpdate = true;
+                loaded();
+              };
+              image.onerror = () => failed(new Error(`<Three>: could not read the image "${ref}"`));
+              image.src = url;
+            }),
+        ),
+      ).catch((error: unknown) => console.error(error));
+      return made;
+    };
+    const result = setup({
+      scene,
+      camera,
+      renderer: gl,
+      THREE,
+      width: size.width,
+      height: size.height,
+      texture,
+      asset,
+      hold,
+    });
     update.current = typeof result === "function" ? result : (result?.update ?? null);
     const dispose = typeof result === "object" && result ? result.dispose : undefined;
     return () => {
+      live = false;
+      for (const release of holds) release();
+      holds.clear();
       update.current = null;
       dispose?.();
       for (const child of [...scene.children])
@@ -146,7 +216,7 @@ function Setup({ setup }: { readonly setup: ThreeSetupFn }) {
           disposeTree(child);
         }
     };
-  }, [setup, scene, camera, gl]);
+  }, [setup, scene, camera, gl, advance, resolve]);
   useFrame((state, delta) => {
     const { t, duration } = layer.current;
     update.current?.({
