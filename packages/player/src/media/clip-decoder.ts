@@ -1,3 +1,4 @@
+import { secondsToTicks } from "@uberscene/kit/schema";
 import { type Placement, secondsSinceStart } from "@uberscene/sdk/resolver";
 
 import {
@@ -52,6 +53,8 @@ export class ClipDecoder {
   private pumping: Promise<void> | null = null;
   private streamEnd = 0;
   private seekPending: Promise<void> | null = null;
+  /** The source time `seekPending` fetches. */
+  private seekPendingAt = 0;
   private reverseLow = Number.POSITIVE_INFINITY;
   private reverseLoading: Promise<void> | null = null;
   private readonly freezes = new Map<string, Promise<Frame | null>>();
@@ -104,6 +107,13 @@ export class ClipDecoder {
   update(placement: Placement, children: readonly Placement[]): void {
     this._placement = placement;
     this._children = children;
+    // A freeze moved to another `at`, or removed: its held frame is not shown again, so it goes.
+    const used = new Set(children.filter((c) => c.kind === "freeze").map(freezeKey));
+    for (const [key, held] of this.freezes)
+      if (!used.has(key)) {
+        this.freezes.delete(key);
+        void held.then((f) => f?.close());
+      }
   }
 
   get mode(): DecodeMode {
@@ -367,8 +377,13 @@ export class ClipDecoder {
       st + PICK_EPS < this.current.timestamp + this.current.duration
     )
       return Promise.resolve(this.current);
-    if (!this.seekPending) {
+    if (this.seekPending) {
+      // A wait for another time than the seek in flight: that seek's frame is not this one, and a paused preview
+      // would keep it, as nothing asks again. Ask once more when it lands.
+      if (wait && this.seekPendingAt !== st) return this.seekPending.then(() => this.seekFrame(st, true));
+    } else {
       const gen = this.generation;
+      this.seekPendingAt = st;
       this.seekPending = this.source.frameAt(st).then((frame) => {
         this.seekPending = null;
         if (gen !== this.generation || this.disposed) {
@@ -451,18 +466,20 @@ export class ClipDecoder {
   }
 
   private activeFreeze(t: number): Placement | null {
-    const rel = secondsSinceStart(this.placement, t);
+    // In ticks: a freeze from 0.1 s for 0.2 s ends at 0.30000000000000004 as doubles, a frame after frame 9 starts.
+    const rel = secondsToTicks(secondsSinceStart(this.placement, t));
     for (const c of this.children) {
       if (c.kind !== "freeze") continue;
-      const fs = Number(c.props.start ?? 0),
-        fd = Number(c.props.duration ?? 0);
+      const fs = secondsToTicks(Number(c.props.start ?? 0)),
+        fd = secondsToTicks(Number(c.props.duration ?? 0));
       if (rel >= fs && rel < fs + fd) return c;
     }
     return null;
   }
 
   private freezeFrame(freeze: Placement, wait: boolean): Promise<Frame | null> {
-    let p = this.freezes.get(freeze.id);
+    const key = freezeKey(freeze);
+    let p = this.freezes.get(key);
     if (!p) {
       p = this.source.frameAt(Number(looseProps(freeze).at ?? 0)).then((f) => {
         if (!f) return null;
@@ -470,7 +487,7 @@ export class ClipDecoder {
         if (held !== f) f.close();
         return held;
       });
-      this.freezes.set(freeze.id, p);
+      this.freezes.set(key, p);
     }
     return wait ? p : Promise.race([p, Promise.resolve(this.current)]);
   }
@@ -489,6 +506,11 @@ export class ClipDecoder {
     this.queue = [];
     this.reverseLow = Number.POSITIVE_INFINITY;
   }
+}
+
+/** A held frame by freeze and the source time it holds: a freeze moved to another `at` holds another frame. */
+function freezeKey(freeze: Placement): string {
+  return `${freeze.id}|${Number(looseProps(freeze).at ?? 0)}`;
 }
 
 function sourceKeyOf(p: Placement, asset?: string): string {

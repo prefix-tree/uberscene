@@ -5,6 +5,7 @@ import type { TextRun } from "@uberscene/kit/schema";
 import { capabilitiesOf, ELEMENTS, findFont, isBetween, type Kind, MAIN_TRACK_ID } from "@uberscene/kit/schema";
 
 import { type NodeSpec, nodeSpecOf } from "../actions/types";
+import { stableJson } from "../patches/log";
 import type { Json, NetPatch, PatchLog } from "../patches/types";
 import type { ResolvedState } from "../resolve/resolve";
 import { INTERIOR_PREFIX } from "../resolve/tree";
@@ -249,6 +250,8 @@ export function fold(
         for (const [prop, value] of props) {
           const key = site.boundProps[prop];
           const handle = prop.startsWith(INTERIOR_PREFIX);
+          // Back to what the file says (an edit undone): left as written, with its spelling, lines and comments.
+          if (key === undefined && writtenAs(handle ? site.interior?.props : site.props, prop, handle, value)) continue;
           if (handle && !site.interior && key === undefined) {
             skipped.push({ id, reason: `"${id}" has no handles` });
             continue;
@@ -296,7 +299,7 @@ export function fold(
           }
           edits.push(e);
         }
-        if (net.text !== undefined) {
+        if (net.text !== undefined && !(net.text === site.text && !net.runs?.length)) {
           const e = textEdit(site, net.text, net.runs);
           if (e) edits.push(e);
           else skipped.push({ id, reason: "cannot set text on this element" });
@@ -722,6 +725,18 @@ function propEdit(
   let pos = selfClosing ? open[1] - 2 : open[1] - 1;
   while (pos > open[0] && /\s/.test(text[pos - 1] as string)) pos -= 1;
   return { kind: "prop", id: site.id, prop, range: [pos, pos], text: ` ${printProp(prop, value)}` };
+}
+
+/** Whether the file already writes `prop` as `value`: a literal equal to it, or no attribute for no value. */
+function writtenAs(
+  props: ReadonlyMap<string, PropSite> | undefined,
+  prop: string,
+  handle: boolean,
+  value: Json | undefined,
+): boolean {
+  const site = props?.get(handle ? prop.slice(INTERIOR_PREFIX.length) : prop);
+  if (!site) return value === undefined;
+  return value !== undefined && !site.isExpression && stableJson(site.literal) === stableJson(value);
 }
 
 /**

@@ -13,6 +13,7 @@ import { type AssetEntry, type AssetManifest, parseCube, parseTranscript, type W
 import { type BeatTrack, beatGrid, detectBeats } from "./beats";
 import { imageSize } from "./image-size";
 import { findManifest, MANIFEST_FILE, OLD_MANIFEST_FILE, updateManifest } from "./manifest-file";
+import { isAssetId } from "./media";
 
 const IMAGE = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]);
 /** Transcripts beside the media, best first: JSON from a speech-to-text tool has word times; subtitles do not. */
@@ -60,6 +61,17 @@ export interface AddResult {
 export async function addAsset(media: string, options: AddOptions = {}): Promise<AddResult> {
   if (!existsSync(media)) throw new Error(`${media} does not exist`);
   const id = options.id ?? basename(media, extname(media));
+  // Checked here, not at the first export that serves it: an id the media server refuses fails every render.
+  if (!isAssetId(id)) {
+    const suggested =
+      id
+        .replace(/[^A-Za-z0-9_.-]+/g, "-")
+        .replace(/\.{2,}/g, ".")
+        .replace(/^-+|-+$/g, "") || "asset";
+    throw new Error(
+      `"${id}" cannot be an asset id: use letters, digits, ".", "_" and "-" only; give one with --id, such as --id ${suggested}`,
+    );
+  }
   const manifestPath = options.manifest ?? manifestFor(media, options.cwd ?? process.cwd());
   const manifest: AssetManifest = existsSync(manifestPath)
     ? (JSON.parse(readFileSync(manifestPath, "utf8")) as AssetManifest)
