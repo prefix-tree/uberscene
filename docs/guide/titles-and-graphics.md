@@ -52,7 +52,7 @@ of the look's fields.
 |---|---|
 | `style` | A preset from the theme by name (`h1`, `h2`, `kicker`, `body`, `quote`, `label`, `note`, and any you define), or an object of the fields below. In an object, `preset` names the preset it starts from and every field written beside it wins. |
 | `box` | Where the text box sits and its size. Its `width` and `height` are the text box: the lines wrap at its width, and `background`, `align` and `valign` work inside it. Left out, the box is the whole frame. |
-| `animation` | Builds the text in by letter or by word, or fades, slides or scales it in. |
+| `animation` | Builds the text in by letter or by word, decodes it from random glyphs, or fades, slides or scales it in. |
 
 The look's fields, each with its default when neither the element nor a preset sets it:
 
@@ -89,6 +89,32 @@ A mark takes `color` (a colour or a theme token), `weight`, `italic` and `backgr
 own, and holds text only. A typewriter types through a mark as through the rest, and word by word counts its words with
 the others. Edit the title's text and a mark stays on its words while they are still in it; with the words gone, the
 mark goes with them. Anything else inside a title (a `<span>`, a component) is an error that names it.
+
+### Animate the text
+
+`animation` is `{ type, in, out, stagger }`, its seconds in and out, and a type:
+
+| Type | Does |
+|---|---|
+| `typewriter` | Types the text in over `in` seconds, letter by letter. |
+| `wordByWord` | Shows one word at a time, `stagger` seconds apart (`in` shared out when left out). |
+| `scramble` | Decodes the text from random glyphs. Every letter flickers through `glyphs`, a new one every `step` seconds, and letter i settles `in + i × stagger` seconds into the title; spaces never scramble. |
+| `fade`, `scale`, `slideUp`, `slideDown`, `slideLeft`, `slideRight` | Fades, scales or slides it in over `in` and out over `out`. |
+
+```tsx
+<Title id="wild" start={5.64} duration={14} style={{ font: "Barlow Condensed", size: 250, weight: 800, color: "#ff2b1c" }}
+  animation={{ type: "scramble", in: 0.25, stagger: 0.12, step: 1 / 15, seed: 7 }}>
+  THE WILD
+</Title>
+```
+
+A scramble takes three fields of its own: `glyphs` (the characters to pick from; uppercase letters and `#%&@` when
+left out), `step` (1/15 s) and `seed` (a whole number for another run of glyphs; the title's id alone when left out).
+The glyphs come from the time, the id and the seed, so a still shows what the video shows, and two titles never scramble
+alike. Each letter keeps its settled width while it scrambles, so the word does not jitter, and once the last letter
+settles the title is drawn exactly as a plain one. Tie its start to the music with `anchor` and `at="beat:N"`; the
+checks read it as one title, whose read time includes the settle.
+[`<ScrambleText>`](/reference/components/scramble-text) writes the same title from `settle` and `every`.
 
 A file written before 0.6, with these fields as flat props (`size={64}`) and the text box as `width` and `height`, is
 moved by `uberscene lint --fix`. [`<Title>`](/reference/elements/title) lists every prop.

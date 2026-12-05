@@ -88,32 +88,6 @@ const GLYPHS = "ABCDEFGHJKLMNOPQRSTUVWXYZ#%&@";
 /** Steps of the scramble, one every two frames at 30 fps. */
 const STEP = 1 / 15;
 
-/**
- * THE WILD as it decodes: from beat 11.5 every letter shows a random glyph each step, and letter k settles on the
- * k-th sixteenth from beat 12. Seeded, so every render shows the same letters.
- */
-function scrambleSteps(): { from: number; text: string }[] {
-  let seed = 7;
-  const random = () => {
-    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
-    return seed / 2_147_483_648;
-  };
-  const start = at(SCRAMBLE);
-  const settled = at(SETTLE) + (WORD.length - 1) * (BEAT / 4);
-  const steps: { from: number; text: string }[] = [];
-  for (let k = 0; start + k * STEP < settled; k++) {
-    const t = start + k * STEP;
-    const text = [...WORD]
-      .map((ch, i) =>
-        ch === " " || t >= at(SETTLE) + i * (BEAT / 4) - 1e-9 ? ch : GLYPHS[Math.floor(random() * GLYPHS.length)],
-      )
-      .join("");
-    steps.push({ from: t, text });
-  }
-  steps.push({ from: settled, text: WORD });
-  return steps;
-}
-
 /** Pixels each matte bar reaches past the frame's edge. */
 const BLEED = 4;
 
@@ -223,18 +197,25 @@ export default function Video() {
 
       {/* The title: the word decoding in red; it leaves four beats after the drop. */}
       <Track id="title" layout="free">
-        {scrambleSteps().map((s, i, all) => (
-          <Title
-            key={`wild-${i}`}
-            id={`the-wild-${i + 1}`}
-            start={s.from}
-            duration={(all[i + 1]?.from ?? at(TITLE_OUT)) - s.from}
-            style={{ font: condensed, size: 250, weight: 800, color: RED, align: "center", letterSpacing: 4 }}
-            box={{ x: W / 2, y: H / 2 + 10, width: 1000, height: 260, origin: "center" }}
-          >
-            {s.text}
-          </Title>
-        ))}
+        {/* From beat 11.5 every letter shows a random glyph each step; letter k (the space not counted) settles on
+            the k-th sixteenth from beat 12. Seeded, so every render shows the same letters. */}
+        <Title
+          id="the-wild"
+          start={at(SCRAMBLE)}
+          duration={at(TITLE_OUT) - at(SCRAMBLE)}
+          style={{ font: condensed, size: 250, weight: 800, color: RED, align: "center", letterSpacing: 4 }}
+          box={{ x: W / 2, y: H / 2 + 10, width: 1000, height: 260, origin: "center" }}
+          animation={{
+            type: "scramble",
+            in: (SETTLE - SCRAMBLE) * BEAT,
+            stagger: BEAT / 4,
+            step: STEP,
+            glyphs: GLYPHS,
+            seed: 7,
+          }}
+        >
+          {WORD}
+        </Title>
       </Track>
 
       {/* The places' own sounds, each in a little before its picture. */}

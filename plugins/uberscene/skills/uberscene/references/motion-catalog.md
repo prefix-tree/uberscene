@@ -1,6 +1,6 @@
 # Motion catalog
 
-Techniques of motion, each a short, complete file in one look, to copy and adapt: pick one by name when a scene needs it. 28 techniques, grouped by family. Read [motion.md](motion.md) first for how scenes hand over at a cut. Generated from the code by `scripts/gen-docs.ts`; do not edit.
+Techniques of motion, each a short, complete file in one look, to copy and adapt: pick one by name when a scene needs it. 29 techniques, grouped by family. Read [motion.md](motion.md) first for how scenes hand over at a cut. Generated from the code by `scripts/gen-docs.ts`; do not edit.
 
 # Principles
 
@@ -821,6 +821,53 @@ export default function Video() {
           animation={{ type: "typewriter", in: 1.6 }}
         >
           make the cup green
+        </Title>
+      </Track>
+    </Composition>
+  );
+}
+```
+## Scramble (`scramble`)
+
+A word whose letters flicker through random glyphs and settle one by one, as if decoded. A signal coming through: the word is found, not just shown.
+
+Use it when: A title card or a reveal over music. Tech, spy or sci-fi openers.
+
+- animation: `{ type: "scramble", in: 0.4, stagger: 0.12, step: 1 / 15 }`, the first letter settles at 0.4 s, then one every 0.12 s; glyphs change every two frames
+
+Ask: Decode the title from random glyphs: animation={{ type: "scramble", in: 0.4, stagger: 0.12 }}.
+
+```tsx
+import { Composition, Title, Track } from "@uberscene/kit";
+
+// Scramble: letters flicker through random glyphs and settle one by one, as if decoded.
+const NIGHT = "#0e0f12";
+const RED = "#ff2b1c";
+
+export default function Video() {
+  return (
+    <Composition
+      fps={30}
+      width={640}
+      height={360}
+      background={{ type: "color", color: NIGHT }}
+      theme={{
+        extends: "midnight",
+        motion: "none",
+        fonts: { heading: "Inter", body: "Inter" },
+        palette: { primary: RED, accent: RED, background: NIGHT, text: "#ffffff" },
+      }}
+    >
+      <Track id="text" layout="free">
+        <Title
+          id="word"
+          start={0}
+          duration={3}
+          style={{ size: 84, weight: 800, color: RED, letterSpacing: 2 }}
+          box={{ x: 320, y: 180, origin: "center" }}
+          animation={{ type: "scramble", in: 0.4, stagger: 0.12, step: 1 / 15 }}
+        >
+          THE WILD
         </Title>
       </Track>
     </Composition>

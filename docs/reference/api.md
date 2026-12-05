@@ -416,7 +416,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit`
 
-119 exports.
+120 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -501,6 +501,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `Scene` | interface | A scene module's exports. |
 | `SceneBuildArgs` | interface | What `build` gets, once. |
 | `SceneSampleArgs` | interface | What `sample` gets on every frame. |
+| `ScrambleText` | function | A title that decodes from random glyphs. |
 | `Seekable` | interface | Anything that can be set to a moment. |
 | `Shape` | const | The `<Shape>` element ([reference](/reference/elements/shape)). |
 | `spring` | function | A physical spring from `from` (default 0) to `to` (default 1) at `time` seconds. |
@@ -542,7 +543,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit/schema`
 
-445 exports.
+451 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -860,6 +861,12 @@ Every name each entry exports, read from the code. The sections above explain th
 | `SchemaFact` | type | What a kind's schema says of it, and so no row writes. |
 | `schemaFor` | function | The schema an element is checked against, from its kind and its props as written. |
 | `SCHEMAS_BY_KIND` | const |  |
+| `SCRAMBLE_DEFAULTS` | const | What a scramble uses where the file leaves a field out. |
+| `scrambleAt` | function | The title's characters `rel` seconds after it starts, as a scramble draws them. |
+| `ScrambleChar` | interface | One character of a scrambling title. |
+| `scrambleLetters` | function | How many letters of `text` scramble. |
+| `scrambleSettleSeconds` | function | Seconds into the title its last letter settles. |
+| `ScrambleTiming` | interface | The fields of a title's `animation` a scramble reads. |
 | `secondAndFrame` | function | The whole second a frame falls in and the frame's place within it, for a timecode. |
 | `secondsToTicks` | const | Seconds as the nearest tick. |
 | `secondsToTicksExact` | const | Seconds as the nearest tick. |

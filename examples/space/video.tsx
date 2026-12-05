@@ -18,7 +18,7 @@
 // kit. Media: scripts/prepare.ts (sources.ts, CREDITS.md).
 import { z } from "zod";
 
-import { Audio, Clip, Composition, googleFont, Marker, Shape, Title, Track } from "@uberscene/kit";
+import { Audio, Clip, Composition, googleFont, Marker, ScrambleText, Shape, Track } from "@uberscene/kit";
 
 export const schema = z.object({
   /** Which score plays: dark acid techno or ambient, on the same grid. */
@@ -151,30 +151,8 @@ const GLYPHS = "ABCDEFGHJKLMNOPQRSTUVWXYZ#%&@";
 /** Steps of the scramble, one every two frames at 30 fps. */
 const STEP = 1 / 15;
 
-/**
- * LIFTOFF as it decodes: from beat 10.5 every letter shows a random glyph each step, and letter k settles on the k-th
- * sixteenth from beat 11. Seeded, so every render shows the same letters.
- */
-function scrambleSteps(): { from: number; text: string }[] {
-  let seed = 7;
-  const random = () => {
-    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
-    return seed / 2_147_483_648;
-  };
-  const start = at(SCRAMBLE);
-  const settled = at(SETTLE) + (WORD.length - 1) * (BEAT / 4);
-  const steps: { from: number; text: string }[] = [];
-  for (let k = 0; start + k * STEP < settled; k++) {
-    const t = start + k * STEP;
-    const text = [...WORD]
-      .map((ch, i) => (t >= at(SETTLE) + i * (BEAT / 4) - 1e-9 ? ch : GLYPHS[Math.floor(random() * GLYPHS.length)]))
-      .join("");
-    steps.push({ from: t, text });
-  }
-  steps.push({ from: settled, text: WORD });
-  return steps;
-}
-const STEPS = scrambleSteps();
+/** Seconds into the title its last letter settles: half a beat, then one letter a sixteenth. */
+const SETTLED = (SETTLE - SCRAMBLE) * BEAT + (WORD.length - 1) * (BEAT / 4);
 
 type Key = { at: number; value: number; easing?: "easeOutCubic" | "easeInCubic" | "easeInOutCubic" };
 
@@ -346,25 +324,28 @@ export default function Video(props: z.infer<typeof schema>) {
 
       {/* The title: the word decoding in engine orange between the parted halves, then across them until beat 28. */}
       <Track id="title" layout="free">
-        {STEPS.map((s, i, all) => (
-          <Title
-            key={`liftoff-${i}`}
-            id={`liftoff-${i + 1}`}
-            start={s.from}
-            duration={(all[i + 1]?.from ?? at(TITLE_OUT)) - s.from}
-            style={{ font: condensed, size: 280, weight: 800, color: ORANGE, align: "center", letterSpacing: 8 }}
-            box={{ x: W / 2, y: H / 2 + 10, width: 1040, height: 320, origin: "center" }}
-          >
-            {s.text}
-          </Title>
-        ))}
+        {/* From beat 10.5 every letter shows a random glyph each step, and letter k settles on the k-th sixteenth
+            from beat 11. Seeded, so every render shows the same letters. */}
+        <ScrambleText
+          id="liftoff"
+          text={WORD}
+          start={at(SCRAMBLE)}
+          duration={at(TITLE_OUT) - at(SCRAMBLE)}
+          settle={(SETTLE - SCRAMBLE) * BEAT}
+          every={BEAT / 4}
+          step={STEP}
+          glyphs={GLYPHS}
+          seed={7}
+          style={{ font: condensed, size: 280, weight: 800, color: ORANGE, align: "center", letterSpacing: 8 }}
+          box={{ x: W / 2, y: H / 2 + 10, width: 1040, height: 320, origin: "center" }}
+        />
       </Track>
 
       {/* The cues: a whoosh as each half slides in, a hit as the word settles, a boom on the drop, a hit on the catch. */}
       <Track id="cues" layout="free" role="effects">
         <Audio id="whoosh-up" src="asset:whoosh" anchor="up-1" align="onset" duration={0.7} volume={CUE / 5} />
         <Audio id="whoosh-down" src="asset:whoosh" anchor="down-1" align="onset" duration={0.7} volume={CUE / 5} />
-        <Audio id="title-hit" src="asset:hit" anchor={`liftoff-${STEPS.length}`} align="onset" volume={CUE / 5} />
+        <Audio id="title-hit" src="asset:hit" anchor="liftoff" offset={SETTLED} align="onset" volume={CUE / 5} />
         <Audio id="drop-boom" src="asset:boom" anchor="grid-1" align="onset" volume={CUE / 3} />
         <Audio id="catch-hit" src="asset:hit" anchor="catch-last" align="onset" volume={CUE / 3} />
       </Track>

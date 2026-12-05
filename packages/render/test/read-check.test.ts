@@ -52,6 +52,13 @@ describe("readTimeNeeded", () => {
     expect(readTimeNeeded(4, { type: "wordByWord", in: 0.5, stagger: 0.1 })).toBeCloseTo(1.7 + 0.3);
   });
 
+  it("adds the time a scramble takes to settle its last letter, spaces not counted", () => {
+    // THE WILD: 7 letters, the last settling 0.25 + 6 × 0.12 s in.
+    expect(readTimeNeeded(2, { type: "scramble", in: 0.25, stagger: 0.12 }, "THE WILD")).toBeCloseTo(1.1 + 0.97);
+    // The stagger's default is 0.06 s.
+    expect(readTimeNeeded(1, { type: "scramble", in: 0.4 }, "GO")).toBeCloseTo(0.8 + 0.46);
+  });
+
   it("counts words between runs of white space", () => {
     expect(titleWords("  SAT\n DOWN  ")).toEqual(["SAT", "DOWN"]);
     expect(titleWords("   ")).toEqual([]);
@@ -66,6 +73,20 @@ describe("checkReadTime", () => {
     expect(issue).toMatchObject({ id: "fast", kind: "title", from: 1, to: 1.4, seconds: 0.4, needs: 1.4, words: 3 });
     expect(issue?.message).toBe('"fast" is on screen 0.40 s; 3 words need 1.40 s to be read');
     expect(issue?.fix).toBe("hold it 1.40 s or more (duration), or cut words");
+  });
+
+  it("names a scramble's settle in the message", async () => {
+    const [issue] = await issuesOf(
+      `<Title id="wild" start={0} duration={1} animation={{ type: "scramble", in: 0.25, stagger: 0.12 }}>THE WILD</Title>`,
+    );
+    expect(issue?.message).toBe(
+      '"wild" is on screen 1.00 s; 2 words that settle from a scramble 0.97 s in need 2.07 s to be read',
+    );
+    expect(
+      await issuesOf(
+        `<Title id="wild" start={0} duration={2.1} animation={{ type: "scramble", in: 0.25, stagger: 0.12 }}>THE WILD</Title>`,
+      ),
+    ).toEqual([]);
   });
 
   it("allows a frame short", async () => {

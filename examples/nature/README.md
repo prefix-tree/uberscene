@@ -37,6 +37,6 @@ writes `CREDITS.md`. Nothing fetched is committed.
 ## Check and render
 
 ```sh
-npx uberscene examples/nature/video.tsx --check-sync     # every cut on the beat (the title's scramble steps fall between beats on purpose)
+npx uberscene examples/nature/video.tsx --check-sync     # every cut on the beat
 npx uberscene examples/nature/video.tsx --quality very-high --out examples/nature/out/nature.mp4
 ```
