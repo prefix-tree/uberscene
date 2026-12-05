@@ -68,6 +68,11 @@ export interface ElementSite {
   readonly closingTag: Range | null;
   /** Between the opening and closing tags; null when self-closing. */
   readonly childrenRange: Range | null;
+  /**
+   * The text its children make, read as JSX reads it (lines joined, indentation dropped), when they are only text and
+   * string literals; undefined otherwise. A save that would write this same text back leaves the file as it is.
+   */
+  readonly text?: string;
   readonly props: ReadonlyMap<string, PropSite>;
   readonly parent: string | null;
   readonly siblingIndex: number;
@@ -308,6 +313,7 @@ export function buildSourceIndex(text: string): SourceIndex {
         for (const prop of interior.lockedProps) locked.push(`${INTERIOR_PREFIX}${prop}`);
         for (const [prop, key] of Object.entries(interior.boundProps)) bound[`${INTERIOR_PREFIX}${prop}`] = key;
       }
+      const childText = literalText(path.node);
       elements.set(id, {
         generated: false,
         id,
@@ -317,6 +323,7 @@ export function buildSourceIndex(text: string): SourceIndex {
         openingTag: rangeOf(opening),
         closingTag: closing ? rangeOf(closing) : null,
         childrenRange,
+        ...(childText !== undefined ? { text: childText } : {}),
         props,
         parent,
         siblingIndex,
@@ -516,6 +523,18 @@ export function literalOf(node: t.Node | null | undefined): { ok: boolean; value
 function isVocabularyTag(node: t.JSXElement): boolean {
   const name = jsxName(node.openingElement.name);
   return name !== null && KIND_BY_NAME.has(name);
+}
+
+/** The text a JSX element's children make, as the JSX transform reads them; undefined unless all are literal text. */
+function literalText(node: t.JSXElement): string | undefined {
+  if (node.children.length === 0) return undefined;
+  let out = "";
+  for (const child of t.react.buildChildren(node)) {
+    const lit = literalOf(child as t.Node);
+    if (!lit.ok || typeof lit.value !== "string") return undefined;
+    out += lit.value;
+  }
+  return out;
 }
 
 /** Whether a function's JSX names any vocabulary element. */

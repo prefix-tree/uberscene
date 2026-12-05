@@ -113,6 +113,63 @@ describe("ClipDecoder", () => {
     expect(d.queued).toBeGreaterThan(0);
   });
 
+  it("in seek mode, a wait for one time does not take the frame of a seek still running for another", async () => {
+    const { source, d, p } = decoder("c1", 8);
+    const start = p.range.start.toSeconds();
+    const pending: (() => void)[] = [];
+    const frameAt = source.frameAt.bind(source);
+    source.frameAt = (t: number) => new Promise((ok) => pending.push(() => void frameAt(t).then(ok)));
+    const first = d.frameFor(start + 1, true);
+    const second = d.frameFor(start + 2, true);
+    let done = false;
+    void second.then(() => {
+      done = true;
+    });
+    // Each seek answers when released: release whatever is asked until the second wait is answered.
+    for (let i = 0; i < 10 && !done; i++) {
+      for (const release of pending.splice(0)) release();
+      await flush();
+    }
+    expect((await first)!.timestamp).toBeCloseTo(1);
+    expect((await second)!.timestamp).toBeCloseTo(2);
+  });
+
+  it("holds the frame at a freeze's new time once it moves, and lets a removed freeze's frame go", async () => {
+    const at = (time: number | null) =>
+      makeState({
+        tracks: [
+          {
+            id: "main",
+            items: [
+              {
+                id: "c",
+                kind: "clip",
+                source: { in: 0, out: 4, asset: "a" },
+                children:
+                  time === null ? [] : [{ id: "fr", kind: "freeze", props: { at: time, start: 1, duration: 1 } }],
+              },
+            ],
+          },
+        ],
+      });
+    const one = at(1);
+    const source = new FakeFrameSource("a");
+    const p = one.items.get("c")!;
+    const d = new ClipDecoder(source, p, childrenOf(one, "c"), () => 1);
+    const inFreeze = p.range.start.toSeconds() + 1.5;
+    expect((await d.frameFor(inFreeze, true))!.timestamp).toBeCloseTo(1);
+    const two = at(2);
+    d.update(two.items.get("c")!, childrenOf(two, "c"));
+    expect((await d.frameFor(inFreeze, true))!.timestamp).toBeCloseTo(2);
+    const held = [...source.live].filter((f) => f.timestamp === 2);
+    expect(held.length).toBeGreaterThan(0);
+    const none = at(null);
+    d.update(none.items.get("c")!, childrenOf(none, "c"));
+    await flush();
+    expect(held.filter((f) => source.live.has(f))).toEqual([]);
+    d.dispose();
+  });
+
   it("serves descending frames in reverse", async () => {
     const { d, p } = decoder("c3");
     await d.prime(p.range.start.toSeconds());

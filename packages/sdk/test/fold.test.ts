@@ -544,3 +544,54 @@ export default function Video() {
     expect(result.text).toContain(written);
   });
 });
+
+describe("fold of edits undone", () => {
+  const file = `import { Composition, Title, Track } from "@uberscene/kit";
+
+export default function Video() {
+  return (
+    <Composition fps={30} width={640} height={360}>
+      <Track id="t" layout="free">
+        <Title id="a" start={0} duration={1.50} box={{
+          x: 10, // left edge
+          y: 20,
+        }}>
+          Two
+          lines
+        </Title>
+      </Track>
+    </Composition>
+  );
+}
+`;
+  const open = () =>
+    new Executor({
+      tree: collectModule(loadModule(file) as never, {}, { index: buildSourceIndex(file) }),
+      manifest: { assets: {} },
+    });
+  const edits: ActionInput[] = [
+    { type: "source/setProp", params: { id: "a", prop: "duration", value: 2 } },
+    { type: "box/update", params: { id: "a", box: { x: 40 } } },
+    { type: "text/setContent", params: { id: "a", text: "Edited" } },
+  ];
+
+  it("leaves the file byte for byte as it was: spelling, lines and comments", () => {
+    const exec = open();
+    for (const edit of edits) expect(exec.execute(edit).ok).toBe(true);
+    for (const _ of edits) exec.undo();
+    const result = foldToSource(file, exec.log(), exec.state());
+    expect(result.skipped).toEqual([]);
+    expect(result.text).toBe(file);
+  });
+
+  it.each(edits.map((e) => [e.type, e] as const))("leaves the rest as written when only %s stays", (_, kept) => {
+    const exec = open();
+    for (const edit of edits) expect(exec.execute(edit).ok).toBe(true);
+    for (const _ of edits) exec.undo();
+    expect(exec.execute(kept).ok).toBe(true);
+    const text = foldToSource(file, exec.log(), exec.state()).text;
+    if (kept.type !== "source/setProp") expect(text).toContain("duration={1.50}");
+    if (kept.type !== "box/update") expect(text).toContain("x: 10, // left edge");
+    if (kept.type !== "text/setContent") expect(text).toContain("          Two\n          lines\n");
+  });
+});

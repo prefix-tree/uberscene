@@ -7,6 +7,7 @@ import { fontFamily } from "@uberscene/kit";
 import {
   type ScrambleChar,
   scrambleAt,
+  secondsToTicks,
   TEXT_ANIMATION_TYPES,
   type TextRun,
   type TitleProps,
@@ -331,6 +332,15 @@ function scrambled(chars: readonly ScrambleChar[], runs: readonly TextRun[], fon
   return out;
 }
 
+/**
+ * Whether word `index` shows at `rel`, words coming in `stagger` seconds apart, in ticks: as doubles the 4th word at
+ * 0.1 s apart starts at 0.30000000000000004, a frame after frame 9 starts.
+ */
+export function wordShown(index: number, stagger: number, rel: number, duration: number): boolean {
+  const now = secondsToTicks(rel);
+  return now >= secondsToTicks(index * stagger) && now <= secondsToTicks(duration);
+}
+
 function words(
   text: string,
   rel: number,
@@ -355,8 +365,7 @@ function words(
           {marked(part, at, runs)}
         </span>
       );
-    const start = i++ * stagger;
-    const shown = rel >= start && rel <= duration;
+    const shown = wordShown(i++, stagger, rel, duration);
     return (
       <span
         // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string, never reordered.

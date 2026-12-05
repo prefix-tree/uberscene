@@ -166,6 +166,9 @@ export class AudioEngine {
         return b;
       });
     buffer.catch(() => {
+      // Only while it is still the cached entry: one already evicted was subtracted then, and taking it off again
+      // would let the total drift below what is held, until the cap no longer evicts anything.
+      if (this.cache.get(key)?.buffer !== buffer) return;
       this.cache.delete(key);
       this.cacheSeconds -= seconds;
     });
