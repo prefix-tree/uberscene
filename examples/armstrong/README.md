@@ -12,11 +12,12 @@ each change of place is carried by an object crossing the lens or by a pull of f
 | `desk.ts` | 11 to 22 s: the trainer lifting off its print, the calendar page, night, the year. |
 | `moon.ts` | 22 to 34 s: the Moon behind the year, the lander coming apart, the computer's alarm. |
 | `descent.ts` | 34 to 48 s: through the alarm's first figure to the ground, the fuel ring, his pulse, the horizon. |
+| `home.ts` | 48 to 58 s: the horizon becomes a photograph of a television on the desk; his face; the name. |
 | `set.ts` | The room: desk, cutting mat, prints, the capsule model, the lights. |
 | `lens.ts` | The lens: depth of field and motion blur in one pass, the path between keys, a point's place in the frame. |
 | `label.tsx` | The type: captions, and bracket labels on a leader line that follow what they name. |
 
-The way home (Mission Control, the desk again) is still to be built.
+It is silent so far: the voice and the score come next.
 
 ```sh
 pnpm --filter @uberscene/example-armstrong pictures   # the photographs, models and textures, into media/

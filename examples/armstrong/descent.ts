@@ -124,8 +124,11 @@ function figure(text: string): HTMLCanvasElement {
   return canvas;
 }
 
-/** The chapter's part of the room, and what it does at each moment. */
-export function descent(setup: Parameters<ThreeSetupFunction>[0], made: Room): (time: number) => void {
+/** The chapter's part of the room: what it does at each moment, and how it is put away when the film leaves it. */
+export function descent(
+  setup: Parameters<ThreeSetupFunction>[0],
+  made: Room,
+): { at: (time: number) => void; away: () => void } {
   const { scene, camera, THREE } = setup;
   const world = new THREE.Group();
   world.visible = false;
@@ -217,7 +220,15 @@ export function descent(setup: Parameters<ThreeSetupFunction>[0], made: Room): (
     );
   };
 
-  return (time) => {
+  const away = () => {
+    world.visible = false;
+    sun.intensity = 0;
+    sky.material.opacity = 0;
+    camera.far = 60;
+    camera.near = 0.02;
+    camera.updateProjectionMatrix();
+  };
+  const at = (time: number) => {
     const shot = shotAt(time);
     world.visible = true;
     sky.material.opacity = 0.85;
@@ -268,4 +279,5 @@ export function descent(setup: Parameters<ThreeSetupFunction>[0], made: Room): (
     made.frame(shot, time);
     sky.position.copy(camera.position);
   };
+  return { at, away };
 }
