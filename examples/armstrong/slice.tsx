@@ -1,8 +1,12 @@
-// The film's first twelve seconds at its final quality (`slice.ts`): three transitions, no cut.
-import { Composition, Three, Track } from "@uberscene/kit";
+// The film's first eleven seconds at its final quality (`opening.ts`): three transitions, no cut, with its type.
+import { Composition, Layer, Three, Track } from "@uberscene/kit";
 
+import { condensed, mono, Type } from "./label";
 import { FPS, shutter } from "./lens";
 import { SLICE, slice } from "./opening";
+
+/** The fonts the type is set in, for the export to load. */
+export { condensed, mono };
 
 /** `--props '{"review":true}'` draws it at two thirds the size with half the shutter's draws: a fifth of the time. */
 export default function Slice({ review = false }: { review?: boolean }) {
@@ -22,6 +26,11 @@ export default function Slice({ review = false }: { review?: boolean }) {
             { type: "grain", amount: 0.055 },
           ]}
         />
+      </Track>
+      <Track id="words" layout="free">
+        <Layer id="type" start={0} duration={SLICE}>
+          <Type size={size} />
+        </Layer>
       </Track>
     </Composition>
   );

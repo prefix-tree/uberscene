@@ -58,3 +58,32 @@ export function aim(camera: any, THREE: any, shot: Shot, time: number): void {
   camera.up.copy(above);
   camera.lookAt(...shot.focus);
 }
+
+/**
+ * Where a point of the world falls in the frame for a shot, as fractions of the frame from its top left corner, and
+ * whether it is ahead of the lens. `shape` is the frame's width over its height.
+ */
+export function project(shot: Shot, point: Vec, shape: number): { x: number; y: number; ahead: boolean } {
+  const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a: Vec, b: Vec): Vec => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const unit = (a: Vec): Vec => {
+    const length = Math.hypot(a[0], a[1], a[2]) || 1;
+    return [a[0] / length, a[1] / length, a[2] / length];
+  };
+  const ahead = unit(sub(shot.focus, shot.from));
+  const right = unit(cross(ahead, shot.up ?? [0, 1, 0]));
+  const above = cross(right, ahead);
+  const to = sub(point, shot.from);
+  const depth = dot(to, ahead);
+  const half = Math.tan((shot.fov * Math.PI) / 360);
+  return {
+    x: 0.5 + dot(to, right) / (depth * half * shape) / 2,
+    y: 0.5 - dot(to, above) / (depth * half) / 2,
+    ahead: depth > 0,
+  };
+}

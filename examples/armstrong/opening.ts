@@ -4,22 +4,21 @@
 import type { ThreeSetupFunction } from "@uberscene/kit";
 
 import { FPS, type Shot } from "./lens";
-import { LIGHT, MODEL, PRINTS, room } from "./set";
+import { LIGHT, MODEL, PRINTS, RIM_FROM, room } from "./set";
 
 type Vec = readonly [number, number, number];
 
 /** The moments of the move, in seconds. */
 export const S = {
   open: 0,
-  pull: 2.4,
-  desk: 5,
-  model: 6.1,
-  dark: 7.3,
-  space: 8.2,
-  whip: 9.6,
-  cover: 10.5,
-  clear: 11.3,
-  end: 12.5,
+  desk: 3.6,
+  model: 4.7,
+  dark: 5.9,
+  space: 6.8,
+  whip: 8.4,
+  cover: 9.3,
+  clear: 9.85,
+  end: 11,
 } as const;
 export const SLICE = S.end;
 
@@ -38,10 +37,9 @@ interface Key extends Shot {
   readonly at: number;
 }
 
-/** The lens's path. Between two keys it eases; the print's top is away from us while we look straight down. */
+/** The lens's path. Between two keys it eases, and keeps a little of its speed at each, so it never stands still; the print's top is away from us while we look straight down. */
 const PATH: readonly Key[] = [
-  { at: S.open, from: [FACE[0], 0.23, FACE[2]], focus: FACE, up: AWAY, aperture: 0.002, fov: FOV },
-  { at: S.pull, from: [HELMET.x, 0.33, HELMET.z + 0.01], focus: FACE, up: AWAY, aperture: 0.003, fov: FOV },
+  { at: S.open, from: [FACE[0] - 0.012, 0.25, FACE[2] - 0.004], focus: FACE, up: AWAY, aperture: 0.002, fov: FOV },
   {
     at: S.desk,
     from: [-0.3, 0.66, 1.02],
@@ -86,7 +84,8 @@ export function shotAt(time: number): Shot {
   if (next === -1) next = PATH.length - 1;
   const a = PATH[Math.max(0, next - 1)] as Key;
   const b = PATH[next] as Key;
-  const k = b.at > a.at ? ease(clamp((time - a.at) / (b.at - a.at))) : 1;
+  const x = b.at > a.at ? clamp((time - a.at) / (b.at - a.at)) : 1;
+  const k = 0.16 * x + 0.84 * ease(x);
   const from = mix3(a.from, b.from, k);
   const up = mix3(a.up ?? UP, b.up ?? UP, k);
   const sway = 0.0035;
@@ -96,11 +95,22 @@ export function shotAt(time: number): Shot {
       from[1] + Math.sin(time * 0.7 + 2) * sway * 0.6,
       from[2] + Math.cos(time * 1.1) * sway,
     ],
-    focus: mix3(a.focus, b.focus, k),
+    // Once the lens is on the model it stays on it, wherever it goes, until it comes at the lens.
+    focus:
+      time < S.cover
+        ? mix3(mix3(a.focus, b.focus, k), capsuleAt(time), ramp(time, S.desk, S.model))
+        : mix3(a.focus, b.focus, k),
     up,
     aperture: mix(a.aperture, b.aperture, k),
     fov: mix(a.fov, b.fov, k),
   };
+}
+
+/** Where the capsule hangs before it comes at the lens: on its stand, then aloft, bobbing a little. */
+export function capsuleAt(time: number): Vec {
+  const lift = ramp(time, S.model + 0.5, S.space);
+  const here = mix3(ON_STAND, ALOFT, lift);
+  return [here[0], here[1] + Math.sin(time * 0.8) * 0.006 * lift, here[2]];
 }
 
 /** How far the capsule has turned about its tumbling axis, in radians: slow, then faster and faster. */
@@ -150,20 +160,43 @@ export const slice: ThreeSetupFunction = (setup) => {
   });
   scene.add(new THREE.Points(starShape, starLook));
 
-  // The thruster that would not shut: a small hard flame on the capsule's side.
-  const flame = new THREE.PointLight("#ffb060", 0, 0.5, 2);
-  const flare = new THREE.Mesh(
-    new THREE.ConeGeometry(0.0022, 0.03, 12, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: "#ffd9a8",
+  // The thruster that would not shut: a jet from the capsule's side, white at the nozzle, widening and dying out.
+  const flame = new THREE.PointLight("#ffb060", 0, 0.6, 2);
+  const fade = document.createElement("canvas");
+  fade.width = 4;
+  fade.height = 128;
+  const pen = fade.getContext("2d");
+  if (pen) {
+    // The cone's tip, at the nozzle, is the top of this picture.
+    const dying = pen.createLinearGradient(0, 0, 0, 128);
+    dying.addColorStop(0, "#ffffff");
+    dying.addColorStop(0.25, "#9a9a9a");
+    dying.addColorStop(1, "#000000");
+    pen.fillStyle = dying;
+    pen.fillRect(0, 0, 4, 128);
+  }
+  const dies = new THREE.CanvasTexture(fade);
+  const jet = (radius: number, length: number, color: string, strength: number) => {
+    const shape = new THREE.ConeGeometry(radius, length, 20, 1, true);
+    // The tip sits at the part's own origin, so the jet grows from the nozzle when it is stretched.
+    shape.translate(0, -length / 2, 0);
+    const look = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color).multiplyScalar(strength),
+      map: dies,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
       fog: false,
-    }),
-  );
+      toneMapped: false,
+    });
+    return new THREE.Mesh(shape, look);
+  };
+  const flare = new THREE.Group();
+  const plume = jet(0.011, 0.11, "#ff7a2e", 1.1);
+  const core = jet(0.0042, 0.06, "#fff1d6", 2.4);
+  flare.add(plume, core);
 
   const lensRight = new THREE.Vector3();
   const lensUp = new THREE.Vector3();
@@ -182,7 +215,7 @@ export const slice: ThreeSetupFunction = (setup) => {
     const back = ramp(time, S.cover, S.clear);
     made.key.intensity = LIGHT.key * (home ? back : 1 - dark);
     made.fill.intensity = LIGHT.fill * (home ? 1 : 1 + dark * 5);
-    made.rim.intensity = LIGHT.rim * (home ? 1 : 1 + dark * 1.4);
+    made.rim.intensity = LIGHT.rim * (home ? 1 : 1 + dark * 5);
     made.studio(home ? 1 : 1 - dark * 0.55);
     starLook.opacity = home ? 0 : dark * 0.9;
     if (!craft || !rest) {
@@ -193,7 +226,8 @@ export const slice: ThreeSetupFunction = (setup) => {
       craft.add(flare, flame);
       const reach = 1 / rest.size;
       flare.scale.setScalar(reach);
-      flare.position.set(0.05 * reach, 0.045 * reach, 0);
+      flare.position.set(0.046 * reach, -0.04 * reach, 0);
+      // The jet's far end points out from the capsule's side.
       flare.rotation.z = Math.PI / 2;
       flame.position.copy(flare.position);
     }
@@ -206,8 +240,7 @@ export const slice: ThreeSetupFunction = (setup) => {
 
     // Where the capsule is: on its stand, then aloft, then coming at the lens and past it.
     const lift = ramp(time, S.model + 0.5, S.space);
-    const here = mix3(ON_STAND, ALOFT, lift);
-    place.set(here[0], here[1] + Math.sin(time * 0.8) * 0.006 * lift, here[2]);
+    place.set(...capsuleAt(time));
     made.frame({ ...shot, aperture: 0 }, time);
     camera.updateMatrixWorld();
     lensRight.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -215,31 +248,36 @@ export const slice: ThreeSetupFunction = (setup) => {
     lensAhead.setFromMatrixColumn(camera.matrixWorld, 2).negate();
     const come = ramp(time, S.whip, S.cover);
     const gone = clamp((time - S.cover) / (S.clear - S.cover));
-    const leave = gone * gone;
+    const leave = gone ** 1.5;
+    // It crosses the lens standing in the frame, nose up, its wide end before the glass, and leaves upward: its
+    // hull streaks past, and what is behind its end is the print.
     const atLens = new THREE.Vector3()
       .copy(camera.position)
-      .addScaledVector(lensAhead, 0.178 + leave * 0.04)
-      .addScaledVector(lensRight, leave * 0.24)
-      .addScaledVector(lensUp, leave * 0.42);
+      .addScaledVector(lensAhead, 0.14)
+      .addScaledVector(lensRight, leave * 0.05)
+      .addScaledVector(lensUp, 0.06 + leave * 0.7);
     if (home) place.copy(atLens);
     else place.lerp(atLens, come * come);
     craft.position.copy(place);
     // The lens holds the capsule in focus as it comes; the first aim above gave the lens's own axes.
     const hold = home ? 0 : come;
     made.frame({ ...shot, focus: mix3(shot.focus, [place.x, place.y, place.z], hold) }, time);
-    made.rim.position.set(place.x + 0.25, place.y + 0.1, place.z - 0.35);
+    made.rim.position.set(place.x + RIM_FROM[0], place.y + RIM_FROM[1], place.z + RIM_FROM[2]);
+    made.rim.target.position.copy(place);
 
-    // How it is turned: as it sat on the stand, tumbling about its side, and at the last its dark end to the lens.
+    // How it is turned: as it sat on the stand, tumbling about its side, and at the last upright before the lens.
     turning.setFromAxisAngle(AXIS, tumble(time));
     craft.quaternion.copy(turning).multiply(rest.turn);
-    facing.setFromUnitVectors(NOSE, lensAhead);
+    facing.setFromUnitVectors(NOSE, lensUp);
     turning.setFromAxisAngle(NOSE, tumble(time) * 0.6);
     facing.multiply(turning);
     craft.quaternion.slerp(facing, home ? 1 : ramp(time, S.whip + 0.2, S.cover - 0.05));
     craft.scale.setScalar(rest.size * (1 + lift * 0.4));
 
     const burn = home ? 0 : ramp(time, S.dark + 0.3, S.dark + 0.5) * (0.75 + 0.25 * Math.sin(time * FPS * 2.1));
-    flare.material.opacity = burn;
-    flame.intensity = burn * 0.25;
+    plume.material.opacity = burn;
+    core.material.opacity = burn;
+    flare.scale.y = (1 / rest.size) * (0.85 + 0.3 * Math.sin(time * FPS * 1.3) * Math.sin(time * FPS * 0.37));
+    flame.intensity = burn * 0.5;
   };
 };

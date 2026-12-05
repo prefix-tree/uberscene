@@ -23,12 +23,24 @@ export interface Print {
   readonly sepia: number;
   /** Which print lies on which: higher is on top. */
   readonly layer: number;
+  /** How far the picture is enlarged about its middle before it is cropped to the paper; 1 by default. */
+  readonly zoom?: number;
 }
 
 export const PRINTS = {
   helmet: { asset: "asset:helmet", x: 0.0, z: 0.12, width: 0.24, aspect: 1.25, turn: -0.06, sepia: 0.55, layer: 5 },
   recovery: { asset: "asset:recovery", x: -0.27, z: -0.1, width: 0.27, aspect: 1, turn: 0.21, sepia: 0.5, layer: 3 },
-  trainer: { asset: "asset:llrv", x: 0.29, z: 0.33, width: 0.3, aspect: 0.72, turn: -0.3, sepia: 0.4, layer: 4 },
+  trainer: {
+    asset: "asset:llrv",
+    x: 0.29,
+    z: 0.33,
+    width: 0.3,
+    aspect: 0.72,
+    turn: -0.3,
+    sepia: 0.4,
+    layer: 4,
+    zoom: 1.7,
+  },
   control: { asset: "asset:control", x: -0.3, z: 0.4, width: 0.3, aspect: 0.72, turn: 0.1, sepia: 0.15, layer: 2 },
   after: { asset: "asset:inlm", x: -0.02, z: -0.36, width: 0.24, aspect: 1.02, turn: 0.38, sepia: 0.1, layer: 1 },
 } as const satisfies Record<string, Print>;
@@ -41,6 +53,8 @@ const PAPER = "#ebe5d6";
 const STUDIO = 0.12;
 /** The lamp's and the red light's strength at the desk. */
 export const LIGHT = { key: 34, rim: 2.2, fill: 0.18 } as const;
+/** Where the red light sits from what it lights: behind, to the right and below. */
+export const RIM_FROM = [0.25, -0.13, -0.35] as const;
 
 /** A photograph as a paper print: a white border, the picture toned, a faint paper tooth. */
 async function printPicture({ asset }: Setup, THREE: Three, print: Print): Promise<Three> {
@@ -65,7 +79,7 @@ async function printPicture({ asset }: Setup, THREE: Three, print: Print): Promi
   // The picture fills the paper inside its border, cropped about its middle.
   const border = Math.round(width * 0.055);
   const [w, h] = [width - border * 2, height - border * 2];
-  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
+  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight) * (print.zoom ?? 1);
   const [sw, sh] = [w / scale, h / scale];
   pen.filter = `grayscale(${print.sepia}) sepia(${print.sepia}) contrast(1.08) brightness(0.96)`;
   pen.drawImage(image, (image.naturalWidth - sw) / 2, (image.naturalHeight - sh) / 2, sw, sh, border, border, w, h);
@@ -262,13 +276,15 @@ export function room(setup: Setup): Room {
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.002;
   key.shadow.radius = 5;
-  // A red edge on the model from behind, as a darkroom's safelight would give.
-  const rim = new THREE.PointLight("#ff2a1a", LIGHT.rim, 1.6, 2);
-  rim.position.set(MODEL.x + 0.25, MODEL.height + 0.1, MODEL.z - 0.35);
+  // A red edge on the model from behind, as a darkroom's safelight would give. It shines up from below the model's
+  // middle in a narrow cone, so it colours the capsule and nothing of the desk.
+  const rim = new THREE.SpotLight("#ff2a1a", LIGHT.rim, 1.6, 0.42, 0.6, 2);
+  rim.position.set(MODEL.x + RIM_FROM[0], MODEL.height + RIM_FROM[1], MODEL.z + RIM_FROM[2]);
+  rim.target.position.set(MODEL.x, MODEL.height, MODEL.z);
   // A cold breath from the right, so the shadow side is never dead black.
   const fill = new THREE.DirectionalLight("#7f9cc8", LIGHT.fill);
   fill.position.set(1.5, 0.8, 1);
-  scene.add(key, key.target, rim, fill);
+  scene.add(key, key.target, rim, rim.target, fill);
 
   scene.add(desk(setup, THREE), mat(THREE));
   for (const print of Object.values(PRINTS)) {
