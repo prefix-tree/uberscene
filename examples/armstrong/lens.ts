@@ -102,9 +102,9 @@ export interface Key extends Shot {
 
 /**
  * The shot at a moment along a path of keys. Between two keys the lens eases, and keeps a little of its speed at
- * each, so it never stands still; a breath of drift is added on top.
+ * each, so it never stands still; a breath of drift (`sway`, in the world's units) is added on top.
  */
-export function follow(path: readonly Key[], time: number): Shot {
+export function follow(path: readonly Key[], time: number, sway = 0.0035): Shot {
   let next = path.findIndex((key) => key.at > time);
   if (next === -1) next = path.length - 1;
   const a = path[Math.max(0, next - 1)] as Key;
@@ -112,7 +112,6 @@ export function follow(path: readonly Key[], time: number): Shot {
   const x = b.at > a.at ? clamp((time - a.at) / (b.at - a.at)) : 1;
   const k = 0.16 * x + 0.84 * ease(x);
   const from = mix3(a.from, b.from, k);
-  const sway = 0.0035;
   return {
     from: [
       from[0] + Math.sin(time * 0.9) * sway + Math.sin(time * 2.3 + 1) * sway * 0.3,

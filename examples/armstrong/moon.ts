@@ -269,7 +269,8 @@ export function moon(setup: Parameters<ThreeSetupFunction>[0], made: Room): (tim
     sky.material.opacity = inside ? 0 : out * 0.9;
     ball.visible = !inside;
     craft.visible = !inside && time > M.start + 1;
-    cabin.visible = inside;
+    // Once the lens has gone through the display, the cabin is behind it for good.
+    cabin.visible = inside && time < M.end + 2;
 
     // The lander drifts in from the right and turns slowly; its parts leave and come home.
     const arrive = ramp(time, M.moon - 0.6, M.lander + 0.4);
