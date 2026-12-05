@@ -33,6 +33,10 @@ const DISPLAY: Vec = [6, 0, -6];
 
 /** The middle of the row of figures the alarm shows in. */
 const ALARM: Vec = [DISPLAY[0] + 0.048, DISPLAY[1] + 0.009, DISPLAY[2]];
+/** The middle of the hole in that row's first figure. */
+export const HOLE: Vec = [DISPLAY[0] + (591 / 1024 - 0.5) * 0.2, DISPLAY[1] + (0.5 - 338 / 768) * 0.15, DISPLAY[2]];
+/** Where the lens is when the chapter ends, and what it looks at. */
+export const LAST = { from: [ALARM[0] + 0.01, ALARM[1] + 0.012, ALARM[2] + 0.3] as Vec, focus: ALARM };
 
 const PATH: readonly Key[] = [
   { at: M.start, from: [0.0, 0.33, 0.7], focus: [0.02, 0.4, -1.25], up: UP, aperture: 0.012, fov: FOV },
@@ -58,8 +62,8 @@ const PATH: readonly Key[] = [
   },
   {
     at: M.end,
-    from: [ALARM[0] + 0.01, ALARM[1] + 0.012, ALARM[2] + 0.3],
-    focus: ALARM,
+    from: LAST.from,
+    focus: LAST.focus,
     up: UP,
     aperture: 0.004,
     fov: FOV,
@@ -141,6 +145,8 @@ function display(alarm: string): HTMLCanvasElement {
   pen.fillRect(560, 430, 360, 5);
   row("00000", 560, 456, 96);
   row("00000", 560, 580, 96);
+  // The first figure's middle is a hole right through the display: what is behind it can be seen, and gone into.
+  pen.clearRect(560 + 14, 276 + 14, 62 - 28, 124 - 28);
   return canvas;
 }
 
@@ -219,25 +225,34 @@ export function moon(setup: Parameters<ThreeSetupFunction>[0], made: Room): (tim
   });
   const face = new THREE.Mesh(
     new THREE.PlaneGeometry(0.2, 0.15),
-    new THREE.MeshBasicMaterial({ map: faces[0], fog: false, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ map: faces[0], alphaTest: 0.5, fog: false, toneMapped: false }),
   );
   face.position.set(...DISPLAY);
-  const frame = new THREE.Mesh(
-    new THREE.BoxGeometry(0.26, 0.21, 0.02),
-    new THREE.MeshStandardMaterial({ color: "#5d625c", roughness: 0.55, metalness: 0.6, fog: false }),
-  );
-  frame.position.set(DISPLAY[0], DISPLAY[1], DISPLAY[2] - 0.0105);
+  // The panel the display sits in, with its bezel, open behind the display so the hole goes right through.
+  const panel = document.createElement("canvas");
+  panel.width = 1600;
+  panel.height = 1200;
+  const pen = panel.getContext("2d");
+  if (pen) {
+    pen.fillStyle = "#3a3e42";
+    pen.fillRect(0, 0, 1600, 1200);
+    pen.fillStyle = "#8a9088";
+    pen.fillRect(800 - 130, 600 - 105, 260, 210);
+    pen.clearRect(800 - 90, 600 - 65, 180, 130);
+  }
+  const panelMap = new THREE.CanvasTexture(panel);
+  panelMap.colorSpace = THREE.SRGBColorSpace;
   const wall = new THREE.Mesh(
     new THREE.PlaneGeometry(1.6, 1.2),
-    new THREE.MeshStandardMaterial({ color: "#23262a", roughness: 0.7, metalness: 0.5, fog: false }),
+    new THREE.MeshStandardMaterial({ map: panelMap, alphaTest: 0.5, roughness: 0.6, metalness: 0.5, fog: false }),
   );
-  wall.position.set(DISPLAY[0], DISPLAY[1], DISPLAY[2] - 0.021);
+  wall.position.set(DISPLAY[0], DISPLAY[1], DISPLAY[2] - 0.004);
   const lamp = new THREE.PointLight("#ffb21e", 0, 1.2, 2);
   lamp.position.set(DISPLAY[0] - 0.1, DISPLAY[1] + 0.02, DISPLAY[2] + 0.12);
   const glow = new THREE.PointLight("#3dff7a", 0, 1.2, 2);
   glow.position.set(DISPLAY[0] + 0.08, DISPLAY[1], DISPLAY[2] + 0.12);
   const cabin = new THREE.Group();
-  cabin.add(face, frame, wall, lamp, glow);
+  cabin.add(face, wall, lamp, glow);
   cabin.visible = false;
   scene.add(cabin);
 
