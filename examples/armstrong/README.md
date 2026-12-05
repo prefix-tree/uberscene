@@ -10,11 +10,12 @@ each change of place is carried by an object crossing the lens or by a pull of f
 | `move.ts` | The chapters in order, the phrases and the labels. |
 | `opening.ts` | 0 to 11 s: the helmet print, the desk, the model that becomes Gemini 8 and crosses the lens. |
 | `desk.ts` | 11 to 22 s: the trainer lifting off its print, the calendar page, night, the year. |
+| `moon.ts` | 22 to 34 s: the Moon behind the year, the lander coming apart, the computer's alarm. |
 | `set.ts` | The room: desk, cutting mat, prints, the capsule model, the lights. |
 | `lens.ts` | The lens: depth of field and motion blur in one pass, the path between keys, a point's place in the frame. |
 | `label.tsx` | The type: captions, and bracket labels on a leader line that follow what they name. |
 
-The landing itself (the Moon, the lander, the alarm, the descent) is still to be built.
+The descent and the landing are still to be built.
 
 ```sh
 pnpm --filter @uberscene/example-armstrong pictures   # the photographs, models and textures, into media/

@@ -17,5 +17,6 @@ The room, kept in `media/` under their file names.
 | File | Source | Licence |
 |---|---|---|
 | `capsule.glb` | [Gemini](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Gemini), NASA 3D Resources | public domain |
+| `lander.glb` | [Apollo Lunar Module](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Apollo%20Lunar%20Module), NASA 3D Resources, written again without Draco compression | public domain |
 | `studio.hdr` | [Studio Small 08](https://polyhaven.com/a/studio_small_08), Poly Haven | CC0 |
 | `wood.jpg`, `wood-rough.jpg`, `wood-normal.jpg` | [Wood Table 001](https://polyhaven.com/a/wood_table_001), Poly Haven | CC0 |
