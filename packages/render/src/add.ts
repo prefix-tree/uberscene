@@ -63,11 +63,13 @@ export async function addAsset(media: string, options: AddOptions = {}): Promise
   const id = options.id ?? basename(media, extname(media));
   // Checked here, not at the first export that serves it: an id the media server refuses fails every render.
   if (!isAssetId(id)) {
+    // The runs of allowed characters joined by "-", with no trimming pattern, which would backtrack on a run of "-".
     const suggested =
       id
-        .replace(/[^A-Za-z0-9_.-]+/g, "-")
-        .replace(/\.{2,}/g, ".")
-        .replace(/^-+|-+$/g, "") || "asset";
+        .split(/[^A-Za-z0-9_.-]+/)
+        .filter((part) => part !== "")
+        .join("-")
+        .replace(/\.{2,}/g, ".") || "asset";
     throw new Error(
       `"${id}" cannot be an asset id: use letters, digits, ".", "_" and "-" only; give one with --id, such as --id ${suggested}`,
     );
