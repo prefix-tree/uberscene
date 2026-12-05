@@ -200,6 +200,18 @@ export default function Video() {
     expect(readdirSync(own)).toEqual(["uberscene.json"]);
   });
 
+  it("refuses an id no export could serve, before probing, and names one that works", async () => {
+    const own = mkdtempSync(join(scratch, "id-"));
+    const media = join(own, "Interview 1.png");
+    copyFileSync(join(dir, "logo.png"), media);
+    await expect(addAsset(media, { cwd: own })).rejects.toThrow(
+      '"Interview 1" cannot be an asset id: use letters, digits, ".", "_" and "-" only; give one with --id, such as --id Interview-1',
+    );
+    expect(readdirSync(own)).toEqual(["Interview 1.png"]);
+    const result = await addAsset(media, { cwd: own, id: "Interview-1" });
+    expect(Object.keys(manifestAt(result.manifest).assets)).toEqual(["Interview-1"]);
+  });
+
   it("writes the nearest uberscene.json above the current folder", async () => {
     const project = mkdtempSync(join(scratch, "p-"));
     const media = join(project, "media");

@@ -1,4 +1,4 @@
-import { round3 } from "@uberscene/kit/schema";
+import { round3, secondsToTicks } from "@uberscene/kit/schema";
 
 import type { SvgNode } from "./svg";
 
@@ -157,19 +157,22 @@ function durationOf(a: Anim): number {
 /** The animation's value at `time`, over `under` (what lower animations or the base give), or null when it does not apply. */
 function valueAt(a: Anim, iv: Interval, time: number, under: string, baseValue: string): string | null {
   const attrs = a.node.attrs;
-  if (time < iv.begin) return null;
-  const frozen = time >= iv.end;
+  // Boundaries and repeats in ticks: as doubles, 0.3 / 0.1 is 2.9999999999999996, a repeat short at frame 9.
+  const now = secondsToTicks(time);
+  if (now < secondsToTicks(iv.begin)) return null;
+  const frozen = iv.end !== Infinity && now >= secondsToTicks(iv.end);
   if (frozen && attrs.fill !== "freeze") return null;
   if (a.node.name === "set") return attrs.to ?? null;
 
   const dur = durationOf(a);
-  const t = (frozen ? iv.end : time) - iv.begin;
+  const t = secondsToTicks(frozen ? iv.end : time) - secondsToTicks(iv.begin);
   let iteration = 0,
     k: number;
   if (!Number.isFinite(dur)) k = 0;
   else {
-    iteration = Math.floor(t / dur);
-    k = (t - iteration * dur) / dur;
+    const d = secondsToTicks(dur);
+    iteration = Math.floor(t / d);
+    k = (t - iteration * d) / d;
     // Frozen at the end of a whole number of repeats: the last value, not the first of the next repeat.
     if (frozen && iteration > 0 && k < 1e-9) {
       iteration -= 1;

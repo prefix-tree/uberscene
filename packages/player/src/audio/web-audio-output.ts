@@ -25,6 +25,13 @@ export class WebAudioOutput implements AudioOutput {
 
   schedule(src: ScheduledSource): void {
     this.cancel(src.key);
+    // A chunk that arrives after its end plays nothing: checked before any node is made, as a node connected to the
+    // master and never started is never ended, so nothing would ever disconnect it.
+    const when = Math.max(src.when, this.ctx.currentTime);
+    const late = when - src.when;
+    const offset = src.offset + late * src.playbackRate;
+    const duration = src.duration - late * src.playbackRate;
+    if (duration <= 0) return;
     const source = this.ctx.createBufferSource();
     source.buffer = src.buffer;
     automate(source.playbackRate, src.rate ?? [], src.when, src.playbackRate);
@@ -41,11 +48,6 @@ export class WebAudioOutput implements AudioOutput {
     }
     source.connect(gain);
     tail.connect(this.master);
-    const when = Math.max(src.when, this.ctx.currentTime);
-    const late = when - src.when;
-    const offset = src.offset + late * src.playbackRate;
-    const duration = src.duration - late * src.playbackRate;
-    if (duration <= 0) return;
     source.onended = () => this.drop(src.key, source);
     source.start(when, offset, duration);
     this.live.set(src.key, { source, nodes });

@@ -1,4 +1,4 @@
-import { curveAt } from "@uberscene/kit/schema";
+import { curveAt, secondsToTicks, ticksToSeconds } from "@uberscene/kit/schema";
 
 /** A speed key: `at` is clip seconds with the freeze holds taken out. */
 export interface RampKey {
@@ -71,13 +71,16 @@ export function freezeShift(
   holds: readonly FreezeHold[],
   rel: number,
 ): { readonly rel: number } | { readonly held: number } {
+  // In ticks: a hold from 0.1 s for 0.2 s ends at 0.30000000000000004 as doubles, a frame after frame 9 starts.
+  const at = secondsToTicks(rel);
   let shift = 0;
   for (const h of holds) {
-    if (rel < h.start) break;
-    if (rel < h.start + h.duration) return { held: h.at };
-    shift += h.duration;
+    const start = secondsToTicks(h.start);
+    if (at < start) break;
+    if (at < start + secondsToTicks(h.duration)) return { held: h.at };
+    shift += secondsToTicks(h.duration);
   }
-  return { rel: rel - shift };
+  return { rel: shift === 0 ? rel : ticksToSeconds(at - shift) };
 }
 
 /** Element-relative time of clip time `u`: the inverse of `freezeShift` outside the holds. A time at a hold's start plays before it. */
