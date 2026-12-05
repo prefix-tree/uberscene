@@ -39,6 +39,6 @@ accepts it), adds everything with its waveform and onset, and writes `CREDITS.md
 ## Check and render
 
 ```sh
-npx uberscene examples/ocean/video.tsx --check-sync     # every cut on the beat (the title's scramble steps fall between beats on purpose)
+npx uberscene examples/ocean/video.tsx --check-sync     # every cut on the beat
 npx uberscene examples/ocean/video.tsx --quality very-high --out examples/ocean/out/ocean.mp4
 ```

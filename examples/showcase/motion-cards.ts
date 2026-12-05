@@ -172,9 +172,26 @@ export const MOTION_CARDS: readonly MotionCard[] = [
     what: "Text that appears one letter at a time, as if typed.",
     conveys: "Someone writing it now: a prompt, a search, a message.",
     useWhen: ["Showing a prompt or a search being entered.", "A line that should feel live."],
-    pairs: ["word-rise-fade"],
+    pairs: ["word-rise-fade", "scramble"],
     params: [{ name: "animation", value: '{ type: "typewriter", in: 1.6 }', note: "letters appear one by one" }],
     prompt: 'Type the prompt out letter by letter with animation={{ type: "typewriter", in: 1.6 }}.',
+  },
+  {
+    slug: "scramble",
+    name: "Scramble",
+    family: "type",
+    what: "A word whose letters flicker through random glyphs and settle one by one, as if decoded.",
+    conveys: "A signal coming through: the word is found, not just shown.",
+    useWhen: ["A title card or a reveal over music.", "Tech, spy or sci-fi openers."],
+    pairs: ["typewriter", "kinetic-beats"],
+    params: [
+      {
+        name: "animation",
+        value: '{ type: "scramble", in: 0.4, stagger: 0.12, step: 1 / 15 }',
+        note: "the first letter settles at 0.4 s, then one every 0.12 s; glyphs change every two frames",
+      },
+    ],
+    prompt: 'Decode the title from random glyphs: animation={{ type: "scramble", in: 0.4, stagger: 0.12 }}.',
   },
   {
     slug: "kinetic-beats",
