@@ -9,6 +9,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { NodeIO } from "@gltf-transform/core";
+import { ALL_EXTENSIONS, KHRDracoMeshCompression } from "@gltf-transform/extensions";
+import draco3d from "draco3dgltf";
+
 import { addAsset } from "@uberscene/render";
 
 const here = join(import.meta.dirname, "..");
@@ -40,6 +44,9 @@ const FILES = {
   "wood-rough.jpg": `${POLY_HAVEN}/Textures/jpg/2k/wood_table_001/wood_table_001_rough_2k.jpg`,
   "wood-normal.jpg": `${POLY_HAVEN}/Textures/jpg/2k/wood_table_001/wood_table_001_nor_gl_2k.jpg`,
 } as const;
+
+const LANDER =
+  "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Apollo%20Lunar%20Module/Apollo%20Lunar%20Module.glb";
 
 async function download(name: string, url: string): Promise<void> {
   const file = join(media, name);
@@ -75,3 +82,22 @@ async function picture(id: string, url: string): Promise<void> {
 for (const [id, nasaId] of Object.entries(PHOTOS)) await picture(id, await original(nasaId));
 await picture("moon", MOON);
 for (const [name, url] of Object.entries(FILES)) await download(name, url);
+
+/** NASA's lunar module is packed with Draco, which the film's loader does not read: write it again without. */
+async function lander(): Promise<void> {
+  const file = join(media, "lander.glb");
+  if (!existsSync(file)) {
+    const response = await fetch(LANDER);
+    if (!response.ok) throw new Error(`lander.glb: ${new URL(LANDER).host} answered ${response.status}`);
+    const io = new NodeIO()
+      .registerExtensions(ALL_EXTENSIONS)
+      .registerDependencies({ "draco3d.decoder": await draco3d.createDecoderModule() });
+    const model = await io.readBinary(new Uint8Array(await response.arrayBuffer()));
+    for (const extension of model.getRoot().listExtensionsUsed()) {
+      if (extension instanceof KHRDracoMeshCompression) extension.dispose();
+    }
+    writeFileSync(file, await io.writeBinary(model));
+  }
+  process.stdout.write("lander.glb\n");
+}
+await lander();

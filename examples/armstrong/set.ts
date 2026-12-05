@@ -274,6 +274,32 @@ async function capsule({ model }: Setup, THREE: Three): Promise<{ stand: Three; 
   return { stand, craft };
 }
 
+/** Stars, far off and faint, all round and above. Unseen until their material's `opacity` is raised. */
+export function stars(THREE: Three, seedFrom = 3): Three {
+  const places: number[] = [];
+  let seed = seedFrom;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let i = 0; i < 700; i++) {
+    const [a, y] = [random() * Math.PI * 2, random() * 1.2 - 0.2];
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    places.push(Math.cos(a) * r * 40, y * 40, Math.sin(a) * r * 40);
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute("position", new THREE.Float32BufferAttribute(places, 3));
+  const look = new THREE.PointsMaterial({
+    color: "#cfd8ff",
+    size: 2.2,
+    sizeAttenuation: false,
+    fog: false,
+    transparent: true,
+    opacity: 0,
+  });
+  return new THREE.Points(shape, look);
+}
+
 export interface Room {
   /** The prints' sheets on the desk, by their names in `PRINTS`. */
   readonly papers: Record<string, Three>;

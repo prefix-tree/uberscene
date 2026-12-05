@@ -4,7 +4,7 @@
 import type { ThreeSetupFunction } from "@uberscene/kit";
 
 import { clamp, FPS, follow, type Key, mix3, ramp, type Shot, type Vec } from "./lens";
-import { LIGHT, MODEL, PRINTS, RIM_FROM, type Room } from "./set";
+import { LIGHT, MODEL, PRINTS, RIM_FROM, type Room, stars } from "./set";
 
 /** The moments of the move, in seconds. */
 export const S = {
@@ -102,28 +102,9 @@ export function opening(setup: Parameters<ThreeSetupFunction>[0], made: Room): (
   });
 
   // Stars, far off and faint: what the dark behind the desk turns out to be.
-  const places: number[] = [];
-  let seed = 3;
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  for (let i = 0; i < 700; i++) {
-    const [a, y] = [random() * Math.PI * 2, random() * 1.2 - 0.2];
-    const r = Math.sqrt(Math.max(0, 1 - y * y));
-    places.push(Math.cos(a) * r * 40, y * 40, Math.sin(a) * r * 40);
-  }
-  const starShape = new THREE.BufferGeometry();
-  starShape.setAttribute("position", new THREE.Float32BufferAttribute(places, 3));
-  const starLook = new THREE.PointsMaterial({
-    color: "#cfd8ff",
-    size: 2.2,
-    sizeAttenuation: false,
-    fog: false,
-    transparent: true,
-    opacity: 0,
-  });
-  scene.add(new THREE.Points(starShape, starLook));
+  const sky = stars(THREE);
+  const starLook = sky.material;
+  scene.add(sky);
 
   // The thruster that would not shut: a jet from the capsule's side, white at the nozzle, widening and dying out.
   const flame = new THREE.PointLight("#ffb060", 0, 0.6, 2);

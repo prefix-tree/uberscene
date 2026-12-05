@@ -224,7 +224,9 @@ export function desk(setup: Parameters<ThreeSetupFunction>[0], made: Room): (tim
     made.rim.intensity = 0;
     made.studio(night ? 0.3 + on * 0.25 : 1);
     const lit = ramp(time, D.year, D.year + 0.9);
-    sign.material.opacity = lit * (0.92 + 0.08 * Math.sin(time * 37) * Math.sin(time * 11));
+    // It goes out as the lens leaves the desk for what is behind it.
+    const gone = ramp(time, D.end + 0.3, D.end + 1.5);
+    sign.material.opacity = lit * (1 - gone) * (0.92 + 0.08 * Math.sin(time * 37) * Math.sin(time * 11));
 
     // The page crosses the lens from above, almost flat to it, turning a little as paper does.
     made.frame({ ...shot, aperture: 0 }, time);

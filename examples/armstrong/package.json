@@ -16,8 +16,11 @@
     "react": "catalog:"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "draco3dgltf": "^1.5.9",
     "tsx": "catalog:",
     "typescript": "catalog:"
   }
