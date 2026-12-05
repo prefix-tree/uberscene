@@ -141,6 +141,10 @@
       "link": "/reference/components/counter"
     },
     {
+      "text": "ScrambleText",
+      "link": "/reference/components/scramble-text"
+    },
+    {
       "text": "TypeCard",
       "link": "/reference/components/type-card"
     },
@@ -544,6 +548,10 @@
         {
           "text": "Typewriter",
           "link": "/reference/motion/typewriter"
+        },
+        {
+          "text": "Scramble",
+          "link": "/reference/motion/scramble"
         },
         {
           "text": "Hits on the beat",

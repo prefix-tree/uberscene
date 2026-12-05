@@ -45,7 +45,7 @@ describe("what a file can say is what renders", () => {
     expect(VIDEO_EFFECT_TYPES).toEqual(Object.keys(EFFECTS));
     for (const type of VIDEO_EFFECT_TYPES) expect(["css", "shader", "post"]).toContain(EFFECTS[type].draw.kind);
     for (const type of TRANSITION_TYPES) expect(["look", "shader"]).toContain(TRANSITIONS[type].draw.kind);
-    expect(TEXT_ANIMATION_TYPES).toHaveLength(9);
+    expect(TEXT_ANIMATION_TYPES).toHaveLength(10);
     expect(MASK_TYPES).toEqual(["shape", "drawn"]);
   });
 

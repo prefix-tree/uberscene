@@ -34,7 +34,7 @@ The coffee footage is Pixabay videos [209419](https://pixabay.com/videos/id-2094
 | `enter` | { type, duration, easing } |  |  | How it comes in: a fade, slide, scale or wipe over its first seconds, with an easing. |
 | `exit` | { type, duration, easing } |  |  | How it goes out, over its last seconds, as `enter`. |
 | `style` | string \| { preset, font, size, weight, italic, color, background, stroke, shadow, align, valign, lineHeight, letterSpacing, decoration } | `{}` |  | How the letters look: a theme title preset by name (`"h1"`), or an object of `font`, `size`, `weight`, `italic`, `color`, `background`, `stroke`, `shadow`, `align`, `valign`, `lineHeight`, `letterSpacing` and `decoration`, with `preset` naming the preset it starts from. Without a preset, the theme's `default` title preset applies. The text box is the title's `box`: its `width` and `height`, the whole frame when left out, so background, align and valign work inside it. |
-| `animation` | { type, in, out, stagger } |  |  | An entrance and exit: its type, its seconds in and out, and for wordByWord the delay between words. |
+| `animation` | { type, in, out, stagger, glyphs, step, seed } |  |  | An entrance and exit: its type, its seconds in and out, and for wordByWord the delay between words. A `scramble` decodes the text from random glyphs: letter i settles `in + i × stagger` seconds into the title, and until then shows one of `glyphs`, changing every `step` seconds. |
 
 ### `style`
 

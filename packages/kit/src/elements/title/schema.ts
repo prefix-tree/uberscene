@@ -12,13 +12,36 @@ import {
 } from "../../jsx/schemas/common";
 import { zTextAlign, zTextDecoration, zTextValign } from "../../jsx/schemas/enums-local";
 
-const textAnimationSchema = z.strictObject({
-  /** Which animation: `typewriter`, `fade`, a slide, `scale` or `wordByWord`. */
-  type: zTextAnimationType,
-  in: z.number().nonnegative().default(0.5),
-  out: z.number().nonnegative().default(0.5),
-  stagger: z.number().nonnegative().optional(),
-});
+/** The fields only a scramble reads. */
+const SCRAMBLE_ONLY = ["glyphs", "step", "seed"] as const;
+
+const textAnimationSchema = z
+  .strictObject({
+    /** Which animation: `typewriter`, `fade`, a slide, `scale`, `wordByWord` or `scramble`. */
+    type: zTextAnimationType,
+    /** Seconds it takes to come in; for a scramble, the seconds before the first letter settles. */
+    in: z.number().nonnegative().default(0.5),
+    /** Seconds it takes to go out (not read by `typewriter`, `wordByWord` or `scramble`). */
+    out: z.number().nonnegative().default(0.5),
+    /** For `wordByWord`, seconds between words; for `scramble`, seconds between letters settling (0.06 when left out). */
+    stagger: z.number().nonnegative().optional(),
+    /** For `scramble`: the characters an unsettled letter shows, picked at random. Uppercase letters and `#%&@` when left out. */
+    glyphs: z.string().min(1).optional(),
+    /** For `scramble`: seconds each glyph shows before the next, snapped to frames. 1/15 when left out. */
+    step: z.number().positive().optional(),
+    /** For `scramble`: a whole number that picks another run of glyphs. The title's id alone when left out. */
+    seed: z.number().int().optional(),
+  })
+  .superRefine((a, ctx) => {
+    if (a.type === "scramble") return;
+    const set = SCRAMBLE_ONLY.filter((k) => a[k] !== undefined);
+    if (set.length > 0)
+      ctx.addIssue({
+        code: "custom",
+        path: [set[0] as string],
+        message: `${set.join(", ")} ${set.length > 1 ? "are" : "is"} read only by a scramble; this animation is "${a.type}": remove ${set.length > 1 ? "them" : "it"} or set type "scramble"`,
+      });
+  });
 
 /** How a title's letters look. Every field has a default, so `{}` is plain white Inter at 48 pixels. */
 const titleLookSchema = z.strictObject({
@@ -72,6 +95,10 @@ export const titleSchema = z.strictObject({
       titleLookSchema,
     ])
     .prefault({}),
-  /** An entrance and exit: its type, its seconds in and out, and for wordByWord the delay between words. */
+  /**
+   * An entrance and exit: its type, its seconds in and out, and for wordByWord the delay between words. A `scramble`
+   * decodes the text from random glyphs: letter i settles `in + i × stagger` seconds into the title, and until then
+   * shows one of `glyphs`, changing every `step` seconds.
+   */
   animation: textAnimationSchema.optional(),
 });
