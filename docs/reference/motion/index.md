@@ -4,7 +4,7 @@ editLink: false
 
 # Motion catalog
 
-Techniques of motion, each one short UberScene file in one look (paper, ink and one accent), so what differs is the motion alone. Hover a card to play it; each page has the file, the values it turns on and a prompt to give your agent. 28 techniques so far. Generated from `examples/showcase/motion-cards.ts` by `pnpm docs:gen`.
+Techniques of motion, each one short UberScene file in one look (paper, ink and one accent), so what differs is the motion alone. Hover a card to play it; each page has the file, the values it turns on and a prompt to give your agent. 29 techniques so far. Generated from `examples/showcase/motion-cards.ts` by `pnpm docs:gen`.
 
 ## Principles
 
@@ -24,6 +24,7 @@ Techniques of motion, each one short UberScene file in one look (paper, ink and 
 <div class="cc-cards">
 <PreviewCard code hover title="Word by word" link="/reference/motion/word-rise-fade" src="previews/motion/word-rise-fade" text="A line that comes in one word at a time, each rising a little as it fades in." />
 <PreviewCard code hover title="Typewriter" link="/reference/motion/typewriter" src="previews/motion/typewriter" text="Text that appears one letter at a time, as if typed." />
+<PreviewCard code hover title="Scramble" link="/reference/motion/scramble" src="previews/motion/scramble" text="A word whose letters flicker through random glyphs and settle one by one, as if decoded." />
 <PreviewCard code hover title="Hits on the beat" link="/reference/motion/kinetic-beats" src="previews/motion/kinetic-beats" text="A word that punches up on each hit of the music and settles back between them." />
 <PreviewCard code hover title="Count up" link="/reference/motion/count-up" src="previews/motion/count-up" text="A number that runs up from zero to its value and holds." />
 </div>
