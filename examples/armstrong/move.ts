@@ -2,17 +2,19 @@
 // stretch, and the film asks the chapter the moment falls in.
 import type { ThreeSetupFunction } from "@uberscene/kit";
 
+import { descent, shotAt as descentShot, L } from "./descent";
 import { D, desk, shotAt as deskShot, trainerAt } from "./desk";
 import type { Shot, Vec } from "./lens";
 import { landerAt, M, moon, shotAt as moonShot } from "./moon";
 import { capsuleAt, opening, shotAt as openingShot, S } from "./opening";
 import { room } from "./set";
 
-export const LENGTH = M.end;
+export const LENGTH = L.end;
 
 export function shotAt(time: number): Shot {
   if (time < S.end) return openingShot(time);
-  return time < D.end ? deskShot(time) : moonShot(time);
+  if (time < D.end) return deskShot(time);
+  return time < M.end ? moonShot(time) : descentShot(time);
 }
 
 /** What is said, low in the frame, and over which stretch. */
@@ -27,6 +29,12 @@ export const PHRASES = [
   { from: M.start + 1.4, to: M.lander - 0.2, text: "240,000 MILES\nFROM THAT DESK" },
   { from: M.panel + 0.2, to: M.again - 0.2, text: "PROGRAM ALARM" },
   { from: M.again + 0.2, to: M.end, text: "THEN ANOTHER" },
+  { from: L.over - 0.4, to: L.stick - 0.3, text: "THE COMPUTER WAS\nFLYING THEM INTO ROCKS" },
+  { from: L.stick, to: L.ring - 0.1, text: "HE TOOK\nTHE STICK" },
+  { from: L.ring + 0.6, to: L.thirty - 0.1, text: "SIXTY SECONDS\nOF FUEL" },
+  { from: L.thirty + 0.1, to: L.tip + 0.6, text: "THIRTY" },
+  { from: L.line + 0.6, to: L.flat - 0.2, text: "HIS HEART: 150\nHIS VOICE: STEADY" },
+  { from: L.flat + 0.9, to: L.end, text: "“THE EAGLE\nHAS LANDED”" },
 ] as const;
 
 /** What is named in the frame: the words, the stretch, and the point the leader line holds to. */
@@ -41,10 +49,12 @@ export const film: ThreeSetupFunction = (setup) => {
   const first = opening(setup, made);
   const second = desk(setup, made);
   const third = moon(setup, made);
+  const fourth = descent(setup, made);
   return ({ time }) => {
     // The opening leaves the room as the desk finds it: the capsule gone, the lamp on.
     first(Math.min(time, S.end));
     if (time >= S.end) second(time);
     if (time >= D.end) third(time);
+    if (time >= M.end) fourth(time);
   };
 };
