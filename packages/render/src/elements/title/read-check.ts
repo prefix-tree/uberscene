@@ -1,4 +1,4 @@
-import { readTimeNeeded, round3, titleWords } from "@uberscene/kit/schema";
+import { readTimeNeeded, round3, scrambleSettleSeconds, titleWords } from "@uberscene/kit/schema";
 import type { ResolvedState } from "@uberscene/sdk";
 import { endSeconds, lengthSeconds, placed, startSeconds } from "@uberscene/sdk";
 
@@ -38,11 +38,17 @@ export function checkReadTime(
     const words = titleWords(p.text).length;
     if (words === 0) continue;
     const animation = p.props.animation;
-    const needs = round3(readTimeNeeded(words, animation));
+    const needs = round3(readTimeNeeded(words, animation, p.text));
     const seconds = round3(lengthSeconds(p));
     if (needs - seconds <= frame) continue;
     const reveal =
-      animation?.type === "typewriter" ? " typed in" : animation?.type === "wordByWord" ? " shown word by word" : "";
+      animation?.type === "typewriter"
+        ? " typed in"
+        : animation?.type === "wordByWord"
+          ? " shown word by word"
+          : animation?.type === "scramble"
+            ? ` that settle from a scramble ${round3(scrambleSettleSeconds(p.text, animation)).toFixed(2)} s in`
+            : "";
     out.push({
       id: p.id,
       kind: "title",
