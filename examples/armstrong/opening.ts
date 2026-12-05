@@ -3,10 +3,8 @@
 // dark, tumbling faster; it tumbles into the lens, and when it clears we are over the print of its recovery.
 import type { ThreeSetupFunction } from "@uberscene/kit";
 
-import { FPS, type Shot } from "./lens";
-import { LIGHT, MODEL, PRINTS, RIM_FROM, room } from "./set";
-
-type Vec = readonly [number, number, number];
+import { clamp, FPS, follow, type Key, mix3, ramp, type Shot, type Vec } from "./lens";
+import { LIGHT, MODEL, PRINTS, RIM_FROM, type Room } from "./set";
 
 /** The moments of the move, in seconds. */
 export const S = {
@@ -20,7 +18,6 @@ export const S = {
   clear: 9.85,
   end: 11,
 } as const;
-export const SLICE = S.end;
 
 const FOV = 40;
 const AWAY: Vec = [0, 0, -1];
@@ -33,11 +30,7 @@ const ON_STAND: Vec = [MODEL.x, MODEL.height + 0.003, MODEL.z];
 /** Where the capsule hangs once it has left the desk. */
 const ALOFT: Vec = [0.16, 0.62, -0.08];
 
-interface Key extends Shot {
-  readonly at: number;
-}
-
-/** The lens's path. Between two keys it eases, and keeps a little of its speed at each, so it never stands still; the print's top is away from us while we look straight down. */
+/** The lens's path. The print's top is away from us while we look straight down. */
 const PATH: readonly Key[] = [
   { at: S.open, from: [FACE[0] - 0.012, 0.25, FACE[2] - 0.004], focus: FACE, up: AWAY, aperture: 0.002, fov: FOV },
   {
@@ -71,39 +64,11 @@ const PATH: readonly Key[] = [
   },
 ];
 
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
-const ease = (x: number) => x * x * x * (x * (6 * x - 15) + 10);
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-const mix3 = (a: Vec, b: Vec, k: number): Vec => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
-/** 0 before `from`, 1 after `to`, eased between. */
-const ramp = (time: number, from: number, to: number) => ease(clamp((time - from) / (to - from)));
-
-/** The shot at a moment: the path, with a breath of drift so the lens is never quite still. */
+/** The shot at a moment. Once the lens is on the model it stays on it, wherever it goes, until it comes at the lens. */
 export function shotAt(time: number): Shot {
-  let next = PATH.findIndex((key) => key.at > time);
-  if (next === -1) next = PATH.length - 1;
-  const a = PATH[Math.max(0, next - 1)] as Key;
-  const b = PATH[next] as Key;
-  const x = b.at > a.at ? clamp((time - a.at) / (b.at - a.at)) : 1;
-  const k = 0.16 * x + 0.84 * ease(x);
-  const from = mix3(a.from, b.from, k);
-  const up = mix3(a.up ?? UP, b.up ?? UP, k);
-  const sway = 0.0035;
-  return {
-    from: [
-      from[0] + Math.sin(time * 0.9) * sway + Math.sin(time * 2.3 + 1) * sway * 0.3,
-      from[1] + Math.sin(time * 0.7 + 2) * sway * 0.6,
-      from[2] + Math.cos(time * 1.1) * sway,
-    ],
-    // Once the lens is on the model it stays on it, wherever it goes, until it comes at the lens.
-    focus:
-      time < S.cover
-        ? mix3(mix3(a.focus, b.focus, k), capsuleAt(time), ramp(time, S.desk, S.model))
-        : mix3(a.focus, b.focus, k),
-    up,
-    aperture: mix(a.aperture, b.aperture, k),
-    fov: mix(a.fov, b.fov, k),
-  };
+  const shot = follow(PATH, time);
+  if (time >= S.cover) return shot;
+  return { ...shot, focus: mix3(shot.focus, capsuleAt(time), ramp(time, S.desk, S.model)) };
 }
 
 /** Where the capsule hangs before it comes at the lens: on its stand, then aloft, bobbing a little. */
@@ -121,9 +86,9 @@ function tumble(time: number): number {
   return (rate * since ** 3) / 3;
 }
 
-export const slice: ThreeSetupFunction = (setup) => {
+/** The opening's part of the room, and what it does at each moment. */
+export function opening(setup: Parameters<ThreeSetupFunction>[0], made: Room): (time: number) => void {
   const { scene, camera, THREE } = setup;
-  const made = room(setup);
   // biome-ignore lint/suspicious/noExplicitAny: three.js objects are untyped in a film file.
   let craft: any = null;
   // biome-ignore lint/suspicious/noExplicitAny: three.js objects are untyped in a film file.
@@ -207,7 +172,7 @@ export const slice: ThreeSetupFunction = (setup) => {
   const AXIS = new THREE.Vector3(1, 0, 0.35).normalize();
   const NOSE = new THREE.Vector3(0, 1, 0);
 
-  return ({ time }) => {
+  return (time) => {
     const shot = shotAt(time);
     const dark = ramp(time, S.model + 0.3, S.dark + 0.2);
     const home = time >= S.cover;
@@ -259,6 +224,7 @@ export const slice: ThreeSetupFunction = (setup) => {
     if (home) place.copy(atLens);
     else place.lerp(atLens, come * come);
     craft.position.copy(place);
+    craft.visible = time < S.clear + 0.3;
     // The lens holds the capsule in focus as it comes; the first aim above gave the lens's own axes.
     const hold = home ? 0 : come;
     made.frame({ ...shot, focus: mix3(shot.focus, [place.x, place.y, place.z], hold) }, time);
@@ -280,4 +246,4 @@ export const slice: ThreeSetupFunction = (setup) => {
     flare.scale.y = (1 / rest.size) * (0.85 + 0.3 * Math.sin(time * FPS * 1.3) * Math.sin(time * FPS * 0.37));
     flame.intensity = burn * 0.5;
   };
-};
+}

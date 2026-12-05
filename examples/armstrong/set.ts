@@ -39,7 +39,7 @@ export const PRINTS = {
     turn: -0.3,
     sepia: 0.4,
     layer: 4,
-    zoom: 1.7,
+    zoom: 2.3,
   },
   control: { asset: "asset:control", x: -0.3, z: 0.4, width: 0.3, aspect: 0.72, turn: 0.1, sepia: 0.15, layer: 2 },
   after: { asset: "asset:inlm", x: -0.02, z: -0.36, width: 0.24, aspect: 1.02, turn: 0.38, sepia: 0.1, layer: 1 },
@@ -56,8 +56,16 @@ export const LIGHT = { key: 34, rim: 2.2, fill: 0.18 } as const;
 /** Where the red light sits from what it lights: behind, to the right and below. */
 export const RIM_FROM = [0.25, -0.13, -0.35] as const;
 
-/** A photograph as a paper print: a white border, the picture toned, a faint paper tooth. */
-async function printPicture({ asset }: Setup, THREE: Three, print: Print): Promise<Three> {
+/**
+ * A photograph as a paper print: a white border, the picture toned, a faint paper tooth. `"cut"` is only what is
+ * dark in the picture, on nothing (a craft cut out of its sky); `"emptied"` is the print with that painted out.
+ */
+export async function printPicture(
+  { asset }: Setup,
+  THREE: Three,
+  print: Print,
+  how: "print" | "cut" | "emptied" = "print",
+): Promise<Three> {
   const image = await asset(print.asset).then(
     (url) =>
       new Promise<HTMLImageElement>((loaded, failed) => {
@@ -74,8 +82,10 @@ async function printPicture({ asset }: Setup, THREE: Three, print: Print): Promi
   canvas.height = height;
   const pen = canvas.getContext("2d");
   if (!pen) throw new Error("no 2d canvas");
-  pen.fillStyle = PAPER;
-  pen.fillRect(0, 0, width, height);
+  if (how !== "cut") {
+    pen.fillStyle = PAPER;
+    pen.fillRect(0, 0, width, height);
+  }
   // The picture fills the paper inside its border, cropped about its middle.
   const border = Math.round(width * 0.055);
   const [w, h] = [width - border * 2, height - border * 2];
@@ -84,6 +94,32 @@ async function printPicture({ asset }: Setup, THREE: Three, print: Print): Promi
   pen.filter = `grayscale(${print.sepia}) sepia(${print.sepia}) contrast(1.08) brightness(0.96)`;
   pen.drawImage(image, (image.naturalWidth - sw) / 2, (image.naturalHeight - sh) / 2, sw, sh, border, border, w, h);
   pen.filter = "none";
+  if (how !== "print") {
+    const picture = pen.getImageData(border, border, w, h);
+    const dots = picture.data;
+    const light = (i: number) => ((dots[i] ?? 0) * 0.3 + (dots[i + 1] ?? 0) * 0.59 + (dots[i + 2] ?? 0) * 0.11) / 255;
+    // The sky's colour: the average of what is light.
+    const sky = [0, 0, 0];
+    let count = 0;
+    for (let i = 0; i < dots.length; i += 4) {
+      if (light(i) < 0.8) continue;
+      sky[0] = (sky[0] ?? 0) + (dots[i] ?? 0);
+      sky[1] = (sky[1] ?? 0) + (dots[i + 1] ?? 0);
+      sky[2] = (sky[2] ?? 0) + (dots[i + 2] ?? 0);
+      count++;
+    }
+    for (let i = 0; i < dots.length; i += 4) {
+      const level = light(i);
+      if (how === "cut") {
+        dots[i + 3] = 255 * Math.min(1, Math.max(0, (0.74 - level) / 0.16));
+      } else if (level < 0.8) {
+        dots[i] = (sky[0] ?? 0) / count;
+        dots[i + 1] = (sky[1] ?? 0) / count;
+        dots[i + 2] = (sky[2] ?? 0) / count;
+      }
+    }
+    pen.putImageData(picture, border, border);
+  }
   // Tooth: a little noise over everything, so the paper is never a flat colour.
   const grain = pen.getImageData(0, 0, width, height);
   let seed = 11 + print.layer;
@@ -94,7 +130,7 @@ async function printPicture({ asset }: Setup, THREE: Three, print: Print): Promi
     grain.data[i + 1] = (grain.data[i + 1] ?? 0) + speck;
     grain.data[i + 2] = (grain.data[i + 2] ?? 0) + speck;
   }
-  pen.putImageData(grain, 0, 0);
+  if (how !== "cut") pen.putImageData(grain, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -239,6 +275,8 @@ async function capsule({ model }: Setup, THREE: Three): Promise<{ stand: Three; 
 }
 
 export interface Room {
+  /** The prints' sheets on the desk, by their names in `PRINTS`. */
+  readonly papers: Record<string, Three>;
   /** The lamp over the desk, the red light behind the model, the cold fill; set their `intensity`. */
   readonly key: Three;
   readonly rim: Three;
@@ -287,8 +325,10 @@ export function room(setup: Setup): Room {
   scene.add(key, key.target, rim, rim.target, fill);
 
   scene.add(desk(setup, THREE), mat(THREE));
-  for (const print of Object.values(PRINTS)) {
+  const papers: Record<string, Three> = {};
+  for (const [name, print] of Object.entries(PRINTS)) {
     const paper = sheet(THREE, print);
+    papers[name] = paper;
     scene.add(paper);
     void setup.hold(printPicture(setup, THREE, print)).then((picture) => {
       paper.material.map = picture;
@@ -299,6 +339,7 @@ export function room(setup: Setup): Room {
   void made.then(({ stand }) => scene.add(stand));
 
   return {
+    papers,
     key,
     rim,
     fill,

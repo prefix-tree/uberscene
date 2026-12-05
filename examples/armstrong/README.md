@@ -1,18 +1,27 @@
 # 30 seconds
 
-Neil Armstrong's landing as one camera move. The film has one world (`world.ts`): a desk with NASA photographs lying
-on it, the Gemini 8 capsule, the Moon and the lander in the dark above. The camera never cuts. It goes into the visor
-of a portrait and comes out beside the spinning capsule; the spin settles on a print, and pulling back shows the print
-on the desk; from the desk it rises to the Moon, goes in through the lander's window to the computer's alarm, and
-through that display to the ground coming up. The fuel left is a drawn ring, which opens into his pulse, which lies
-down as the horizon.
+Neil Armstrong's landing as one camera move through one room: a dark studio, a wooden desk under one lamp, NASA
+photographs lying on it, and a model of the Gemini 8 capsule. The camera never cuts, and nothing is wiped by a wash:
+each change of place is carried by an object crossing the lens or by a pull of focus.
 
-`video.tsx` is the animatic: the whole path on estimated times, with the narration's phrases as captions and simple
-shapes for the capsule and the lander.
+| File | What it holds |
+|---|---|
+| `film.tsx` | The film: one `<Three>` for the picture and one layer for the type. |
+| `move.ts` | The chapters in order, the phrases and the labels. |
+| `opening.ts` | 0 to 11 s: the helmet print, the desk, the model that becomes Gemini 8 and crosses the lens. |
+| `desk.ts` | 11 to 22 s: the trainer lifting off its print, the calendar page, night, the year. |
+| `set.ts` | The room: desk, cutting mat, prints, the capsule model, the lights. |
+| `lens.ts` | The lens: depth of field and motion blur in one pass, the path between keys, a point's place in the frame. |
+| `label.tsx` | The type: captions, and bracket labels on a leader line that follow what they name. |
+
+The landing itself (the Moon, the lander, the alarm, the descent) is still to be built.
 
 ```sh
-pnpm --filter @uberscene/example-armstrong pictures   # the photographs, into media/
-npx uberscene video.tsx --out out/animatic.mp4 --draft
+pnpm --filter @uberscene/example-armstrong pictures   # the photographs, models and textures, into media/
+npx uberscene film.tsx --props '{"review":true}' --out out/film.mp4 --tabs 4 --frame-timeout 600
 ```
 
-The pictures are credited in [CREDITS.md](CREDITS.md).
+A frame is drawn 24 times for its blur, and takes about 26 s without a graphics card. `review` draws the film at two
+thirds the size with 12 draws a frame, about 8 s a frame; `--from` and `--to` render it in pieces.
+
+The pictures, models and textures are credited in [CREDITS.md](CREDITS.md).

@@ -3,9 +3,9 @@
 // to the point in focus. Averaged, what sits at the focus distance stays sharp and the rest spreads into a disc the
 // size the aperture gives it, on top of the blur of whatever moved. One pass: focus, motion blur, smooth edges.
 
-/** The film's frame rate and shutter; `video.tsx` gives the same numbers to the composition. */
+/** The film's frame rate and shutter; `film.tsx` gives the same numbers to the composition. */
 export const FPS = 30;
-export const SHUTTER = { shutterAngle: 180, samples: 24 } as const;
+const SHUTTER = { shutterAngle: 180, samples: 24 } as const;
 
 let samples: number = SHUTTER.samples;
 
@@ -15,7 +15,7 @@ export function shutter(draws: number = SHUTTER.samples) {
   return { shutterAngle: SHUTTER.shutterAngle, samples: draws };
 }
 
-type Vec = readonly [number, number, number];
+export type Vec = readonly [number, number, number];
 
 export interface Shot {
   readonly from: Vec;
@@ -85,5 +85,43 @@ export function project(shot: Shot, point: Vec, shape: number): { x: number; y: 
     x: 0.5 + dot(to, right) / (depth * half * shape) / 2,
     y: 0.5 - dot(to, above) / (depth * half) / 2,
     ahead: depth > 0,
+  };
+}
+
+export const clamp = (x: number) => Math.min(1, Math.max(0, x));
+const ease = (x: number) => x * x * x * (x * (6 * x - 15) + 10);
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+export const mix3 = (a: Vec, b: Vec, k: number): Vec => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
+/** 0 before `from`, 1 after `to`, eased between. */
+export const ramp = (time: number, from: number, to: number) => ease(clamp((time - from) / (to - from)));
+
+/** A shot the lens is at, at a moment. Two keys at one moment are a step: the lens is put elsewhere. */
+export interface Key extends Shot {
+  readonly at: number;
+}
+
+/**
+ * The shot at a moment along a path of keys. Between two keys the lens eases, and keeps a little of its speed at
+ * each, so it never stands still; a breath of drift is added on top.
+ */
+export function follow(path: readonly Key[], time: number): Shot {
+  let next = path.findIndex((key) => key.at > time);
+  if (next === -1) next = path.length - 1;
+  const a = path[Math.max(0, next - 1)] as Key;
+  const b = path[next] as Key;
+  const x = b.at > a.at ? clamp((time - a.at) / (b.at - a.at)) : 1;
+  const k = 0.16 * x + 0.84 * ease(x);
+  const from = mix3(a.from, b.from, k);
+  const sway = 0.0035;
+  return {
+    from: [
+      from[0] + Math.sin(time * 0.9) * sway + Math.sin(time * 2.3 + 1) * sway * 0.3,
+      from[1] + Math.sin(time * 0.7 + 2) * sway * 0.6,
+      from[2] + Math.cos(time * 1.1) * sway,
+    ],
+    focus: mix3(a.focus, b.focus, k),
+    up: mix3(a.up ?? [0, 1, 0], b.up ?? [0, 1, 0], k),
+    aperture: mix(a.aperture, b.aperture, k),
+    fov: mix(a.fov, b.fov, k),
   };
 }
