@@ -7,6 +7,7 @@ import { Badge, badgeSchema } from "./badge";
 import { Callout, calloutSchema } from "./callout";
 import { Counter, CounterValue, counterSchema } from "./counter";
 import { LowerThird, lowerThirdSchema } from "./lower-third";
+import { ScrambleText, scrambleTextSchema } from "./scramble-text";
 import { withFrame } from "./shared";
 import { TimelineView, TimelineViewPicture, timelineViewSchema } from "./timeline-view";
 import { TypeCard, TypeCardBack, TypeCardLine, typeCardSchema } from "./type-card";
@@ -17,6 +18,7 @@ export {
   Counter,
   CounterValue,
   LowerThird,
+  ScrambleText,
   TimelineView,
   TimelineViewPicture,
   TypeCard,
@@ -46,6 +48,11 @@ export const COMPONENTS = {
   },
   Badge: { text: "A short word on a pill that pops in.", props: badgeSchema, component: Badge },
   Counter: { text: "A number that counts to its value, with a label.", props: counterSchema, component: Counter },
+  ScrambleText: {
+    text: "A title that decodes from random glyphs, its letters settling one after another.",
+    props: scrambleTextSchema,
+    component: ScrambleText,
+  },
   TypeCard: {
     text: "A card of big type that builds line by line, with pills and struck-out lines.",
     props: typeCardSchema,

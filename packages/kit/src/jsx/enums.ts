@@ -99,6 +99,7 @@ export const TEXT_ANIMATION_TYPES = [
   "slideRight",
   "scale",
   "wordByWord",
+  "scramble",
 ] as const;
 
 export const CAPTION_ANIMATIONS = ["none", "wordHighlight", "wordByWord", "karaoke", "typewriter"] as const;
