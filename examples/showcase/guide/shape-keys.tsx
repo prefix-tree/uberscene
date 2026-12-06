@@ -27,7 +27,7 @@ export default function Video() {
           ]}
           box={{ x: 200, y: 240, origin: "center" }}
         />
-        {/* A line that draws on: its dash offset runs from the dash's length to 0, and its stroke thickens. */}
+        {/* A line that draws on: its trim's end runs from 0 to 1, and its stroke thickens. */}
         <Shape
           id="line"
           type="path"
@@ -50,11 +50,12 @@ export default function Video() {
             ],
             lineCap: "round",
             lineJoin: "round",
-            dashArray: [700],
-            dashOffset: [
-              { at: 0, value: 700, easing: "easeInOut" },
-              { at: 2, value: 0 },
-            ],
+            trim: {
+              end: [
+                { at: 0, value: 0, easing: "easeInOut" },
+                { at: 2, value: 1 },
+              ],
+            },
           }}
           box={{ x: 480, y: 240, origin: "center" }}
         />
