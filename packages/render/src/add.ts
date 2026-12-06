@@ -8,6 +8,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { ALL_FORMATS, AudioSampleSink, FilePathSource, Input } from "mediabunny";
 
+import { round3 } from "@uberscene/kit/schema";
 import { type AssetEntry, type AssetManifest, parseCube, parseTranscript, type WaveformSummary } from "@uberscene/sdk";
 
 import { type BeatTrack, beatGrid, detectBeats } from "./beats";
@@ -230,7 +231,6 @@ function decodeMonoWithFfmpeg(path: string): { samples: Float32Array; sampleRate
 
 /** At most this many bins: a long recording gets wider bins, so the manifest stays small. */
 const MAX_BINS = 4000;
-const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** The level in bins: 10 ms each, or wider for a sound long enough to need more than `MAX_BINS`. */
 export function waveformOf(samples: Float32Array, sampleRate: number, duration: number): WaveformSummary {

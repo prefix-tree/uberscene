@@ -22,10 +22,11 @@ import {
   type VideoCodec,
   type VideoContainer,
 } from "./encoding";
+import { soundtrackPlan, soundtrackRate } from "./export-mix";
 import { type FontFile, loadFonts } from "./fonts";
 import { AudioFeed, feedPackets, feedSegment, LONGEST_PIECE_SECONDS, planSegments } from "./join";
 import { type CodecModes, codecModes, ensureCodecBinary } from "./native/codecs";
-import { encodePageMix, mixNatively, NativeSoundUnavailable, type SoundContainer } from "./native/soundtrack";
+import { encodeSound, mixNatively, NativeSoundUnavailable, type SoundContainer } from "./native/soundtrack";
 import { avcCodecString } from "./native/wire";
 import { BrowserEngine } from "./web/engine";
 import type { NativeEncodeOptions } from "./web/page/protocol";
@@ -393,7 +394,7 @@ function nativeOptions(
 /**
  * The soundtrack of an export whose encoder is native, encoded by `uberscene-codec`: mixed in this process from the
  * native decoder's sound when decoding is native too, else (or when an asset's sound is one it cannot read) mixed in
- * the page and handed over as float PCM.
+ * the page and handed over as float PCM, a stretch at a time.
  */
 async function nativeSoundtrack(o: {
   readonly engine: BrowserEngine;
@@ -416,17 +417,13 @@ async function nativeSoundtrack(o: {
       warnings.push(`${error.message}: the page mixed the soundtrack`);
     }
   }
-  const mix = await o.engine.audio({
-    from: o.from,
-    to: o.to,
-    container: "pcm",
+  if (soundtrackPlan(o.state, o.from, o.to).length === 0) return { bytes: null, warnings };
+  const { bytes, fed } = await encodeSound({
+    binary,
+    container: o.container,
+    sampleRate: soundtrackRate(o.state),
     bitrate: o.bitrate,
-    ...(o.missing ? { missing: o.missing } : {}),
+    feed: (write) => o.engine.mix({ from: o.from, to: o.to, ...(o.missing ? { missing: o.missing } : {}) }, write),
   });
-  warnings.push(...mix.warnings);
-  if (!mix.bytes) return { bytes: null, warnings };
-  return {
-    bytes: await encodePageMix({ binary, wav: mix.bytes, container: o.container, bitrate: o.bitrate }),
-    warnings,
-  };
+  return { bytes, warnings: [...warnings, ...fed] };
 }

@@ -12,7 +12,7 @@ import { addAsset, probe } from "../add";
 import { writeAtomically } from "../atomic";
 import { updateManifest } from "../manifest-file";
 import { findChrome } from "../web/chrome";
-import { FLAGS } from "../web/engine";
+import { FLAGS, readInParts } from "../web/engine";
 import { ensureModel, type MatteModel, matteModel, matteModels } from "./models";
 import { MATTE_PAGE, type MatteJob, type MatteSummary } from "./page";
 
@@ -41,9 +41,6 @@ export interface MatteResult extends MatteSummary {
   readonly seconds: number;
   readonly warnings: readonly string[];
 }
-
-/** Bytes read from the page at a time (base64 in a string). */
-const READ_CHUNK = 4 * 1024 * 1024;
 
 /**
  * Makes the matte of a footage file: runs the model on every frame in Chrome, writes `<name>.matte.webm` beside the
@@ -99,14 +96,9 @@ export async function makeMatte(footage: string, options: MatteOptions = {}): Pr
       subjectEvery: 0.5,
     };
     const summary = await page.evaluate((j: MatteJob) => window.__matte!.run(j), job);
-    const bytes = new Uint8Array(summary.bytes);
-    for (let offset = 0; offset < summary.bytes; offset += READ_CHUNK) {
-      const part = await page.evaluate(({ o, n }: { o: number; n: number }) => window.__matte!.read(o, n), {
-        o: offset,
-        n: READ_CHUNK,
-      });
-      bytes.set(Buffer.from(part, "base64"), offset);
-    }
+    const bytes = await readInParts(summary.bytes, (o, n) =>
+      page.evaluate((r: { o: number; n: number }) => window.__matte!.read(r.o, r.n), { o, n }),
+    );
     await writeAtomically(file, bytes);
     if (summary.coverage < 0.01)
       warnings.push(`${model.name} found almost no subject in ${basename(footage)} (under 1% of the picture)`);

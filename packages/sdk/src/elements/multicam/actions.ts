@@ -11,7 +11,7 @@ import {
   requireElement,
   requireLayout,
   requireUnlocked,
-  siblingAfter,
+  siblingBefore,
   uniqueId,
   validateTarget,
 } from "../../actions/handler-kit";
@@ -196,7 +196,7 @@ export const multicamHandlers = {
       const node = rawNode(before, a.params.cutId)!;
       return {
         type: "multicam/restoreCut",
-        params: { id: node.parent as string, node: nodeSpecOf(node), after: siblingAfter(before, a.params.cutId) },
+        params: { id: node.parent as string, node: nodeSpecOf(node), after: siblingBefore(before, a.params.cutId) },
       };
     },
     fold: () => [],
@@ -252,7 +252,7 @@ export const multicamHandlers = {
     apply: (a, log, ctx) => {
       const state = ctx.before;
       const trackId = rawNode(state, a.params.id)?.parent as string;
-      let after = siblingAfter(state, a.params.id);
+      let after = siblingBefore(state, a.params.id);
       for (const spec of flattenedClips(state, a.params.id)) {
         insertNode(log, trackId, after, spec);
         after = spec.id;

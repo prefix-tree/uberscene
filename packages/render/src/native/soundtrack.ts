@@ -3,11 +3,11 @@
 // muxes: AAC in an M4A for an MP4, 24-bit PCM for a MOV, 16-bit PCM for a WAV, MP3 for an MP3.
 import { spawn } from "node:child_process";
 
-import { buildAudioPlan, type MediaResolver, makeNestedResolver } from "@uberscene/player/engine";
-import { hasProp, type ResolvedState } from "@uberscene/sdk";
+import type { MediaResolver } from "@uberscene/player/engine";
+import type { ResolvedState } from "@uberscene/sdk";
 
-import { clippingWarning, createLoudnessMeter } from "../loudness";
-import { mixPlan, type PcmBuffer, type PcmProvider } from "../mixer";
+import { exportMix, interleaved, soundtrackPlan, soundtrackRate } from "../export-mix";
+import type { PcmBuffer, PcmProvider } from "../mixer";
 
 /** The file a soundtrack goes in: the export's own container, or the video's for a video. */
 export type SoundContainer = "mp4" | "mov" | "wav" | "mp3";
@@ -91,88 +91,41 @@ export async function mixNatively(options: {
   readonly bitrate: number;
 }): Promise<NativeSoundtrack> {
   const { state, from, to } = options;
-  const plan = buildAudioPlan(
-    state,
-    from,
-    to,
-    makeNestedResolver(() => state),
-  );
+  const plan = soundtrackPlan(state, from, to);
   if (plan.length === 0) return { bytes: null, warnings: [] };
   const sampleRate = soundtrackRate(state);
-  const encoder = startEncoder(options.binary, options.container, sampleRate, options.bitrate);
-  const pcm = new NativePcm(options.binary, options.media);
-  // Measured before the clamp, then clamped here, as the page does.
-  const meter = createLoudnessMeter(sampleRate);
-  try {
-    for await (const block of mixPlan(plan, pcm, { sampleRate, from, to, clamp: false })) {
-      meter.add(block.left, block.right);
-      const n = block.left.length;
-      const interleaved = new Float32Array(n * 2);
-      for (let i = 0; i < n; i++) {
-        interleaved[2 * i] = Math.max(-1, Math.min(1, block.left[i] as number));
-        interleaved[2 * i + 1] = Math.max(-1, Math.min(1, block.right[i] as number));
-      }
-      await encoder.write(new Uint8Array(interleaved.buffer));
-    }
-  } catch (error) {
-    encoder.kill();
-    throw error;
-  }
-  const bytes = await encoder.end();
-  const clips = clippingWarning(meter.result(), from);
+  const mix = exportMix(plan, new NativePcm(options.binary, options.media), { sampleRate, from, to });
+  const { bytes } = await encodeSound({
+    ...options,
+    sampleRate,
+    feed: async (write) => {
+      for await (const block of mix.blocks) await write(new Uint8Array(interleaved(block).buffer));
+    },
+  });
+  const clips = mix.clipping();
   return { bytes, warnings: clips ? [clips] : [] };
 }
 
-/** The page's mix (a WAV of 32-bit float stereo, clamped) encoded natively. */
-export async function encodePageMix(options: {
+/**
+ * Sound encoded natively as `feed` writes it: interleaved float stereo at `sampleRate`, clamped, in stretches of any
+ * length. Resolves with the file and what `feed` returned.
+ */
+export async function encodeSound<T>(options: {
   readonly binary: string;
-  readonly wav: Uint8Array;
   readonly container: SoundContainer;
+  readonly sampleRate: number;
   readonly bitrate: number;
-}): Promise<Uint8Array> {
-  const { sampleRate, data } = floatWav(options.wav);
-  const encoder = startEncoder(options.binary, options.container, sampleRate, options.bitrate);
+  readonly feed: (write: (pcm: Uint8Array) => Promise<void>) => Promise<T>;
+}): Promise<{ readonly bytes: Uint8Array; readonly fed: T }> {
+  const encoder = startEncoder(options.binary, options.container, options.sampleRate, options.bitrate);
+  let fed: T;
   try {
-    const step = 1 << 20;
-    for (let at = 0; at < data.length; at += step) await encoder.write(data.subarray(at, at + step));
+    fed = await options.feed(encoder.write);
   } catch (error) {
     encoder.kill();
     throw error;
   }
-  return encoder.end();
-}
-
-/** The sample rate a composition's soundtrack is mixed at: its `sampleRate` prop, else 48 kHz. */
-function soundtrackRate(state: ResolvedState): number {
-  const composition = state.items.get(state.composition.id);
-  return (composition && hasProp(composition, "sampleRate") ? composition.props.sampleRate : undefined) ?? 48000;
-}
-
-/** The sample rate and sample bytes of a WAV of 32-bit float stereo. */
-export function floatWav(wav: Uint8Array): { sampleRate: number; data: Uint8Array } {
-  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
-  const tag = (at: number): string => String.fromCharCode(...wav.subarray(at, at + 4));
-  if (wav.length < 12 || tag(0) !== "RIFF" || tag(8) !== "WAVE") throw new Error("the page's mix is not a WAV");
-  let format: { tag: number; channels: number; rate: number; bits: number } | null = null;
-  for (let at = 12; at + 8 <= wav.length; ) {
-    const id = tag(at);
-    const size = view.getUint32(at + 4, true);
-    if (id === "fmt ")
-      format = {
-        tag: view.getUint16(at + 8, true),
-        channels: view.getUint16(at + 10, true),
-        rate: view.getUint32(at + 12, true),
-        bits: view.getUint16(at + 22, true),
-      };
-    else if (id === "data") {
-      if (!format || (format.tag !== 3 && format.tag !== 0xfffe) || format.bits !== 32 || format.channels !== 2)
-        throw new Error("the page's mix is not 32-bit float stereo");
-      const end = Math.min(wav.length, at + 8 + size);
-      return { sampleRate: format.rate, data: wav.subarray(at + 8, end - ((end - at - 8) % 8)) };
-    }
-    at += 8 + size + (size % 2);
-  }
-  throw new Error("the page's mix has no sound data");
+  return { bytes: await encoder.end(), fed };
 }
 
 interface Encoder {

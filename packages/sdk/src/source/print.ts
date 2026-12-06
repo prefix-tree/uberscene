@@ -79,7 +79,7 @@ export function elementName(kind: Kind): string {
 export function printElement(spec: NodeSpec, indent = "", step = "  "): string {
   const name = elementName(spec.kind);
   const attrs = Object.entries(spec.props)
-    .filter(([k, v]) => v !== undefined && !(k === "id" && false))
+    .filter(([, v]) => v !== undefined)
     .map(([k, v]) => printProp(k, v))
     .filter(Boolean);
   const open = `${indent}<${name}${attrs.length ? ` ${attrs.join(" ")}` : ""}`;

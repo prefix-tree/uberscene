@@ -193,7 +193,9 @@ export default function Video() {
       }).ok,
     ).toBe(true);
     const out = foldToSource(plain, exec.log(), exec.state()).text;
-    expect(out).toContain('import { Mark } from "@uberscene/kit";');
+    // Into the file's own import from the kit, not a second import of it.
+    expect(out).toContain('import { Composition, Mark, Title, Track } from "@uberscene/kit";');
+    expect(out.match(/from "@uberscene\/kit"/g)).toHaveLength(1);
     expect(out).toContain('<Mark color="#f00">red</Mark>');
   });
 });

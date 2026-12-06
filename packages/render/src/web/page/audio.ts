@@ -1,6 +1,7 @@
 // The soundtrack, made in the export page: the player's audio plan, its clips decoded with WebCodecs, mixed sample by
 // sample, and encoded for the file's container (Opus with WebCodecs; AAC and MP3 with Mediabunny's WebAssembly
-// encoders, as Chrome on Linux has neither; WAV as plain PCM), or handed over as float PCM for the native encoder.
+// encoders, as Chrome on Linux has neither; WAV as plain PCM), or handed over as float PCM for the native encoder, a
+// stretch at a time.
 import { registerAacEncoder } from "@mediabunny/aac-encoder";
 import { registerMp3Encoder } from "@mediabunny/mp3-encoder";
 import {
@@ -17,13 +18,14 @@ import {
 } from "mediabunny";
 
 import { round3, sampleAtSeconds, samplesUntil } from "@uberscene/kit/schema";
-import { buildAudioPlan, type MediaResolver, makeNestedResolver } from "@uberscene/player/engine";
-import { hasProp, type ResolvedState } from "@uberscene/sdk";
+import type { MediaResolver } from "@uberscene/player/engine";
+import type { ResolvedState } from "@uberscene/sdk";
 
-import { clippingWarning, createLoudnessMeter, type Loudness } from "../../loudness";
+import { exportMix, interleaved, soundtrackPlan, soundtrackRate } from "../../export-mix";
+import { createLoudnessMeter, type Loudness } from "../../loudness";
 import { mixPlan } from "../../mixer";
 import { MediabunnyPcm } from "../../pcm";
-import type { AudioRequest } from "./protocol";
+import type { AudioRequest, MixRequest } from "./protocol";
 
 registerAacEncoder();
 registerMp3Encoder();
@@ -33,7 +35,6 @@ const CODEC: Readonly<Record<AudioRequest["container"], AudioCodec>> = {
   webm: "opus",
   mp3: "mp3",
   wav: "pcm-s16",
-  pcm: "pcm-f32",
 };
 
 export interface Soundtrack {
@@ -48,14 +49,9 @@ export async function renderSoundtrack(
   media: MediaResolver,
   r: AudioRequest,
 ): Promise<Soundtrack> {
-  const plan = buildAudioPlan(
-    state,
-    r.from,
-    r.to,
-    makeNestedResolver(() => state),
-  );
+  const plan = soundtrackPlan(state, r.from, r.to);
   if (plan.length === 0) return { bytes: null, codec: null, warnings: [] };
-  const sampleRate = sampleRateOf(state);
+  const sampleRate = soundtrackRate(state);
   const codec = CODEC[r.container];
   if (!(await canEncodeAudio(codec, { numberOfChannels: 2, sampleRate })))
     return {
@@ -79,21 +75,13 @@ export async function renderSoundtrack(
   output.addAudioTrack(source);
   await output.start();
   const missing: string[] = [];
-  const pcm = new MediabunnyPcm(
-    media,
-    r.missing === "silence"
-      ? (asset, reason) => missing.push(`asset error: ${reason}; "${asset}" is silent`)
-      : undefined,
-  );
-  // Measured before the clamp, then clamped here, so the mix runs once and the file sounds as it did.
-  const meter = createLoudnessMeter(sampleRate);
+  const pcm = pagePcm(media, r, missing);
+  const mix = exportMix(plan, pcm, { sampleRate, from: r.from, to: r.to });
   try {
-    for await (const block of mixPlan(plan, pcm, { sampleRate, from: r.from, to: r.to, clamp: false })) {
-      meter.add(block.left, block.right);
+    for await (const block of mix.blocks) {
       const planar = new Float32Array(block.left.length * 2);
       planar.set(block.left, 0);
       planar.set(block.right, block.left.length);
-      for (let i = 0; i < planar.length; i++) planar[i] = Math.max(-1, Math.min(1, planar[i] as number));
       const sample = new AudioSample({
         data: planar,
         format: "f32-planar",
@@ -111,11 +99,83 @@ export async function renderSoundtrack(
   } finally {
     pcm.dispose();
   }
-  const clips = clippingWarning(meter.result(), r.from);
+  const clips = mix.clipping();
   return {
     bytes: new Uint8Array(target.buffer as ArrayBuffer),
     codec,
     warnings: [...missing, ...(clips ? [clips] : [])],
+  };
+}
+
+/** The page's decoder of a clip's sound; with `missing: "silence"`, one that cannot open an asset is silent. */
+function pagePcm(media: MediaResolver, r: MixRequest, missing: string[]): MediabunnyPcm {
+  return new MediabunnyPcm(
+    media,
+    r.missing === "silence"
+      ? (asset, reason) => missing.push(`asset error: ${reason}; "${asset}" is silent`)
+      : undefined,
+  );
+}
+
+/** Bytes of float PCM handed over at a time: what the page holds of a mix for the native encoder. */
+const STRETCH_BYTES = 1 << 20;
+
+export interface SoundStream {
+  /** The next stretch of the mix, interleaved float stereo clamped, of about `STRETCH_BYTES`; null at its end. */
+  next(): Promise<Uint8Array | null>;
+  /** Asset and clipping warnings, once `next` has given null. */
+  warnings(): readonly string[];
+  /** Stops the mix early and lets its decoders go. */
+  close(): Promise<void>;
+}
+
+/**
+ * The mix for the native encoder, a stretch at a time, so neither the page nor the export holds the whole of it (an
+ * hour of float stereo is 1.4 GB). It has the export's sample rate and no sound when the range has none.
+ */
+export function streamSoundtrack(state: ResolvedState, media: MediaResolver, r: MixRequest): SoundStream {
+  const plan = soundtrackPlan(state, r.from, r.to);
+  const missing: string[] = [];
+  const pcm = pagePcm(media, r, missing);
+  const mix = exportMix(plan, pcm, { sampleRate: soundtrackRate(state), from: r.from, to: r.to });
+  let done = plan.length === 0;
+  const finish = async (): Promise<void> => {
+    done = true;
+    await mix.blocks.return();
+    pcm.dispose();
+  };
+  return {
+    async next() {
+      const parts: Float32Array[] = [];
+      let bytes = 0;
+      try {
+        while (!done && bytes < STRETCH_BYTES) {
+          const step = await mix.blocks.next();
+          if (step.done) await finish();
+          else {
+            const part = interleaved(step.value);
+            parts.push(part);
+            bytes += part.byteLength;
+          }
+        }
+      } catch (error) {
+        await finish();
+        throw error;
+      }
+      if (bytes === 0) return null;
+      const out = new Uint8Array(bytes);
+      let at = 0;
+      for (const part of parts) {
+        out.set(new Uint8Array(part.buffer, part.byteOffset, part.byteLength), at);
+        at += part.byteLength;
+      }
+      return out;
+    },
+    warnings() {
+      const clips = plan.length > 0 ? mix.clipping() : null;
+      return [...missing, ...(clips ? [clips] : [])];
+    },
+    close: () => (done ? Promise.resolve() : finish()),
   };
 }
 
@@ -151,13 +211,8 @@ export async function measureSound(
   const peaks = new Array<number>(columns).fill(0);
   const squares = new Array<number>(columns).fill(0);
   const counts = new Array<number>(columns).fill(0);
-  const plan = buildAudioPlan(
-    state,
-    from,
-    to,
-    makeNestedResolver(() => state),
-  );
-  const sampleRate = sampleRateOf(state);
+  const plan = soundtrackPlan(state, from, to);
+  const sampleRate = soundtrackRate(state);
   const total = Math.max(1, samplesUntil(to, sampleRate) - sampleAtSeconds(from, sampleRate));
   const windowFrames = Math.max(1, Math.round(WINDOW_S * sampleRate));
   const windows = new Array<number>(Math.ceil(total / windowFrames)).fill(0);
@@ -214,10 +269,4 @@ export async function measureSound(
     rmsDb: db(seen > 0 ? Math.sqrt(sum / seen) : 0),
     silences,
   };
-}
-
-/** The sample rate the composition asks the audio to run at, 48 kHz when it names none. */
-function sampleRateOf(state: ResolvedState): number {
-  const composition = state.items.get(state.composition.id);
-  return (composition && hasProp(composition, "sampleRate") ? composition.props.sampleRate : undefined) ?? 48000;
 }

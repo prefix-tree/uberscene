@@ -6,8 +6,6 @@ export interface HistoryEntry {
   readonly ts: number;
   readonly description: string;
   readonly groupId?: string;
-  /** Range of patch-log entries this action appended. */
-  readonly patchMark: readonly [number, number];
 }
 
 export interface HistorySnapshot {
@@ -37,7 +35,7 @@ export class ActionHistory {
     private readonly now: () => number = () => Date.now(),
   ) {}
 
-  push(action: Action, inverse: ActionInput, patchMark: readonly [number, number]): HistoryEntry {
+  push(action: Action, inverse: ActionInput): HistoryEntry {
     const ts = this.now();
     const last = this.undoStack[this.undoStack.length - 1];
     let groupId = this.currentGroup;
@@ -61,7 +59,6 @@ export class ActionHistory {
       inverse,
       ts,
       description: describeAction(action),
-      patchMark,
       ...(groupId ? { groupId } : {}),
     };
     this.undoStack.push(entry);

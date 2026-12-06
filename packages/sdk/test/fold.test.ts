@@ -44,7 +44,12 @@ describe("fold", () => {
     );
     const result = foldToSource(generated, exec.log(), exec.state());
     expect(result.skipped).toEqual([]);
-    expect(result.text).toContain(`import { Caption } from "${moduleName}";`);
+    // Added to the file's own kit import, which stays the only one.
+    const kitImports = [...result.text.matchAll(/import \{([^}]*)\} from "([^"]+)"/g)].filter(
+      (m) => m[2] === moduleName,
+    );
+    expect(kitImports).toHaveLength(1);
+    expect(kitImports[0]?.[1]).toMatch(/\bCaption\b/);
     expect(result.text).toContain("<Caption");
     expect(lint(result.text, { manifest }).filter((d) => d.severity === "error")).toEqual([]);
   });

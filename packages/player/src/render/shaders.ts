@@ -219,11 +219,20 @@ function planSteps(effects: readonly ShaderPass[]): PlannedStep[] {
   return out;
 }
 
+/**
+ * How many shader sources keep their programs. Editing a custom effect makes a new source on each keystroke that
+ * resolves, so the oldest are deleted from the GPU past this, or the context runs out of memory and is lost.
+ */
+const SOURCES_KEPT = 32;
+
 export class ShaderRunner {
   private canvas: AnyCanvas | null = null;
   private gl: Gl | null = null;
   private tried = false;
-  /** Built programs by source and variant, or the error a build gave: a shader that does not compile fails once. */
+  /**
+   * Built programs by source and variant, or the error a build gave: a shader that does not compile fails once. Least
+   * recently used first: past `SOURCES_KEPT` sources, the first goes and its programs are deleted.
+   */
   private readonly programs = new Map<string, Map<string, WebGLProgram | Error>>();
   /** Uniform locations by program and name. */
   private readonly locations = new WeakMap<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
@@ -469,9 +478,14 @@ export class ShaderRunner {
   ): WebGLProgram {
     const key = `${kind}|${final ? 1 : 0}|${declared.map((d) => `${d.name}:${d.glsl}`).join(",")}|${tables.join(",")}`;
     let bySource = this.programs.get(source);
-    if (!bySource) {
+    if (bySource) {
+      // Used now: to the end, the last to go.
+      this.programs.delete(source);
+      this.programs.set(source, bySource);
+    } else {
       bySource = new Map();
       this.programs.set(source, bySource);
+      this.forgetOldSources(gl);
     }
     const cached = bySource.get(key);
     if (cached instanceof Error) throw cached;
@@ -484,6 +498,15 @@ export class ShaderRunner {
       // Kept, so a typo in a shader is reported on each frame without compiling it again 60 times a second.
       bySource.set(key, error instanceof Error ? error : new Error(String(error)));
       throw error;
+    }
+  }
+
+  /** Deletes the programs of the least recently used sources past `SOURCES_KEPT`. */
+  private forgetOldSources(gl: Gl): void {
+    for (const [source, variants] of this.programs) {
+      if (this.programs.size <= SOURCES_KEPT) return;
+      this.programs.delete(source);
+      for (const program of variants.values()) if (!(program instanceof Error)) gl.deleteProgram(program);
     }
   }
 
@@ -519,6 +542,8 @@ export class ShaderRunner {
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS))
         throw new Error(`the shader does not link: ${asWritten(gl.getProgramInfoLog(program))}`);
+      // Linked: the shaders go with the program when it is deleted, not left behind on the GPU.
+      for (const shader of made) gl.deleteShader(shader);
       return program;
     } catch (error) {
       for (const shader of made) gl.deleteShader(shader);

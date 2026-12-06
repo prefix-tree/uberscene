@@ -15,6 +15,8 @@ import type {
   InkBounds,
   ListenRequest,
   ListenResult,
+  MixRequest,
+  MixStretch,
   PageApi,
   SegmentRequest,
   TilesRequest,
@@ -230,6 +232,29 @@ export class BrowserEngine {
     });
   }
 
+  /**
+   * The page's mix of [from, to) for the native encoder: interleaved float stereo clamped to full scale, at the
+   * composition's sample rate, handed to `write` a stretch at a time so no whole copy is held. Returns its warnings.
+   */
+  async mix(request: MixRequest, write: (pcm: Uint8Array) => Promise<void>): Promise<readonly string[]> {
+    return this.on(async (page) => {
+      await page.evaluate((req: MixRequest) => window.__uberscene!.mixStart(req), request);
+      try {
+        for (;;) {
+          const r: MixStretch = await page.evaluate(() => window.__uberscene!.mixNext(), undefined);
+          if (r.warnings) return r.warnings;
+          await write(await read(page, r.length));
+        }
+      } catch (error) {
+        await within(
+          page.evaluate(() => window.__uberscene!.mixStop(), undefined),
+          SHUTDOWN_ASK_MS,
+        ).catch(() => undefined);
+        throw error;
+      }
+    });
+  }
+
   /** The ink of each overlay and of the captions at `t`, for the layout check. */
   async bounds(t: number, options?: BoundsOptions): Promise<readonly InkBounds[]> {
     return this.on((page) =>
@@ -407,15 +432,23 @@ async function openPage(browser: Browser, url: string, warn: ((m: string) => voi
   return page;
 }
 
-async function read(page: Page, length: number): Promise<Uint8Array> {
+function read(page: Page, length: number): Promise<Uint8Array> {
+  return readInParts(length, (offset, size) =>
+    page.evaluate((r: { offset: number; size: number }) => window.__uberscene!.read(r.offset, r.size), {
+      offset,
+      size,
+    }),
+  );
+}
+
+/** Bytes a page holds, `length` of them, read through `part`, which gives base64 of [offset, offset + size). */
+export async function readInParts(
+  length: number,
+  part: (offset: number, size: number) => Promise<string>,
+): Promise<Uint8Array> {
   const bytes = new Uint8Array(length);
-  for (let offset = 0; offset < length; offset += READ_CHUNK) {
-    const part = await page.evaluate(
-      ({ offset, size }: { offset: number; size: number }) => window.__uberscene!.read(offset, size),
-      { offset, size: READ_CHUNK },
-    );
-    bytes.set(Buffer.from(part, "base64"), offset);
-  }
+  for (let offset = 0; offset < length; offset += READ_CHUNK)
+    bytes.set(Buffer.from(await part(offset, READ_CHUNK), "base64"), offset);
   return bytes;
 }
 

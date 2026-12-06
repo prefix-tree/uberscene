@@ -68,8 +68,7 @@ export interface NativeEncodeOptions {
 export interface AudioRequest {
   readonly from: number;
   readonly to: number;
-  /** `pcm` is the mix itself, clamped, as a WAV of 32-bit float stereo: for the native encoder to encode. */
-  readonly container: "mp4" | "webm" | "mp3" | "wav" | "pcm";
+  readonly container: "mp4" | "webm" | "mp3" | "wav";
   /** Bits per second, for the codecs that take one. */
   readonly bitrate: number;
   /**
@@ -77,6 +76,15 @@ export interface AudioRequest {
    * export's `onAssetError: "continue"` asks. Left out, it fails the mix.
    */
   readonly missing?: "silence";
+}
+
+/** The mix itself, for the native encoder: no container, no codec. */
+export type MixRequest = Pick<AudioRequest, "from" | "to" | "missing">;
+
+/** A stretch of the mix: its bytes wait for `read`. At the end, `length` is 0 and the warnings are given. */
+export interface MixStretch {
+  readonly length: number;
+  readonly warnings: readonly string[] | null;
 }
 
 interface AudioResult {
@@ -198,6 +206,12 @@ export interface PageApi {
   segment(request: SegmentRequest): Promise<number | { readonly session: string }>;
   /** Mixes and encodes the soundtrack; its bytes wait for `read`. */
   audio(request: AudioRequest): Promise<AudioResult>;
+  /** Starts the mix for the native encoder, taken a stretch at a time with `mixNext`; replaces one not finished. */
+  mixStart(request: MixRequest): Promise<void>;
+  /** Mixes the next stretch, interleaved float stereo clamped to full scale. */
+  mixNext(): Promise<MixStretch>;
+  /** Stops the mix early. */
+  mixStop(): Promise<void>;
   /** Steps to `t` and measures the ink of each overlay and of the captions there, and of named parts when asked. */
   bounds(t: number, options?: BoundsOptions): Promise<readonly InkBounds[]>;
   /** Draws one frame as PNG or JPEG; returns its length in bytes. */

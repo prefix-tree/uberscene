@@ -1,5 +1,5 @@
 import { carry, carryMarkerRemoval } from "../../actions/carry";
-import { define, insertNode, makePropHandler, rawNode, siblingAfter } from "../../actions/handler-kit";
+import { define, insertNode, makePropHandler, rawNode, siblingBefore } from "../../actions/handler-kit";
 import type { Handlers } from "../../actions/registry";
 import { invalid, nodeOfSpec, nodeSpecOf, ok } from "../../actions/types";
 import type { Json } from "../../patches/types";
@@ -48,7 +48,7 @@ export const markerHandlers = {
           type: "marker/restore",
           params: {
             node: nodeSpecOf(rawNode(before, a.params.markerId)!),
-            after: siblingAfter(before, a.params.markerId),
+            after: siblingBefore(before, a.params.markerId),
           },
         }),
         fold: () => [],

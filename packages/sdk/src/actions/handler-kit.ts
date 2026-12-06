@@ -168,7 +168,8 @@ export function rawProp(state: ResolvedState, id: string, prop: string): Json | 
   return asJson(node?.props[prop]);
 }
 
-export function siblingAfter(state: ResolvedState, id: string): string | null {
+/** The id of the element just before `id` among its parent's children; null for the first. */
+export function siblingBefore(state: ResolvedState, id: string): string | null {
   const node = rawNode(state, id);
   const parent = node?.parent ? rawNode(state, node.parent) : undefined;
   if (!node || !parent) return null;
@@ -192,7 +193,7 @@ export function placementOf(state: ResolvedState, id: string): PlacementSpec {
       : { anchor: node.props.anchor };
   }
   if (typeof node.props.start === "number") return { start: node.props.start };
-  return { after: siblingAfter(state, id) };
+  return { after: siblingBefore(state, id) };
 }
 
 /** `base`, or `base-2`, `base-3`, … until it names nothing in the tree, the resolved items or `taken`. */

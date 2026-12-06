@@ -13,14 +13,7 @@ import generateMedia, { mediaDir } from "../../player/e2e/gen-media";
 import { directoryResolver, type LoadedVideo, loadVideo } from "../src";
 import { mixPlan, type PcmBuffer, type PcmProvider } from "../src/mixer";
 import { codecBinary } from "../src/native/codecs";
-import {
-  encodePageMix,
-  floatWav,
-  mixNatively,
-  NativePcm,
-  NativeSoundUnavailable,
-  parseStretch,
-} from "../src/native/soundtrack";
+import { encodeSound, mixNatively, NativePcm, NativeSoundUnavailable, parseStretch } from "../src/native/soundtrack";
 
 const composition = join(import.meta.dirname, "..", "..", "player", "e2e", "app", "composition.tsx");
 
@@ -129,42 +122,6 @@ describe("the native sound header", () => {
 
   it("refuses sound cut short", () => {
     expect(() => parseStretch(stretch(48000, [[1, 2, 3]]).subarray(0, 20), 1)).toThrow(/not 1 channels of 3 frames/);
-  });
-});
-
-describe("the page's mix as float PCM", () => {
-  const wav = (tag: number, bits: number, channels: number, frames: number): Uint8Array => {
-    const out = new Uint8Array(44 + frames * channels * (bits / 8));
-    const view = new DataView(out.buffer);
-    const put = (at: number, s: string): void =>
-      out.set(
-        [...s].map((c) => c.charCodeAt(0)),
-        at,
-      );
-    put(0, "RIFF");
-    view.setUint32(4, out.length - 8, true);
-    put(8, "WAVE");
-    put(12, "fmt ");
-    view.setUint32(16, 16, true);
-    view.setUint16(20, tag, true);
-    view.setUint16(22, channels, true);
-    view.setUint32(24, 44100, true);
-    view.setUint16(34, bits, true);
-    put(36, "data");
-    view.setUint32(40, out.length - 44, true);
-    return out;
-  };
-
-  it("finds the samples and the rate of a float stereo WAV", () => {
-    const { sampleRate, data } = floatWav(wav(3, 32, 2, 10));
-    expect(sampleRate).toBe(44100);
-    expect(data.length).toBe(80);
-  });
-
-  it("refuses a WAV of another format", () => {
-    expect(() => floatWav(wav(1, 16, 2, 10))).toThrow(/32-bit float stereo/);
-    expect(() => floatWav(wav(3, 32, 1, 10))).toThrow(/32-bit float stereo/);
-    expect(() => floatWav(new Uint8Array(8))).toThrow(/not a WAV/);
   });
 });
 
@@ -293,32 +250,33 @@ describe.skipIf(!binary)("the native soundtrack", () => {
     expect(decodedStereo(file).length / 2).toBeCloseTo(96000, -3);
   });
 
-  it("encodes the page's mix when the page mixed it", async () => {
+  it("encodes the page's mix as it comes, a stretch at a time", async () => {
     const frames = 4800;
-    const wav = new Uint8Array(44 + frames * 8);
-    const view = new DataView(wav.buffer);
-    const put = (at: number, s: string): void =>
-      wav.set(
-        [...s].map((c) => c.charCodeAt(0)),
-        at,
-      );
-    put(0, "RIFF");
-    view.setUint32(4, wav.length - 8, true);
-    put(8, "WAVE");
-    put(12, "fmt ");
-    view.setUint32(16, 16, true);
-    view.setUint16(20, 3, true);
-    view.setUint16(22, 2, true);
-    view.setUint32(24, 48000, true);
-    view.setUint16(34, 32, true);
-    put(36, "data");
-    view.setUint32(40, frames * 8, true);
-    for (let i = 0; i < frames; i++) {
-      const v = Math.sin((i / 48000) * 440 * 2 * Math.PI) * 0.5;
-      view.setFloat32(44 + i * 8, v, true);
-      view.setFloat32(48 + i * 8, -v, true);
-    }
-    const bytes = await encodePageMix({ binary: binary as string, wav, container: "wav", bitrate: 128_000 });
+    const stretches: number[] = [];
+    const { bytes, fed } = await encodeSound({
+      binary: binary as string,
+      container: "wav",
+      sampleRate: 48000,
+      bitrate: 128_000,
+      feed: async (write) => {
+        // Stretches of uneven length, as the page hands them over.
+        for (let at = 0; at < frames; ) {
+          const n = Math.min(frames - at, 1000 + stretches.length * 7);
+          const pcm = new Float32Array(n * 2);
+          for (let i = 0; i < n; i++) {
+            const v = Math.sin(((at + i) / 48000) * 440 * 2 * Math.PI) * 0.5;
+            pcm[2 * i] = v;
+            pcm[2 * i + 1] = -v;
+          }
+          await write(new Uint8Array(pcm.buffer));
+          stretches.push(n);
+          at += n;
+        }
+        return "fed";
+      },
+    });
+    expect(fed).toBe("fed");
+    expect(stretches.length).toBeGreaterThan(1);
     const file = join(dir, "page.wav");
     writeFileSync(file, bytes);
     const out = decodedStereo(file);

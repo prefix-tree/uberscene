@@ -7,7 +7,7 @@ import {
   onElement,
   placementOf,
   rawNode,
-  siblingAfter,
+  siblingBefore,
   uniqueId,
   validateTarget,
 } from "../../actions/handler-kit";
@@ -147,7 +147,7 @@ export const nestedHandlers = {
         insertNode(log, rawNode(state, trackId)?.parent ?? state.tree.root.id, after, track);
         after = track.id;
       }
-      if (plan.gap) insertNode(log, trackId, siblingAfter(state, a.params.id), plan.gap);
+      if (plan.gap) insertNode(log, trackId, siblingBefore(state, a.params.id), plan.gap);
       log.append({ op: "remove", id: a.params.id });
     },
     invert: (a, before) => {
@@ -167,7 +167,7 @@ export const nestedHandlers = {
             place: placementOf(before, a.params.id),
             props: rest,
             children: spec.children ?? [],
-            after: siblingAfter(before, a.params.id),
+            after: siblingBefore(before, a.params.id),
           },
         },
       ];

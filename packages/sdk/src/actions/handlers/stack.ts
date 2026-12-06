@@ -3,7 +3,7 @@ import type { Kind } from "@uberscene/kit/schema";
 
 import type { PatchLog } from "../../patches/types";
 import type { ResolvedState } from "../../resolve/resolve";
-import { rawNode, siblingAfter } from "../handler-kit";
+import { rawNode, siblingBefore } from "../handler-kit";
 import { type NodeSpec, nodeOfSpec } from "../types";
 
 export function childrenOfKind(state: ResolvedState, parentId: string, kind: Kind) {
@@ -13,7 +13,7 @@ export function childrenOfKind(state: ResolvedState, parentId: string, kind: Kin
 /** Where a replaced collection sits: where its first member was, or after the other children when there was none. */
 export function stackPosition(state: ResolvedState, parentId: string, kind: Kind): string | null {
   const first = childrenOfKind(state, parentId, kind)[0];
-  return first ? siblingAfter(state, first.id) : lastNonStack(state, parentId, kind);
+  return first ? siblingBefore(state, first.id) : lastNonStack(state, parentId, kind);
 }
 
 export function replaceAll(

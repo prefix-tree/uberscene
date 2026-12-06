@@ -123,24 +123,29 @@ function importEdit(text: string, placement: LayerPlacement): SourceEdit {
 
 const KIT = ["@uberscene/kit", "@cut/kit"];
 
-/** `Layer` added to the file's import from the kit, or a kit import of its own, unless the file has it already. */
-/** The edit that imports an element of the kit by name, in the file's own kit import when it has one; null when it is imported. */
-export function kitImportEdit(text: string, id: string, name: string): SourceEdit | null {
+/**
+ * The edit that imports elements of the kit by name: into the file's own kit import, kept in order, when it lists names
+ * alone, else on an import line of their own. Null when the file imports them all already.
+ */
+export function kitImportEdit(text: string, id: string, ...names: readonly string[]): SourceEdit | null {
   const { ast } = parseSource(text);
   const imports = ast.program.body.filter(t.isImportDeclaration);
-  if (imports.some((node) => node.specifiers.some((s) => s.local.name === name))) return null;
+  const bound = new Set(imports.flatMap((node) => node.specifiers.map((s) => s.local.name)));
+  const wanted = [...new Set(names)].filter((name) => !bound.has(name));
+  if (wanted.length === 0) return null;
   const kit = imports.find((node) => KIT.includes(node.source.value) && node.importKind !== "type");
   const named = kit?.specifiers.filter(t.isImportSpecifier) ?? [];
   if (kit && named.length > 0 && named.length === kit.specifiers.length) {
     // Keep the list in order: written again with the name among them, each as it was written.
     const parts = named.map((s) => ({ name: s.local.name, text: text.slice(s.start ?? 0, s.end ?? 0) }));
-    parts.push({ name, text: name });
+    parts.push(...wanted.map((name) => ({ name, text: name })));
     parts.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
     const first = named[0] as t.ImportSpecifier;
     const last = named.at(-1) as t.ImportSpecifier;
     return { kind: "text", id, range: [first.start ?? 0, last.end ?? 0], text: parts.map((p) => p.text).join(", ") };
   }
-  const pos = imports.at(-1)?.end ?? 0;
-  const line = `import { ${name} } from "@uberscene/kit";`;
+  const pos = imports.at(-1)?.end ?? ast.program.directives.at(-1)?.end ?? 0;
+  const sorted = wanted.sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  const line = `import { ${sorted.join(", ")} } from "${kit?.source.value ?? "@uberscene/kit"}";`;
   return { kind: "insert", id, range: [pos, pos], text: pos === 0 ? `${line}\n` : `\n${line}` };
 }

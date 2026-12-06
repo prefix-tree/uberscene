@@ -12,6 +12,7 @@ import { INTERIOR_PREFIX } from "../resolve/tree";
 import { bake } from "./bake";
 import { applyEdits, lineRange, type SourceEdit } from "./edits";
 import { buildSourceIndex, type ElementSite, type PropEntry, type PropSite, type SourceIndex } from "./index";
+import { kitImportEdit } from "./insert-layer";
 import { declaredIdentifiers } from "./lint/rules/fonts";
 import { identifier } from "./lint/rules/theme";
 import type { Range } from "./parse";
@@ -34,19 +35,8 @@ function elementImports(text: string): SourceEdit[] {
       if (known && !path.scope.hasBinding(name.name)) missing.add(name.name);
     },
   });
-  if (!missing.size) return [];
-  const imports = ast.program.body.filter(t.isImportDeclaration);
-  const kitImport = imports.find((node) => node.source.value === "@uberscene/kit" || node.source.value === "@cut/kit");
-  const pos = imports.at(-1)?.end ?? ast.program.directives.at(-1)?.end ?? 0;
-  const moduleName = kitImport?.source.value ?? "@uberscene/kit";
-  return [
-    {
-      kind: "insert",
-      id: "composition",
-      range: [pos, pos],
-      text: `\nimport { ${[...missing].sort().join(", ")} } from ${JSON.stringify(moduleName)};\n`,
-    },
-  ];
+  const edit = kitImportEdit(text, "composition", ...missing);
+  return edit ? [edit] : [];
 }
 
 export interface FoldResult {

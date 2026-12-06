@@ -40,11 +40,6 @@ export function planSegments(
   return out;
 }
 
-export interface Fed {
-  /** Timestamp, in seconds from the start of the output, of the end of the last packet written. */
-  readonly end: number;
-}
-
 /**
  * Writes one segment's packets into the final video track, shifted to where the segment belongs.
  * Timestamps are snapped to the frame grid: a WebM stores milliseconds, and the offset is exact.
@@ -58,7 +53,7 @@ export async function feedSegment(
     config: { current: VideoDecoderConfig | null };
   },
   before: (timestamp: number) => Promise<void>,
-): Promise<Fed> {
+): Promise<void> {
   const input = new Input({ source: new BufferSource(bytes), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
@@ -70,7 +65,6 @@ export async function feedSegment(
       throw new Error(
         `segments were encoded with different settings (${first.codec} against ${config.codec}); they cannot be joined`,
       );
-    let end = 0;
     for await (const packet of new EncodedPacketSink(track).packets()) {
       const frame = Math.round(packet.timestamp * into.fps) + into.offsetFrames;
       const timestamp = frame / into.fps;
@@ -79,10 +73,8 @@ export async function feedSegment(
         packet.clone({ timestamp, duration: 1 / into.fps }),
         first ? undefined : { decoderConfig: config },
       );
-      end = Math.max(end, timestamp + 1 / into.fps);
     }
     into.config.current ??= config;
-    return { end };
   } finally {
     input.dispose();
   }
@@ -104,7 +96,7 @@ export async function feedPackets(
     height: number;
   },
   before: (timestamp: number) => Promise<void>,
-): Promise<Fed> {
+): Promise<void> {
   const config: VideoDecoderConfig = {
     codec: into.codec,
     codedWidth: into.width,
@@ -116,7 +108,6 @@ export async function feedPackets(
     throw new Error("the native encoder wrote segments with different settings; they cannot be joined");
   if (encoded.packets[0] && !encoded.packets[0].key)
     throw new Error("a segment from the native encoder does not start on a keyframe");
-  let end = 0;
   for (const [i, packet] of encoded.packets.entries()) {
     const timestamp = (packet.pts + into.offsetFrames) / into.fps;
     await before(timestamp);
@@ -124,10 +115,8 @@ export async function feedPackets(
       new EncodedPacket(packet.data, packet.key ? "key" : "delta", timestamp, 1 / into.fps),
       !first && i === 0 ? { decoderConfig: config } : undefined,
     );
-    end = Math.max(end, timestamp + 1 / into.fps);
   }
   into.config.current ??= config;
-  return { end };
 }
 
 /**

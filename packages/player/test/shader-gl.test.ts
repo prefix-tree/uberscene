@@ -144,3 +144,24 @@ describe("a WebGL context", () => {
     expect(disposed).toEqual([first, second]);
   });
 });
+
+describe("shaders edited many times", () => {
+  it("keeps the programs of the latest sources and deletes the rest, shaders and all", () => {
+    const { counts, createCanvas } = fakeGl();
+    const runner = new ShaderRunner(4, 4, createCanvas) as unknown as Internals;
+    const gl = runner.context();
+    // One source per keystroke, as a custom effect is typed; the first is still in use, every frame.
+    const first = "void main() { /* 0 */ }";
+    for (let key = 0; key < 200; key++) {
+      runner.programFor(gl, "effect", first, [], true, []);
+      runner.programFor(gl, "effect", `void main() { /* ${key + 1} */ }`, [], true, []);
+    }
+    expect(counts.programs).toBe(201);
+    expect(counts.programs - counts.deletedPrograms).toBeLessThanOrEqual(32);
+    expect(counts.deletedShaders).toBe(counts.shaders);
+    // The one used every frame was never dropped, so never built again.
+    const built = counts.programs;
+    runner.programFor(gl, "effect", first, [], true, []);
+    expect(counts.programs).toBe(built);
+  });
+});
