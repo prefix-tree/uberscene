@@ -3,7 +3,7 @@
 // `encode-audio` writes must hold it. Runs against the real binary, without a browser; skipped when it is not built
 // (`pnpm native:build`).
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -178,12 +178,15 @@ describe.skipIf(!binary)("the native soundtrack", () => {
   });
 
   it("stops the decoders still running when the mix is let go", async () => {
-    // A decoder that never finishes, named so this test finds only its own.
+    // A decoder that never finishes, and says which process it is.
     const slow = join(dir, "slow-codec.sh");
-    writeFileSync(slow, "#!/bin/sh\nexec sleep 47.31\n", { mode: 0o755 });
+    const pidFile = join(dir, "slow-codec.pid");
+    writeFileSync(slow, `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 60\n`, { mode: 0o755 });
     const running = (): boolean => {
+      if (!existsSync(pidFile)) return false;
       try {
-        return execFileSync("pgrep", ["-f", "sleep 47.31"], { encoding: "utf8" }).trim() !== "";
+        process.kill(Number(readFileSync(pidFile, "utf8")), 0);
+        return true;
       } catch {
         return false;
       }
