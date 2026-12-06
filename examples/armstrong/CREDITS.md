@@ -10,13 +10,13 @@ The pictures, written into `media/` by `scripts/fetch.ts`. All are NASA's and in
 | `inlm` | [as11-37-5528](https://images.nasa.gov/details/as11-37-5528) | Armstrong in the lunar module after the moonwalk, July 1969 |
 | `control` | [S69-39817](https://images.nasa.gov/details/S69-39817) | Mission Control during the Apollo 11 moonwalk, the television picture on its wall |
 | `portrait64` | [s64-31452](https://images.nasa.gov/details/s64-31452) | Armstrong's portrait, 1964 |
-| `moon` | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) | the Moon's surface in colour, from the Lunar Reconnaissance Orbiter (NASA's Scientific Visualization Studio) |
+| `fullmoon` | [as11-44-6667](https://images.nasa.gov/details/as11-44-6667) | the full Moon, photographed from Apollo 11 on the way home, July 1969 |
+| `eagle` | [as11-44-6581](https://images.nasa.gov/details/as11-44-6581) | the lunar module Eagle in lunar orbit, photographed from the command module, 20 July 1969 (cropped to the lander) |
 
 The room, kept in `media/` under their file names.
 
 | File | Source | Licence |
 |---|---|---|
 | `capsule.glb` | [Gemini](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Gemini), NASA 3D Resources | public domain |
-| `lander.glb` | [Apollo Lunar Module](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Apollo%20Lunar%20Module), NASA 3D Resources, written again without Draco compression | public domain |
 | `studio.hdr` | [Studio Small 08](https://polyhaven.com/a/studio_small_08), Poly Haven | CC0 |
 | `wood.jpg`, `wood-rough.jpg`, `wood-normal.jpg` | [Wood Table 001](https://polyhaven.com/a/wood_table_001), Poly Haven | CC0 |

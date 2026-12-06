@@ -5,7 +5,7 @@ import type { ThreeSetupFunction } from "@uberscene/kit";
 
 import { clamp, follow, type Key, ramp, type Shot, type Vec } from "./lens";
 import { S } from "./opening";
-import { LIGHT, PRINTS, printPicture, type Room } from "./set";
+import { cutOut, LIGHT, PRINTS, type Room } from "./set";
 
 /** The moments of the chapter, in seconds of the film. */
 export const D = {
@@ -148,28 +148,7 @@ export function desk(setup: Parameters<ThreeSetupFunction>[0], made: Room): (tim
   const { scene, camera, THREE } = setup;
 
   // The trainer, cut out of its sky, lying exactly on its own print until it lifts.
-  const height = TRAINER.width * TRAINER.aspect;
-  const cutShape = new THREE.PlaneGeometry(TRAINER.width, height);
-  cutShape.rotateX(-Math.PI / 2);
-  const cut = new THREE.Mesh(
-    cutShape,
-    new THREE.MeshStandardMaterial({ roughness: 0.5, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide }),
-  );
-  cut.rotation.y = TRAINER.turn;
-  cut.castShadow = true;
-  cut.visible = false;
-  scene.add(cut);
-  // biome-ignore lint/suspicious/noExplicitAny: three.js objects are untyped in a film file.
-  let whole: any = null;
-  // biome-ignore lint/suspicious/noExplicitAny: three.js objects are untyped in a film file.
-  let emptied: any = null;
-  void setup.hold(printPicture(setup, THREE, TRAINER, "cut")).then((picture) => {
-    cut.material.map = picture;
-    cut.material.needsUpdate = true;
-  });
-  void setup.hold(printPicture(setup, THREE, TRAINER, "emptied")).then((picture) => {
-    emptied = picture;
-  });
+  const { cut, lift } = cutOut(setup, made, "trainer");
 
   const pageMap = new THREE.CanvasTexture(calendar());
   pageMap.colorSpace = THREE.SRGBColorSpace;
@@ -204,11 +183,7 @@ export function desk(setup: Parameters<ThreeSetupFunction>[0], made: Room): (tim
 
   return (time) => {
     const shot = shotAt(time);
-    const paper = made.papers.trainer;
-    if (!whole && paper.material.map) whole = paper.material.map;
-    const lifted = time >= D.lift;
-    if (whole && emptied) paper.material.map = lifted ? emptied : whole;
-    cut.visible = lifted;
+    lift(time >= D.lift);
     const at = trainerAt(time);
     cut.position.set(at[0], at[1], at[2]);
     const up = ramp(time, D.lift, D.lift + 1.3);

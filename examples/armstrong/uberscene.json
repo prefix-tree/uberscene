@@ -42,12 +42,19 @@
       "height": 1919,
       "id": "portrait64"
     },
-    "moon": {
+    "fullmoon": {
+      "kind": "image",
+      "duration": 0,
+      "width": 1910,
+      "height": 1920,
+      "id": "fullmoon"
+    },
+    "eagle": {
       "kind": "image",
       "duration": 0,
       "width": 2048,
-      "height": 1024,
-      "id": "moon"
+      "height": 2048,
+      "id": "eagle"
     }
   }
 }

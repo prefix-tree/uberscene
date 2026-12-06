@@ -10,7 +10,7 @@ each change of place is carried by an object crossing the lens or by a pull of f
 | `move.ts` | The chapters in order, the phrases and the labels. |
 | `opening.ts` | 0 to 11 s: the helmet print, the desk, the model that becomes Gemini 8 and crosses the lens. |
 | `desk.ts` | 11 to 22 s: the trainer lifting off its print, the calendar page, night, the year. |
-| `moon.ts` | 22 to 34 s: the Moon behind the year, the lander coming apart, the computer's alarm. |
+| `moon.ts` | 22 to 34 s: the Moon's disc lifting off its print, the lander standing up out of its photograph, in at its hull to the computer's alarm. |
 | `descent.ts` | 34 to 48 s: through the alarm's first figure to the ground, the fuel ring, his pulse, the horizon. |
 | `home.ts` | 48 to 58 s: the horizon becomes a photograph of a television on the desk; his face; the name. |
 | `set.ts` | The room: desk, cutting mat, prints, the capsule model, the lights. |

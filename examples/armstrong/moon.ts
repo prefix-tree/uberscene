@@ -1,35 +1,60 @@
-// The film's third chapter: the year goes out and what is behind it, far past the desk, is the Moon. The lens leaves
-// the desk for it; the lander drifts in before it and comes apart to be named; the lens goes in at its hull, and
-// inside is the computer's display, showing an alarm.
+// The film's third chapter, all of it on the desk. The year goes out; under it lies a print of the Moon, and the
+// lens comes down on it as its disc lifts off the paper. Beside it is the photograph of the lander in orbit: the
+// lander stands up out of its print, is named, and the lens goes in at its hull, through a hole cut there. Behind
+// the hole, in the dark, is the computer's display, showing an alarm.
 import type { ThreeSetupFunction } from "@uberscene/kit";
 
 import { D } from "./desk";
 import { follow, type Key, ramp, type Shot, type Vec } from "./lens";
-import { LIGHT, type Room, stars } from "./set";
+import { cutOut, LAMP_AT, LIGHT, PRINTS, type Room } from "./set";
 
 /** The moments of the chapter, in seconds of the film. */
 export const M = {
   start: D.end,
-  moon: D.end + 2.4,
-  lander: D.end + 4.4,
-  apart: D.end + 5.2,
-  whole: D.end + 7.4,
-  dive: D.end + 7.8,
-  cover: D.end + 8.7,
-  panel: D.end + 9,
+  moon: D.end + 1.9,
+  lift: D.end + 1.6,
+  eagle: D.end + 4.2,
+  stand: D.end + 4.2,
+  level: D.end + 6.5,
+  dive: D.end + 7.1,
+  panel: D.end + 8.8,
   again: D.end + 10.6,
   end: D.end + 12,
 } as const;
 
 const FOV = 40;
 const UP: Vec = [0, 1, 0];
-/** Where the lander hangs, and how tall it is. */
-const LANDER: Vec = [0.35, 1.0, -3.4];
-const TALL = 0.5;
-/** The Moon, far behind the lander. */
-const MOON: Vec = [-0.6, 2.3, -15];
-/** The cabin: a place of its own, far from the desk, where the display is. */
-const DISPLAY: Vec = [6, 0, -6];
+const MOON = PRINTS.fullmoon;
+const EAGLE = PRINTS.eagle;
+/** How high the Moon's disc and the lander rise off their prints, how far they stand up, and how much they grow. */
+const DISC = { rise: 0.13, stand: 1.3, grow: 0.12 } as const;
+const CRAFT = { rise: 0.15, stand: Math.PI / 2 - 0.04, grow: 0.1 } as const;
+
+/** The middle of the hole in the lander's hull, once it stands. */
+const HULL: Vec = (() => {
+  const corners = EAGLE.hole;
+  const u = corners.reduce((sum, corner) => sum + corner[0], 0) / corners.length - 0.5;
+  const v = corners.reduce((sum, corner) => sum + corner[1], 0) / corners.length - 0.5;
+  const size = EAGLE.width * (1 + CRAFT.grow);
+  return [
+    EAGLE.x + u * size,
+    0.008 + CRAFT.rise - v * size * EAGLE.aspect * Math.sin(CRAFT.stand),
+    EAGLE.z + v * size * EAGLE.aspect * Math.cos(CRAFT.stand),
+  ];
+})();
+/** Where the lens waits before it goes in, and the line it then flies: through the hole and on into the dark. */
+const BEFORE: Vec = [HULL[0] - 0.012, HULL[1] + 0.012, EAGLE.z + 0.44];
+const along = (far: number): Vec => {
+  const line = [HULL[0] - BEFORE[0], HULL[1] - BEFORE[1], HULL[2] - BEFORE[2]] as const;
+  const length = Math.hypot(...line);
+  return [
+    BEFORE[0] + (line[0] / length) * far,
+    BEFORE[1] + (line[1] / length) * far,
+    BEFORE[2] + (line[2] / length) * far,
+  ];
+};
+/** The cabin: the display hangs in the dark behind the lander, on that line, so it shows through the hole. */
+const DISPLAY: Vec = along(2.5);
 
 /** The middle of the row of figures the alarm shows in. */
 const ALARM: Vec = [DISPLAY[0] + 0.048, DISPLAY[1] + 0.009, DISPLAY[2]];
@@ -40,43 +65,54 @@ export const LAST = { from: [ALARM[0] + 0.01, ALARM[1] + 0.012, ALARM[2] + 0.3] 
 
 const PATH: readonly Key[] = [
   { at: M.start, from: [0.0, 0.33, 0.7], focus: [0.02, 0.4, -1.25], up: UP, aperture: 0.012, fov: FOV },
-  { at: M.moon, from: [0.06, 0.52, -0.7], focus: [-0.1, 1.1, -5], up: UP, aperture: 0.012, fov: FOV },
-  { at: M.lander, from: [-0.05, 0.84, -1.75], focus: LANDER, up: UP, aperture: 0.014, fov: FOV },
-  { at: M.whole, from: [0.8, 0.92, -1.95], focus: LANDER, up: UP, aperture: 0.014, fov: FOV },
   {
-    at: M.cover,
-    from: [LANDER[0] + 0.03, LANDER[1] + 0.1, LANDER[2] + 0.1],
-    focus: LANDER,
+    at: M.moon,
+    from: [MOON.x - 0.03, 0.42, MOON.z + 0.38],
+    focus: [MOON.x, 0.01, MOON.z],
     up: UP,
-    aperture: 0.004,
-    fov: FOV,
-  },
-  // In the dark of the hull, the lens is put before the computer's display.
-  {
-    at: M.cover,
-    from: [DISPLAY[0] - 0.05, DISPLAY[1] + 0.03, DISPLAY[2] + 0.62],
-    focus: DISPLAY,
-    up: UP,
-    aperture: 0.006,
+    aperture: 0.008,
     fov: FOV,
   },
   {
-    at: M.end,
-    from: LAST.from,
-    focus: LAST.focus,
+    at: M.moon + 1.5,
+    from: [MOON.x - 0.07, 0.2, MOON.z + 0.56],
+    focus: [MOON.x, DISC.rise, MOON.z],
     up: UP,
-    aperture: 0.004,
+    aperture: 0.008,
     fov: FOV,
   },
+  {
+    at: M.eagle,
+    from: [EAGLE.x + 0.05, 0.37, EAGLE.z + 0.42],
+    focus: [EAGLE.x, 0.01, EAGLE.z],
+    up: UP,
+    aperture: 0.008,
+    fov: FOV,
+  },
+  {
+    at: M.level,
+    from: [EAGLE.x - 0.07, 0.19, EAGLE.z + 0.58],
+    focus: [EAGLE.x, CRAFT.rise, EAGLE.z],
+    up: UP,
+    aperture: 0.01,
+    fov: FOV,
+  },
+  { at: M.dive, from: BEFORE, focus: HULL, up: UP, aperture: 0.006, fov: FOV },
+  { at: M.panel, from: along(1.9), focus: DISPLAY, up: UP, aperture: 0.006, fov: FOV },
+  { at: M.end, from: LAST.from, focus: LAST.focus, up: UP, aperture: 0.004, fov: FOV },
 ];
 
 export function shotAt(time: number): Shot {
   return follow(PATH, time);
 }
 
-export function landerAt(): Vec {
-  return LANDER;
+/** The lander's middle, once it has left its print. */
+export function landerAt(time: number): Vec {
+  return [EAGLE.x, 0.008 + CRAFT.rise * ramp(time, M.stand, M.stand + 1.3), EAGLE.z];
 }
+
+const LIT = "#ffe2b0";
+const UNLIT = "#140d05";
 
 /** A figure of the display, as seven strokes. */
 const STROKES: Record<string, string> = {
@@ -88,7 +124,7 @@ const STROKES: Record<string, string> = {
   "+": "",
 };
 
-/** The computer's display and keyboard: its warning lamps on the left, its green figures on the right. */
+/** The computer's display and keyboard: its warning lamps on the left, its lit figures on the right. */
 function display(alarm: string): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -110,15 +146,15 @@ function display(alarm: string): HTMLCanvasElement {
     pen.fillStyle = lit ? "#2a1800" : "#3a3b36";
     pen.fillText(name, x + 90, y + 50);
   });
-  // The figures: a black window, the words over each register in green.
-  pen.fillStyle = "#020503";
+  // The figures: a black window, the words over each register lit.
+  pen.fillStyle = "#050302";
   pen.fillRect(520, 70, 440, 630);
   const figure = (char: string, x: number, y: number, tall: number) => {
     const wide = tall * 0.5;
     const thick = tall * 0.11;
     const strokes = STROKES[char] ?? "";
     const bar = (name: string, bx: number, by: number, w: number, h: number) => {
-      pen.fillStyle = strokes.includes(name) ? "#3dff7a" : "#06140a";
+      pen.fillStyle = strokes.includes(name) ? LIT : UNLIT;
       pen.fillRect(x + bx, y + by, w, h);
     };
     bar("a", thick, 0, wide - thick * 2, thick);
@@ -134,7 +170,7 @@ function display(alarm: string): HTMLCanvasElement {
       figure(char, x + i * tall * 0.68, y, tall);
     });
   };
-  pen.fillStyle = "#3dff7a";
+  pen.fillStyle = LIT;
   pen.font = "600 24px 'JetBrains Mono', monospace";
   pen.fillText("VERB", 610, 100);
   pen.fillText("NOUN", 850, 100);
@@ -152,71 +188,12 @@ function display(alarm: string): HTMLCanvasElement {
 
 /** The chapter's part of the room, and what it does at each moment. */
 export function moon(setup: Parameters<ThreeSetupFunction>[0], made: Room): (time: number) => void {
-  const { scene, THREE, texture, model } = setup;
+  const { scene, THREE } = setup;
 
-  const sky = stars(THREE, 17);
-  scene.add(sky);
+  const disc = cutOut(setup, made, "fullmoon");
+  const craft = cutOut(setup, made, "eagle");
 
-  // The Moon, lit from the right, as it was that July: a little over half.
-  const ball = new THREE.Mesh(
-    new THREE.SphereGeometry(2.6, 96, 64),
-    new THREE.MeshStandardMaterial({ map: texture("asset:moon"), roughness: 1, metalness: 0, fog: false }),
-  );
-  ball.position.set(...MOON);
-  ball.rotation.y = -1.9;
-  ball.visible = false;
-  scene.add(ball);
-  const sun = new THREE.DirectionalLight("#fff4e6", 0);
-  sun.position.set(6, 3, 2);
-  scene.add(sun);
-
-  // The lander: NASA's model, its parts kept by the group they were built in, so it can come apart.
-  const craft = new THREE.Group();
-  craft.position.set(...LANDER);
-  craft.visible = false;
-  scene.add(craft);
-  const parts: {
-    part: { position: { copy(v: unknown): unknown; addScaledVector(v: unknown, k: number): unknown } };
-    home: unknown;
-    out: unknown;
-  }[] = [];
-  void setup.hold(model("asset:lander.glb")).then((file) => {
-    const body = file.scene;
-    const box = new THREE.Box3().setFromObject(body);
-    const size = box.getSize(new THREE.Vector3());
-    const middle = box.getCenter(new THREE.Vector3());
-    body.position.sub(middle);
-    craft.add(body);
-    craft.scale.setScalar(TALL / Math.max(size.x, size.y, size.z));
-    // Each group of parts leaves along the line from the craft's middle to its own.
-    const groups = new Map<string, { box: unknown; members: unknown[] }>();
-    // biome-ignore lint/suspicious/noExplicitAny: three.js objects are untyped in a film file.
-    body.traverse((part: any) => {
-      if (!part.isMesh) return;
-      part.material.fog = false;
-      // The file's surfaces are one dull plastic; the craft was foil and thin aluminium.
-      part.material.metalness = 0.82;
-      part.material.roughness = 0.34;
-      part.material.envMapIntensity = 2.2;
-      const name = /^group\d+/.exec(part.name)?.[0] ?? part.name;
-      const group = groups.get(name) ?? { box: new THREE.Box3(), members: [] as unknown[] };
-      // biome-ignore lint/suspicious/noExplicitAny: three.js objects are untyped in a film file.
-      (group.box as any).expandByObject(part);
-      group.members.push(part);
-      groups.set(name, group);
-    });
-    const reach = Math.max(size.x, size.y, size.z);
-    for (const group of groups.values()) {
-      // biome-ignore lint/suspicious/noExplicitAny: three.js objects are untyped in a film file.
-      const out = (group.box as any).getCenter(new THREE.Vector3()).sub(middle);
-      const far = out.length() / reach;
-      out.normalize().multiplyScalar(reach * (0.1 + far * 0.28));
-      // biome-ignore lint/suspicious/noExplicitAny: three.js objects are untyped in a film file.
-      for (const part of group.members as any[]) parts.push({ part, home: part.position.clone(), out });
-    }
-  });
-
-  // The display, in a dark cabin of its own: a panel with a lit face, and the amber of its lamp on the dark.
+  // The display, in the dark behind the lander: a lit face, and the amber of its lamp on the panel round it.
   const faces = [display("01202"), display("01201")].map((canvas) => {
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
@@ -228,6 +205,7 @@ export function moon(setup: Parameters<ThreeSetupFunction>[0], made: Room): (tim
     new THREE.MeshBasicMaterial({ map: faces[0], alphaTest: 0.5, fog: false, toneMapped: false }),
   );
   face.position.set(...DISPLAY);
+  face.visible = false;
   // The panel the display sits in, with its bezel, open behind the display so the hole goes right through.
   const panel = document.createElement("canvas");
   panel.width = 1600;
@@ -249,42 +227,56 @@ export function moon(setup: Parameters<ThreeSetupFunction>[0], made: Room): (tim
   wall.position.set(DISPLAY[0], DISPLAY[1], DISPLAY[2] - 0.004);
   const lamp = new THREE.PointLight("#ffb21e", 0, 1.2, 2);
   lamp.position.set(DISPLAY[0] - 0.1, DISPLAY[1] + 0.02, DISPLAY[2] + 0.12);
-  const glow = new THREE.PointLight("#3dff7a", 0, 1.2, 2);
+  const glow = new THREE.PointLight(LIT, 0, 1.2, 2);
   glow.position.set(DISPLAY[0] + 0.08, DISPLAY[1], DISPLAY[2] + 0.12);
   const cabin = new THREE.Group();
-  cabin.add(face, wall, lamp, glow);
+  cabin.add(wall, lamp, glow);
   cabin.visible = false;
-  scene.add(cabin);
+  scene.add(face, cabin);
 
   return (time) => {
     const shot = shotAt(time);
-    const inside = time >= M.cover;
-    const out = ramp(time, M.start + 0.4, M.moon);
-    // The desk's lamp falls behind; the sun is the light out here.
-    made.key.intensity = LIGHT.key * 0.5 * (1 - out);
+    // The lens is inside once it is past the paper the lander is cut from.
+    const inside = time > M.dive && shot.from[2] < EAGLE.z - 0.01;
+    // The lamp is turned to the far end of the desk, where these prints lie; it goes out as the lens goes in.
+    const turned = ramp(time, M.start + 0.2, M.moon);
+    const out = ramp(time, M.dive + 0.2, M.dive + 0.9);
+    made.key.target.position.set(
+      LAMP_AT[0] + (0.3 - LAMP_AT[0]) * turned,
+      0,
+      LAMP_AT[2] + (-0.55 - LAMP_AT[2]) * turned,
+    );
+    made.key.intensity = LIGHT.key * (0.5 + 0.9 * turned) * (1 - out);
     made.fill.intensity = LIGHT.fill * 2.4 * (1 - out);
     made.rim.intensity = 0;
-    made.studio(inside ? 0.25 : 0.55);
-    sun.intensity = inside ? 0 : out * 3.2;
-    sky.material.opacity = inside ? 0 : out * 0.9;
-    ball.visible = !inside;
-    craft.visible = !inside && time > M.start + 1;
-    // Once the lens has gone through the display, the cabin is behind it for good.
+    made.studio(inside ? 0.25 : 0.55 - 0.3 * out);
+
+    // The Moon's disc leaves its print and stands up to the lens, turning a little, as the Moon does.
+    const risen = ramp(time, M.lift, M.lift + 1.4);
+    disc.lift(time >= M.lift && !inside);
+    disc.cut.position.set(MOON.x, 0.006 + DISC.rise * risen, MOON.z);
+    disc.cut.scale.setScalar(1 + risen * DISC.grow);
+    disc.cut.rotation.set(risen * DISC.stand, MOON.turn * (1 - risen), 0.05 * Math.sin((time - M.lift) * 0.8), "YXZ");
+
+    // The lander stands up out of its own: it sways as it comes, and is still by the time the lens goes in.
+    const stood = ramp(time, M.stand, M.stand + 1.3);
+    const still = 1 - ramp(time, M.level - 1, M.dive);
+    const at = landerAt(time);
+    craft.lift(time >= M.stand && !inside);
+    craft.cut.position.set(at[0], at[1], at[2]);
+    craft.cut.scale.setScalar(1 + stood * CRAFT.grow);
+    craft.cut.rotation.set(
+      stood * CRAFT.stand,
+      EAGLE.turn * (1 - stood),
+      stood * still * 0.16 * Math.sin((time - M.stand) * 1.9),
+      "YXZ",
+    );
+
+    // The display is lit from before the lens goes in, so it shows in the hole; the cabin is there once it is in.
+    const since = time - (M.dive - 0.4);
+    const on = since < 0 ? 0 : since < 0.08 ? 0.6 : since < 0.14 ? 0.1 : 1;
+    face.visible = since >= 0 && time < M.end + 2;
     cabin.visible = inside && time < M.end + 2;
-
-    // The lander drifts in from the right and turns slowly; its parts leave and come home.
-    const arrive = ramp(time, M.moon - 0.6, M.lander + 0.4);
-    craft.position.set(LANDER[0] + (1 - arrive) * 1.6, LANDER[1] - (1 - arrive) * 0.3, LANDER[2]);
-    craft.rotation.set(0.12, 0.6 + time * 0.22, -0.08);
-    const apart = ramp(time, M.apart, M.apart + 0.9) * (1 - ramp(time, M.whole - 0.9, M.whole));
-    for (const { part, home, out: away } of parts) {
-      part.position.copy(home);
-      part.position.addScaledVector(away, apart);
-    }
-
-    // Inside: the display comes on with a flicker, its lamp blinks, and the alarm changes.
-    const since = time - M.cover;
-    const on = since < 0.12 ? 0 : since < 0.2 ? 0.6 : since < 0.26 ? 0.1 : 1;
     face.material.map = time < M.again ? faces[0] : faces[1];
     const changed = time >= M.again && time < M.again + 0.08;
     face.material.color.setScalar(changed ? 0.15 : on);

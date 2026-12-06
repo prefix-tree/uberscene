@@ -23,8 +23,14 @@ export interface Print {
   readonly sepia: number;
   /** Which print lies on which: higher is on top. */
   readonly layer: number;
-  /** How far the picture is enlarged about its middle before it is cropped to the paper; 1 by default. */
+  /** How far the picture is enlarged before it is cropped to the paper; 1 by default. */
   readonly zoom?: number;
+  /** The point of the picture that sits at the paper's middle, as fractions of the picture; its own middle by default. */
+  readonly centre?: readonly [number, number];
+  /** What its subject stands against, for cutting it out: a light sky by default. */
+  readonly sky?: "dark";
+  /** A hole cut through the cut-out: its corners, as fractions of the paper from its top left. */
+  readonly hole?: readonly (readonly [number, number])[];
 }
 
 export const PRINTS = {
@@ -43,6 +49,36 @@ export const PRINTS = {
   },
   control: { asset: "asset:control", x: -0.3, z: 0.4, width: 0.3, aspect: 0.72, turn: 0.1, sepia: 0.15, layer: 2 },
   after: { asset: "asset:inlm", x: -0.02, z: -0.36, width: 0.24, aspect: 1.02, turn: 0.38, sepia: 0.1, layer: 1 },
+  fullmoon: {
+    asset: "asset:fullmoon",
+    x: 0.21,
+    z: -0.75,
+    width: 0.26,
+    aspect: 1,
+    turn: 0.07,
+    sepia: 0.6,
+    layer: 1,
+    zoom: 1.2,
+    centre: [0.48, 0.5],
+    sky: "dark",
+  },
+  eagle: {
+    asset: "asset:eagle",
+    x: 0.4,
+    z: -0.42,
+    width: 0.26,
+    aspect: 1,
+    turn: -0.1,
+    sepia: 0.6,
+    layer: 2,
+    sky: "dark",
+    hole: [
+      [0.43, 0.3],
+      [0.52, 0.27],
+      [0.53, 0.37],
+      [0.45, 0.4],
+    ],
+  },
 } as const satisfies Record<string, Print>;
 
 /** Where the model's stand is on the desk, and how high the capsule's middle sits. */
@@ -53,12 +89,83 @@ const PAPER = "#ebe5d6";
 const STUDIO = 0.12;
 /** The lamp's and the red light's strength at the desk. */
 export const LIGHT = { key: 34, rim: 2.2, fill: 0.18 } as const;
+/** Where on the desk the lamp points. */
+export const LAMP_AT = [0.1, 0, 0.02] as const;
 /** Where the red light sits from what it lights: behind, to the right and below. */
 export const RIM_FROM = [0.25, -0.13, -0.35] as const;
 
 /**
- * A photograph as a paper print: a white border, the picture toned, a faint paper tooth. `"cut"` is only what is
- * dark in the picture, on nothing (a craft cut out of its sky); `"emptied"` is the print with that painted out.
+ * What is not sky in a picture taken against black: every lit dot, closed up into one solid shape (`subject`), and
+ * that shape grown by the width of paper a pair of scissors leaves round it (`edge`). 1 is inside.
+ */
+function againstBlack(picture: ImageData): { subject: Uint8Array; edge: Uint8Array } {
+  const [w, h] = [picture.width, picture.height];
+  const boards = [0, 1].map(() => {
+    const board = document.createElement("canvas");
+    board.width = w;
+    board.height = h;
+    const pen = board.getContext("2d", { willReadFrequently: true });
+    if (!pen) throw new Error("no 2d canvas");
+    return { board, pen };
+  });
+  const [first, second] = boards as [(typeof boards)[0], (typeof boards)[0]];
+  /** A shape blurred by `soft` pixels, then kept where it is still over `level`: grown when low, shrunk when high. */
+  const spread = (shape: Uint8Array, soft: number, level: number): Uint8Array => {
+    const dots = first.pen.createImageData(w, h);
+    for (let i = 0; i < shape.length; i++) dots.data[i * 4 + 3] = shape[i] ? 255 : 0;
+    first.pen.putImageData(dots, 0, 0);
+    second.pen.clearRect(0, 0, w, h);
+    second.pen.filter = `blur(${soft}px)`;
+    second.pen.drawImage(first.board, 0, 0);
+    second.pen.filter = "none";
+    const read = second.pen.getImageData(0, 0, w, h).data;
+    const out = new Uint8Array(shape.length);
+    for (let i = 0; i < out.length; i++) out[i] = (read[i * 4 + 3] ?? 0) > level * 255 ? 1 : 0;
+    return out;
+  };
+  const dots = picture.data;
+  const lit = new Uint8Array(w * h);
+  for (let i = 0; i < lit.length; i++) {
+    const level = (dots[i * 4] ?? 0) * 0.3 + (dots[i * 4 + 1] ?? 0) * 0.59 + (dots[i * 4 + 2] ?? 0) * 0.11;
+    lit[i] = level > 14 ? 1 : 0;
+  }
+  // Grown, the lit parts join into one closed outline. What the sky cannot reach from the picture's edge without
+  // crossing that outline is the subject, its unlit side too. Shrunk again, the outline is back where it was.
+  const closed = spread(lit, 14, 0.1);
+  const sky = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let [head, tail] = [0, 0];
+  const reach = (i: number) => {
+    if (sky[i] || closed[i]) return;
+    sky[i] = 1;
+    queue[tail++] = i;
+  };
+  for (let x = 0; x < w; x++) {
+    reach(x);
+    reach((h - 1) * w + x);
+  }
+  for (let y = 0; y < h; y++) {
+    reach(y * w);
+    reach(y * w + w - 1);
+  }
+  while (head < tail) {
+    const i = queue[head++] ?? 0;
+    const x = i % w;
+    if (x > 0) reach(i - 1);
+    if (x < w - 1) reach(i + 1);
+    if (i >= w) reach(i - w);
+    if (i < (h - 1) * w) reach(i + w);
+  }
+  const filled = new Uint8Array(w * h);
+  for (let i = 0; i < filled.length; i++) filled[i] = sky[i] ? 0 : 1;
+  const subject = spread(filled, 14, 0.84);
+  return { subject, edge: spread(subject, 5, 0.12) };
+}
+
+/**
+ * A photograph as a paper print: a white border, the picture toned, a faint paper tooth. `"cut"` is only the
+ * picture's subject, on nothing (a craft cut out of its sky); `"emptied"` is the print with that painted out.
+ * Against a light sky the subject is what is dark; against black (`sky: "dark"`) it is cut with a rim of paper.
  */
 export async function printPicture(
   { asset }: Setup,
@@ -91,10 +198,34 @@ export async function printPicture(
   const [w, h] = [width - border * 2, height - border * 2];
   const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight) * (print.zoom ?? 1);
   const [sw, sh] = [w / scale, h / scale];
+  const [cu, cv] = print.centre ?? [0.5, 0.5];
+  const [sx, sy] = [image.naturalWidth * cu - sw / 2, image.naturalHeight * cv - sh / 2];
   pen.filter = `grayscale(${print.sepia}) sepia(${print.sepia}) contrast(1.08) brightness(0.96)`;
-  pen.drawImage(image, (image.naturalWidth - sw) / 2, (image.naturalHeight - sh) / 2, sw, sh, border, border, w, h);
+  pen.drawImage(image, sx, sy, sw, sh, border, border, w, h);
   pen.filter = "none";
-  if (how !== "print") {
+  if (how !== "print" && print.sky === "dark") {
+    const picture = pen.getImageData(border, border, w, h);
+    const dots = picture.data;
+    const { subject, edge } = againstBlack(picture);
+    const paper = [235, 229, 214];
+    for (let i = 0; i < subject.length; i++) {
+      if (how === "emptied") {
+        // Where it was cut from, the desk shows through the print.
+        if (edge[i]) dots[i * 4 + 3] = 0;
+      } else if (!subject[i]) {
+        for (let c = 0; c < 3; c++) dots[i * 4 + c] = paper[c] ?? 0;
+        dots[i * 4 + 3] = edge[i] ? 255 : 0;
+      }
+    }
+    pen.putImageData(picture, border, border);
+    if (how === "cut" && print.hole) {
+      pen.globalCompositeOperation = "destination-out";
+      pen.beginPath();
+      for (const [u, v] of print.hole) pen.lineTo(u * width, v * height);
+      pen.fill();
+      pen.globalCompositeOperation = "source-over";
+    }
+  } else if (how !== "print") {
     const picture = pen.getImageData(border, border, w, h);
     const dots = picture.data;
     const light = (i: number) => ((dots[i] ?? 0) * 0.3 + (dots[i + 1] ?? 0) * 0.59 + (dots[i + 2] ?? 0) * 0.11) / 255;
@@ -137,6 +268,47 @@ export async function printPicture(
   return texture;
 }
 
+/**
+ * A print's subject as a cut-out of its own, lying exactly on its print until it is lifted. `lift(true)` shows it and
+ * leaves the print with the place it was cut from; where it then goes is the caller's.
+ */
+export function cutOut(
+  setup: Setup,
+  made: Room,
+  name: keyof typeof PRINTS,
+): { cut: Three; lift: (on: boolean) => void } {
+  const { scene, THREE } = setup;
+  const print: Print = PRINTS[name];
+  const shape = new THREE.PlaneGeometry(print.width, print.width * print.aspect);
+  shape.rotateX(-Math.PI / 2);
+  const cut = new THREE.Mesh(
+    shape,
+    new THREE.MeshStandardMaterial({ roughness: 0.5, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide }),
+  );
+  cut.rotation.y = print.turn;
+  cut.castShadow = true;
+  cut.visible = false;
+  scene.add(cut);
+  let whole: Three = null;
+  let emptied: Three = null;
+  void setup.hold(printPicture(setup, THREE, print, "cut")).then((picture) => {
+    cut.material.map = picture;
+    cut.material.needsUpdate = true;
+  });
+  void setup.hold(printPicture(setup, THREE, print, "emptied")).then((picture) => {
+    emptied = picture;
+  });
+  return {
+    cut,
+    lift: (on) => {
+      const paper = made.papers[name];
+      if (!whole && paper.material.map) whole = paper.material.map;
+      if (whole && emptied) paper.material.map = on ? emptied : whole;
+      cut.visible = on;
+    },
+  };
+}
+
 /** The sheet itself: a plane lying on the desk, its corners curled up a few millimetres. */
 function sheet(THREE: Three, print: Print): Three {
   const height = print.width * print.aspect;
@@ -153,7 +325,13 @@ function sheet(THREE: Three, print: Print): Three {
   shape.computeVertexNormals();
   const mesh = new THREE.Mesh(
     shape,
-    new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.42, metalness: 0, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({
+      color: "#ffffff",
+      roughness: 0.42,
+      metalness: 0,
+      side: THREE.DoubleSide,
+      alphaTest: 0.5,
+    }),
   );
   mesh.position.set(print.x, 0.0012 + print.layer * 0.0011, print.z);
   mesh.rotation.y = print.turn;
@@ -332,7 +510,7 @@ export function room(setup: Setup): Room {
   // The lamp: one warm, soft key from up and to the left, the only light that throws shadows.
   const key = new THREE.SpotLight("#ffdcb0", LIGHT.key, 0, 0.5, 1, 2);
   key.position.set(-0.75, 1.15, 0.5);
-  key.target.position.set(0.1, 0, 0.02);
+  key.target.position.set(...LAMP_AT);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.near = 0.4;

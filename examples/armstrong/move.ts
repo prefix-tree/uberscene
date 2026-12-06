@@ -1,5 +1,5 @@
-// The whole move so far: the opening, the desk, out to the Moon, into the lander, down to the
-// ground and home. One room, one lens; each chapter says what happens in its own
+// The whole move so far: the opening, the desk, the Moon and the lander on their prints, into the lander, down
+// to the ground and home. One room, one lens; each chapter says what happens in its own
 // stretch, and the film asks the chapter the moment falls in.
 import type { ThreeSetupFunction } from "@uberscene/kit";
 
@@ -9,7 +9,7 @@ import { H, home, shotAt as homeShot, screenAt } from "./home";
 import type { Shot, Vec } from "./lens";
 import { landerAt, M, moon, shotAt as moonShot } from "./moon";
 import { capsuleAt, opening, shotAt as openingShot, S } from "./opening";
-import { room } from "./set";
+import { LAMP_AT, room } from "./set";
 
 export const LENGTH = H.end;
 
@@ -29,7 +29,7 @@ export const PHRASES = [
   { from: D.trainer + 0.7, to: D.back - 0.2, text: "HIS TRAINER\nFAILED" },
   { from: D.back + 0.1, to: D.page + 0.3, text: "BACK AT HIS DESK\nTHAT AFTERNOON" },
   { from: D.year + 0.9, to: D.end, text: "JULY 20" },
-  { from: M.start + 1.4, to: M.lander - 0.2, text: "240,000 MILES\nFROM THAT DESK" },
+  { from: M.start + 1.2, to: M.eagle - 0.6, text: "240,000 MILES\nFROM THAT DESK" },
   { from: M.panel + 0.2, to: M.again - 0.2, text: "PROGRAM ALARM" },
   { from: M.again + 0.2, to: M.end, text: "THEN ANOTHER" },
   { from: L.over - 0.4, to: L.stick - 0.3, text: "THE COMPUTER WAS\nFLYING THEM INTO ROCKS" },
@@ -47,7 +47,7 @@ export const PHRASES = [
 export const LABELS: readonly { from: number; to: number; text: string; note: string; at: (time: number) => Vec }[] = [
   { from: S.dark + 0.5, to: S.whip - 0.1, text: "[ GEMINI 8 ]", note: "MARCH 1966", at: capsuleAt },
   { from: D.lift + 0.8, to: D.back + 0.6, text: "[ EJECTED ]", note: "MAY 1968", at: trainerAt },
-  { from: M.lander + 0.3, to: M.whole, text: "[ EAGLE ]", note: "LUNAR MODULE", at: landerAt },
+  { from: M.stand + 1.1, to: M.dive + 0.2, text: "[ EAGLE ]", note: "LUNAR MODULE", at: landerAt },
   { from: H.desk - 0.4, to: H.glide + 0.2, text: "[ LIVE ]", note: "20 JULY 1969", at: screenAt },
 ];
 
@@ -59,6 +59,7 @@ export const film: ThreeSetupFunction = (setup) => {
   const fourth = descent(setup, made);
   const fifth = home(setup, made, fourth.away);
   return ({ time }) => {
+    made.key.target.position.set(...LAMP_AT);
     // The opening leaves the room as the desk finds it: the capsule gone, the lamp on.
     first(Math.min(time, S.end));
     if (time >= S.end) second(time);
