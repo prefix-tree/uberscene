@@ -1,5 +1,304 @@
 # @uberscene/kit
 
+## 0.7.0
+
+### Minor Changes
+
+- 3647965: `<Audio align="onset">` places a sound by its attack: its start moves earlier by the time to the onset `uberscene add`
+  measured, so a hit with a quiet lead-in lands on the frame (`NO_ONSET` when the onset is not measured). The sync check
+  also lists each sound on an `effects` track against its nearest cut, and reports one a few frames off it
+  (`sound-off-cut`), with the fix.
+- 018a6c6: Cut on the beat: `beat:N` is a time reference like `word:N`. `uberscene add song.mp3` finds the beats and tempo of a sound file with no transcript (`--beats` for a video's sound, `--no-beats` for none, `--bpm 120 --first-beat 0.3` for a grid), writes them into the manifest, and a clip, title or sound then starts on one with `anchor="song" at="beat:16"`, or trims the music with `in="beat:0" out="beat:63.end"`. It follows the music through every trim. `inspect` and `look` take `song@beat:16` as a moment.
+- 1c0cc34: Tracks under a camera can sit at a depth, for parallax: `<Track id="sky" depth={3}>` inside a `<Camera>`. The camera's `x` and `y` reach the track multiplied by `1 / (1 + depth)` and its `zoom` is pulled toward 1 by the same factor, so a far track (depth 3) moves a quarter as much, and a near one (depth -0.5) twice as much. `rotation` turns every track alike, tracks still draw in file order, and a track with no `depth` moves exactly with the camera: a file written before this renders as it did.
+  
+  - `depth` must be above -1 and belongs to a track inside a camera; the resolver reports either mistake with the fix.
+  - A camera's `push` holds each element through its own track's view: a card on a far track gets the longer pan it needs.
+  - `depthFactor` and `depthView` are exported from `@uberscene/kit/schema`; `ResolvedTrack` and the timeline rows carry `depth`.
+  - `uberscene inspect` lists a track's depth, and at a moment the camera as it reaches each element on such a track. The layout check's fixes are in that track's own numbers.
+  - `track/reorder`, `track/duplicate` and `camera/remove` take the `depth` off a track that ends outside the camera, and their undo puts it back (`track/reorder` takes a `depth`, `camera/add` takes `depths`).
+- 5ea445c: A camera can make room by itself: `<Camera id="cam" push={{ on: ["card-a", "card-b"] }}>`. As each element in `on` starts, the view moves as little as it can to hold it with everything else on the camera's tracks that is on screen then (or only what `keep` names): it pans the shortest way, and pulls back only when all of it cannot fit. `margin`, `duration` and `easing` tune it. The moves are worked out each time the file is read, so a card that moves takes the camera's move with it; `x`, `y` and `zoom` beside a push are numbers, where the view starts.
+  
+  - New actions `camera/setPush` and `camera/bakePush`; the second writes the moves as keys on `x`, `y` and `zoom` and removes the push, for changing them by hand. The key actions refuse those three paths on a pushed camera and say so.
+  - The box placement rule (`placeBox`, `fitRect`, `placeAxis`) now lives in `@uberscene/kit/schema`; the player uses it from there.
+  - The shadcn editor's inspector offers "Turn its moves into keys" on a pushed camera.
+- 19c1a11: A `<Camera>` moves the tracks written inside it as one: `<Camera id="cam" x={…} zoom={…}><Track>…</Track></Camera>`. `x` and `y` say where the view has moved in pixels, `zoom` how close it is about the frame's centre, `rotation` how far it is turned; each is a number, or keys on the video's clock. Footage, titles, shapes, layers and nested sequences on those tracks move, zoom and turn together, each keeping its own place and entrance; tracks outside the camera, captions and the background stay fixed to the screen, and tracks still draw in the order the file writes them. A file without a camera draws as before, and a composition has at most one.
+  
+  - The layout check measures after the camera and gives its fix in the element's own numbers; `inspect` gives the camera's values at a moment and marks the elements under it; timeline rows say which tracks the camera holds.
+  - New actions `camera/add`, `camera/update` and `camera/remove`; the key actions take a camera's `x`, `y`, `zoom` and `rotation`.
+  - `track/add`, `track/reorder`, `track/duplicate` and `track/restore` count a camera's tracks in the camera's place, and take `camera: true | false` to decide at its edge. In a file without a camera their positions mean what they did.
+  - The shadcn editor lists the camera in the layers panel and edits its values in the inspector.
+- a777595: `cutout` on a `<Clip>` cuts the subject out of its background with a matte: a greyscale video of the same frames, white where the subject is, named on the footage's manifest entry (`"matte": "talk.matte"`). Where the matte is black the clip is transparent, so what is under it shows, the same in the preview and the export. The matte follows the clip's trims, speed, freezes, crop and box, and the cut is made before `effects`. `{ shrink, feather }` pulls the edge in and softens it. A cutout with no matte is an error that says how to add one, and `uberscene lint` reports it as `cutout-without-matte`. Export caches key on the matte too.
+- c3b2c68: Thirteen new effects. Blurs: `directionalBlur` smears the picture along a line, as fast motion does; `bokehBlur` throws it out of focus as a lens does, its highlights blooming into discs. Distortions, which bend the picture rather than recolour it, on a clip or an `<Adjustment>`: `ripple`, `twirl`, `bulge` (negative pinches), `waveWarp`, `displacementMap` (an image's red and green move each pixel, the first built-in to read an image asset), `mirror` and `kaleidoscope`. Stylizers: `posterize`, `emboss`, `findEdges` and `tiles`. They are shader effects with no CSS fallback, every param keyframes, and each has params at which the player skips it. A `displacementMap` whose `src` names a LUT is an error that says it reads an image. These names are now built in, so a file that declares its own effect under one of them needs to rename it.
+- a03c2eb: Thirteen more effects. Blurs: `tiltShift` keeps a band sharp and blurs the rest, so a scene reads as a miniature; `sharpen` is an unsharp mask. Distortions: `lensDistortion` (a barrel, or a pincushion with a negative `amount`), `turbulentDisplace` (churning noise pushes the picture about), `polarCoordinates` (wraps the picture round the centre, or unwraps it) and `offset` (moves the picture, what leaves one edge coming back at the other). Stylizers: `glitch`, `vhs`, `threshold` (two colours by brightness, a colour transform that joins a run of grades), `dither` (ordered or noise) and `oilPaint` (a Kuwahara filter). Light: `bloom` spreads footage's highlights into a haze, where `glow` stays the halo around a title's or a shape's outline, and `lightRays` draws them out into shafts from a point. They are shader effects with no CSS fallback, every number keyframes, and each has params at which the player skips it. `turbulentDisplace`, `glitch` and `vhs` change as the video plays, from the time and a `seed`, so a frame is drawn the same every time. These names are now built in, so a file that declares its own effect under one of them (a `glitch`, say) needs to rename it.
+- 7e3c8c1: A title and a shape each have a folder of their own in every package, and the packages are typed against them.
+  
+  `@uberscene/kit/schema` exports `KitElement` (what the kit says of one kind: its schema, its row in the kind table, a
+  sample), `KIT_ELEMENTS` (the kinds that have a folder, by kind), `MigratedKind`, `isMigratedKind`, `kitElement`, and
+  `PlaneOf`. It also exports `TITLE_LOOK_KEYS` (the fields of a title's look), `shapeSize` and `SHAPE_SIZE` (the size a
+  shape draws at when it writes none) and `PLACED_KEY_PATHS`.
+  
+  `@uberscene/sdk` exports `SdkElement`, `SDK_ELEMENTS`, `sdkElement` and `restSizeOf`. A placement of a title holds its
+  words: `placement.text` and `placement.runs` (typed as required on `PlacedTitle`, listed in `PlacementFacts`), so
+  tools read them from the placement in place of the file's tree. An inspect row's `text` and the editor's text field
+  read them there.
+  
+  No file is written differently, and nothing is drawn differently.
+- 7e3c8c1: A new element kind is listed in fewer places: a registry in each package and the kit's tags, where it was eleven files.
+  
+  `@uberscene/kit/schema`: a `KitElement` says its `summary` (its sentence in the reference) and its `group` (the
+  heading it is filed under, an `ElementGroup`). `MigratedKind` is read from `KIT_ELEMENTS`.
+  
+  `@uberscene/sdk`: `PlacementMap` gives a kind without a named placement type `Parsed<kind>`, so a new kind has a
+  typed placement with nothing added. The named types (`PlacedTitle` and the others) are unchanged.
+- f87a2f0: An overlay can move with another one: `<Shape id="hand" follow="arm" ... />`. Titles, shapes, SVG, stickers and layers take `follow`, and any of them can be followed. The follower's `box` is then read in that element's box (pixels from its top left, centred in it when `x` or `y` is left out), and that element's place, rotation, scale and `enter`/`exit` carry it, up the chain. Opacity, crop and corner rounding stay the follower's own. An element places its followers even outside its own start and duration: before it, where its entrance leaves it; after it, where it stood before its exit.
+  
+  - The resolver names a `follow` that does not exist, one that is not an overlay, an SVG read from a file (its size is only known once drawn), two elements on different sides of a `<Camera>`, and a circle of follows (every element in it).
+  - Removing an element others follow hands them to what it followed, or to none, in the same undoable edit, with their numbers written again so they stay where they were drawn.
+  - A camera `push` makes room for a following element where it really stands.
+  - `uberscene inspect` says what an element follows and where it lands, and its rows carry `follow`; the layout check measures after the chain and gives its fix in the follower's own numbers; the frame cache redraws a follower when only what it follows changed.
+  - Every overlay takes its size from one place (`overlaySize`), so where it is placed and how it is drawn agree; `spacesAt` and `spaceOf` (the frame and matrix an overlay is placed in) are exported from `@uberscene/player/engine`.
+- 183e12d: A value can be computed instead of keyed: in place of a number or a list of keys, a generator. `{ type: "wiggle", amount: 2, frequency: 0.6 }` adds a smooth, seeded wobble; `{ type: "drift", speed: 0.06 }` adds a steady change; both go over an optional `base` (a number or keys), so a wobble sits on top of a keyed move. `{ type: "loop", keys, mode }` plays a key list again, or back and forth. Generators work on everything keys can move in `transform` and `box`, on numeric effect params and on a camera's values (on a pushed camera, on top of the push); not on `speed`, `volume` or `pan`. A frame is the same in the preview, the export and from the cache.
+  
+  - New action `generator/set` writes a generator at a path or takes it off; the number or keys there become its `base`. The key actions work on the keys under a generator.
+  - Timeline rows list generators (`generators`).
+  - `@uberscene/kit/schema` exports `generatedValue`, `smoothNoise`, `isGenerator` and `GENERATOR_TYPES`.
+- 7e3c8c1: The paths a key may sit at are one table per kind: `keyPathsOf(kind)` and `keyPathOf(kind, path)` in
+  `@uberscene/kit/schema`, with `KeyPath` saying how each value moves and what stays written. The key actions
+  (`key/add`, `key/setAll`, `generator/set`) now refuse a path the element's kind does not have, such as `volume` or
+  `speed` on a title, where they used to write keys that nothing read. The error names the paths the kind takes.
+- ef0f4d9: Breaking: a loop generator takes CSS's animation words. `{ type: "loop", keys, mode }` is now
+  `{ type: "loop", keys, direction?, iterationCount? }`. `direction` is `normal` (the default), `reverse`, `alternate` or
+  `alternateReverse`, as CSS's `animation-direction`; `mode: "repeat"` is `normal` and `mode: "pingpong"` is
+  `alternate`. `iterationCount` plays that many passes, then holds where the last one ended; left out, the loop goes on
+  for as long as the element lasts. `mode` is now a schema error that names `direction`, and `uberscene lint --fix`
+  moves a file: the new `loop-direction` rule finds a loop at any path (a rotation, a box axis, an effect's param, a
+  camera's value), drops `mode: "repeat"` and writes `mode: "pingpong"` as `direction: "alternate"`. The player plays
+  each direction and holds after the last pass.
+- 9ae6437: Several masks on one element, and masks that move. Every `<Mask>` on an element now draws, joined in file order by its
+  new `mode`: `add` (the default) shows what it covers as well, `subtract` hides it, `intersect` keeps only the overlap;
+  the area starts empty when the first mask adds, and whole when it subtracts or intersects, as in After Effects. A drawn mask's `path.points`, its `feather` and its
+  `opacity` take keys (and the last two generators): the outline moves point by point as a shape's points do, and the
+  `morph-point-count` lint warns when two keys differ in count. Key actions reach a mask's values, `mask/update` sets its
+  `mode`, and the `not-rendered` lint no longer reports a second mask. A mask's `opacity` is now drawn: a mask at 0.5 lets
+  half of its region through, so a file that set it looks different. The reference now says what the code does: a
+  `shape` is in fractions of the element's box, a drawn `path` in its pixels.
+- be3e686: Keys of points with different counts morph instead of jumping: the key with fewer points gains them on its longest
+  sides, a curved side cut on its curve, so the shape at the key stays as written. A closed outline (a polygon, a path
+  with `closed`, a mask) may gain points on the side back to its first point too; `blendFor(property, props)` says
+  which, from the key path's new `closes` mark, and the new `outline` blend moves it. The `morph-point-count` lint is
+  gone, since such keys no longer jump; give a key `easing: "hold"` to change shape at the next one.
+- 8c25751: `<Nested>` plays its scene as a source, and can loop it.
+  
+  - `loop` plays the scene pass after pass, in CSS's animation words. `loop` alone repeats it for as long as the element
+    lasts; `loop={{ iterationCount: 3, direction: "alternate" }}` sets how many passes (the element is then that long)
+    and which way each plays: `normal`, `reverse`, `alternate` or `alternateReverse`. A 1 s walk cycle with
+    `duration={6} loop` plays six times, the same in the preview, the export and the frame cache, and its sound is heard
+    on every pass (backward on a backward pass).
+  - A nested scene is now heard: its sound was never played before.
+  - `in` and `out` are read, as on a clip. A `<Nested>` with no `duration` now lasts as long as its scene (or `out - in`),
+    not 5 s, and a `duration` past the scene's end is an error, as past a file's end, unless it loops.
+  - The sdk exports `loopedSeconds`, `loopPasses` and `loopOf`, which fold a time into a pass in whole ticks, and
+    an element kind can declare a source made for it (`SdkElement.madeSource`). A looped scene cannot be written out
+    with `nested/extract`.
+- 44e35b1: Blends, masks, vignette and grain on overlays. A title, shape, SVG, sticker or layer with a `blend` other than `normal`,
+  a `<Mask>`, a vignette or grain is drawn into the canvas of its track, so it mixes with the footage beneath, is cut by
+  its mask and is darkened by its vignette as a clip is, in the preview and the export. Its DOM stays, laid out but not
+  shown, for selection and the layout check. A browser without HTML-in-Canvas draws it as a plain overlay, as before, with
+  one warning. The `not-rendered` lint no longer reports these.
+- 7e3c8c1: An SVG, a sticker, a layer and an adjustment each have a folder of their own in every package, as a title and a
+  shape do.
+  
+  `@uberscene/kit/schema` exports `schemaFor(kind, props)`: the schema an element as written is checked against, which
+  for a `<Three>` or `<Motion>` layer is its engine's. `ENGINE_SCHEMAS` stays and is deprecated for it. It also exports
+  `keepsInterior(kind)` (whether a kind's children are free code and not elements: a layer's), and the element types
+  `SvgElement`, `StickerElement`, `LayerElement` and `AdjustmentElement`. A `KitElement` may say `variants` (the schemas
+  of a kind that more than one tag writes), `interior` and `sampleBeneath`.
+  
+  `@uberscene/sdk`: an `SdkElement` may say `cannotBeFollowed`, which is where "an SVG read from a file can't be
+  followed yet" now comes from.
+  
+  No file is written differently, and nothing is drawn differently.
+- 7e3c8c1: A number that can change over time can be linked to another element's:
+  `transform={{ rotation: { link: "logo.transform.rotation", scale: 2, offset: 10, delay: 0.25 } }}` is the logo's
+  rotation at the same moment of the video, times `scale`, plus `offset`, `delay` seconds late. A link reads whatever
+  is written there (a number, keys, a wiggle, a drift, a loop, another link), on `transform`, `box.x` and `box.y`, a
+  shape's own numbers, a camera's values, a sound's `volume` and `pan`, and an effect's numeric params
+  (`logo.effects.0.radius`).
+  
+  The resolver writes a link as the keys and the generator of the value it names, the way a camera's `push` becomes
+  camera keys, so the preview, the export, motion blur, the frame cache and the checks read it as any keyed value. A
+  link to an element that does not exist is `UNKNOWN_REF`, to a value that is not a number `WRONG_KIND`, and a circle
+  of links is `CYCLE`, with the links it goes through. The key actions refuse a linked value and say where its keys
+  are. Removing the element a link names leaves the motion in place, written out as keys.
+- 7e3c8c1: An action that writes a prop applies to the kinds whose schema has that prop.
+  
+  `@uberscene/sdk`: `clip/setSpeed`, `clip/setReverse`, `audio/setFade` and `audio/setDuck` are no longer offered on a
+  nested composition (`affordances()`, `can()`), which has no `speed`, `reverse`, `fade` or `duck`. Each was offered
+  and then refused for breaking the file; it is now refused by name ("clip/setSpeed does not apply to <nested>").
+  `audio/setVolume` on a nested composition is unchanged.
+  
+  `@uberscene/kit/schema` exports `kindTakes(kind, prop)`: whether a kind's schema has a prop.
+- 7e3c8c1: Every reference between elements is in one graph, `state.refs`: an edge for each anchor, follow, transition edge,
+  matched or bounded length, camera push target, ducked track, marker and scene time, with an index each way and an
+  order to work them out in. The ways to refer are entries of `REF_KINDS`, and the text of a reference is read by one
+  grammar, `parseRef` and `refPattern` in `@uberscene/kit/schema`.
+  
+  Two error codes are new, with the messages unchanged. A `follow` onto something that cannot be followed (another
+  kind, an SVG read from a file) is `WRONG_KIND`, and a `follow` across the camera's edge is `WRONG_SCOPE`; both were
+  `SCHEMA`. A camera `push` that names an element not on the camera's tracks is `WRONG_SCOPE`; it was `UNKNOWN_REF`.
+  Code that matches on those codes needs the new names.
+- 7e3c8c1: A prop that names something else in the file says so in its schema, and the SDK reads references from there.
+  
+  `@uberscene/kit/schema` exports `ref(type, schema)`, which marks a value as a reference of one kind (`anchor`,
+  `follow`, `push`...), and `refSitesIn(schema)`, every place a schema holds one: a prop, a list of them, an object of
+  them by name, one way of writing a value. `RefSite` is one such place.
+  
+  In `@uberscene/sdk`, an entry of `REF_KINDS` no longer has `holders` and `read` (a link keeps `read`): it says how
+  the text at a marked prop reads as what it names (`written`) and how its holder reads as a dependent (`dependent`).
+  `RefName` is the name of a way to refer, and `RefDependent` every entry's dependent, which `Dependent` is with a
+  transition `beside` a clip. An anchor, a length that matches and a time written as a marker are read only on the
+  kinds whose schema has the prop.
+- 61a4901: A clip can play a 3D scene: `<Clip src={crossing} times={{ reveal: "marker:reveal" }} />`, where `crossing` is a plain JavaScript scene file that exports `length`, `stage` (where things stand and how they move, as data) and `build` (three.js, once), and optionally `sample`. The clip treats it as footage: trims, speed, holds, transitions and the export work as they do for a file, in the scene's own seconds. A key's `at` may name a time the clip hands in, so a pose lands on a beat wherever the clip or the marker moves. `editStage` in `@uberscene/sdk` writes a viewport change into the scene file's `stage`. `installFreeCodeLibraries` installs the three.js scene source (`installSceneSource` in the kit). Video files may import plain `.js` modules.
+- 7e3c8c1: What a schema says of an element kind is read from the schema, and no table writes it a second time.
+  
+  `@uberscene/kit/schema`:
+  
+  - The paths a key list may sit at are read from each kind's schema: a value written with `animatable`, `keyed` or
+    `linked` is marked, and `keyPathsIn(schema)` walks a schema once. `keyPathsOf(kind)` answers as before, in the same
+    order. `TRANSFORM_KEY_PATHS`, `BOX_KEY_PATHS`, `PLACED_KEY_PATHS`, `AUDIO_KEY_PATHS`, `VOLUME_KEY_PATHS`,
+    `CAMERA_KEY_PATHS`, `SHAPE_KEY_PATHS` and `CAMERA_FIELDS` stay, read from the schemas.
+  - A `KeyPath` has `generated`: whether the value takes a generator. A sound's level and pan are numbers that do not.
+  - `capabilitiesOf(kind)` reads `transformable`, `audio`, `trimSource`, `container` and `keyPaths` from the kind's
+    schema and child kinds. A kind's own row is a `KindTraits`, which has none of them.
+  - A `KitElement` says its row as `traits` (it was `capabilities`).
+  - A track holds every kind placed on one: a kind with a folder of its own needs no line in the track's list.
+  
+  No file is written differently, and nothing is drawn differently.
+- aea55a7: A title can decode from random glyphs: `animation={{ type: "scramble", in, stagger, step, glyphs, seed }}`. Every
+  letter flickers through `glyphs`, a new one every `step` seconds (1/15 by default), and letter i settles `in + i ×
+  stagger` seconds into the title (0.06 s apart by default); spaces never scramble. The glyphs come from the time, the
+  title's id and the seed, so a still shows what the video shows. Each letter keeps its settled width while it scrambles,
+  and a glyph wider than its letter is squeezed across to the letter's width, so it never covers the next one; the
+  settled title is drawn exactly as a plain one. `in` keeps the 0.5 s every title animation defaults to. `glyphs`, `step` and `seed` on another animation are an error
+  that names them. `<ScrambleText>` in the kit writes the same title from `text`, `settle` and `every`.
+  
+  `--check-layout` counts the settle in a scramble title's read time and names it in the message. The nature, ocean and
+  space examples draw their decoding titles as one scramble title each, instead of a title per step, so the checks no
+  longer report each step. Their settle order skips the space, so the letters after it settle a sixteenth earlier than
+  the steps did (the nature title is settled on beat 13.5, not 13.75).
+- 84d9a6c: Curves on `<Shape>`: a point in `points` may have `handleIn` and `handleOut` (positions in the box's fractions, as a
+  drawn mask writes them), so a `path` or `polygon` draws bezier curves. `closed` joins a path's last point to its
+  first. Keys on `points` move the handles with the points, so a curve morphs into another of as many points. A new
+  lint rule, `morph-point-count`, warns when two keys of a shape's points have different counts, since the shape then
+  jumps at the key instead of morphing. Points with no handles draw as before.
+- dab06da: A `<Shape>` takes keys on its own values, so it can grow, change colour, draw its line on and change shape.
+  
+  - `width`, `height`, `stroke.thickness` and `stroke.dashOffset` take keys and generators, as `transform` does.
+  - `fill` (a colour) and `stroke.color` take keys of colours, moved through OKLab, so red to blue passes through a clear purple. A theme token works as a key.
+  - `points` takes keys of point lists; two keys with as many points move point by point.
+  - The key actions (`key/add` and the others) accept these paths on a shape and check the value. A cut (`clip/split`) through a colour or a morph keeps what is drawn there.
+  - New in `@uberscene/kit/schema`: `parseColor`, `toOklab`, `fromOklab`, `formatColor`, `mixColor`, and `curveAt` takes a blend kind (`blendFor(property)` picks it). Its default is unchanged: two strings still step.
+- bb5cdbc: A 3D scene's lights are stage data: an entry with a `type` of `ambient`, `directional`, `point` or `spot` in a scene file's `stage` is a light the engine makes and poses on every frame, so its `color`, `intensity`, `position`, `lookAt`, `distance`, `decay`, `angle` and `penumbra` take constants or keys like any other channel (colour keys blend through OKLab), and `editStage` writes them. The kit exports `LIGHT_TYPES`, `LIGHT_SCHEMAS`, `isLightEntry` and `lightProblems`; the resolver reports a light's unknown type, a channel its type does not take, a value of the wrong shape, a keyed type or a light named `camera` on the clip. The crossing example's sun and fill moved into its stage, with the sun keyed to warm and dim over the shot.
+- 64a3e68: Ticks as a value, the first step of decision 0044 (timeline time is stored in ticks). `@uberscene/kit/schema` exports a `Ticks` type, a whole number of 1/254,016,000,000 s that a plain number can't be assigned to, and `TimeRange { start, duration }`, with helpers that keep every result exact: `ticks`, `secondsToTicksExact`, `ticksAsSeconds`, `ticksToFileSeconds` (the shortest decimal that reads back to the same tick), `addTicks`, `subTicks`, `minTicks`, `maxTicks`, `clampTicks`, `mulRatio`, `scaleTicks`, `ticksFromUnits`, `ticksToUnitsFloor`, `ticksFromRational`, `ticksToRationalFloor`, `ticksToRationalRound`, `frameOfTicks`, `frameStartTicks`, `snapToFrame`, `snapToNearestFrame`, `timeRange`, `rangeFromBounds`, `rangeEnd`, `rangeContains`, `rangeIsEmpty`, `rangesOverlap` and `rangeIntersect`. They round as craft-time, FilmCraft's Rust time, does. Nothing uses them yet.
+- 0aa03bc: `Time` and `TimeRange`, timeline time as exact values (decision 0045). A `Time` is a whole number of ticks made from seconds or text (`Time.seconds(0.2)`, `Time.parse("0.4")`, `Time.parse("1001/30000")`, `Time.frames(n, rate)`), with all its math as methods (`plus`, `minus`, `times`, `compare`, `isBefore`, `frame`, `snap`, ...). Text is read digit by digit, so `"0.4"` is exactly 0.4 s, and `Time.seconds(0.1 + 0.2)` is the same tick as `Time.seconds(0.3)`. A `Time` can't be used as a number: `a + b` doesn't compile, and `a < b` throws. `TimeRange` is a half-open range of two `Time`s with `contains`, `overlaps`, `intersect`, `progress` and `snapOut`. The raw `{ start, duration }` interface of ticks that `Placement.range` uses is renamed from `TimeRange` to `TickRange`; a placement's range becomes a `TimeRange` in a later release.
+- 278300a: The sdk does its edit and inspect time math with `Time` methods (decision 0045, step 3); edits and rows come out the
+  same. `Time` gains `MAX`, `MIN` and `plusClamped`, a sum held at the limit instead of throwing past it, and `TimeRange` gains `clamped`, a range that holds a negative length at zero and an end past the limit at `MAX`. Kit's free tick
+  arithmetic and range helpers (`addTicks`, `subTicks`, `maxTicks`, `minTicks`, `clampTicks`, `rangeEnd`,
+  `rangeContains`, `rangeIntersect`, `TickRange` and the rest) are deprecated: use `Time` and `TimeRange`. The sdk's
+  `startTicks`, `startSeconds` and the other placement helpers keep working.
+- 3647965: `<TimelineView>` draws a film's own timeline as an editor shows it: a lane for each track (overlapping clips stacked
+  in more lanes), its clips as named blocks, each sound's waveform, and a playhead on the clock. `timelineLanes(state)`
+  in the SDK makes its lanes from any resolved timeline, with each sound's level from the waveform `uberscene add`
+  measured.
+  
+  It draws as an editor's timeline does: a picture clip's frames (`thumbs`), fine waveforms as thin strokes, fade
+  ramps, markers in a strip on top, a thin playhead with a head, and the clip in play outlined. `timelineLanes` gives
+  each clip what it plays (`title`), its `fade`, a level per 10 ms, and the file's markers.
+  
+  
+  `ground` draws it as a background, so the layout check does not hold it to the safe zone: for a timeline that runs
+  under a phone app's buttons, as in a sound-breakdown post.
+- fd824b2: `<Mark>` colours words inside one title: `<Title>into the <Mark color="$accent">stars</Mark></Title>`. A mark takes `color` (a colour or a theme token), `weight`, `italic` and `background`, and is part of the title's text, with no id or time of its own. Typewriter and word-by-word animations count its words with the rest. The title's text stays plain for everything that reads it, with the marks as ranges of it (`runs`). `text/setContent` keeps a mark on its words when the text around them changes, or takes `runs` to set them, and the file is written back with its `<Mark>`s (and `Mark` imported). An unknown token in a mark is reported, `theme-literals` warns on a literal mark colour, and anything else inside a title is now an error that names it, instead of an empty title.
+- 6c64111: A shape's outline can be trimmed: `stroke.trim` takes `start` and `end`, fractions of the outline, and `offset`, in
+  turns round it, each a constant, keys, a generator or a link. Keying `trim.end` from 0 to 1 draws a line on without
+  measuring its length. An outline is trimmed or dashed, not both, and `trim` takes the place of the `draw` entrance.
+- 7e3c8c1: An element kind is a closed type, and a placement can be read as its kind.
+  
+  `@uberscene/kit/schema` exports `Kind` (the kinds, and nothing else), `KindProps` (each kind's props once its schema
+  has parsed them) with a named interface per kind (`TitleProps`, `ShapeProps`, `ClipProps`…), the props many kinds
+  share (`TimedProps`, `PlacedProps`, `OverlayProps`, `VisualProps`, `FitProps`, `EntranceProps`, `SoundProps`),
+  `KindWith<"transform">` (the kinds whose props have a prop), `KINDS` and `isKind`. `capabilitiesOf`, `keyPathsOf`,
+  `keyPathOf`, `isDomOverlay`, `onOverlayPlane`, `isSequenceItem` and `applyTheme` take a `Kind`, so a misspelled kind
+  does not compile; `kindsWhere` and `kindsWithProp` return kinds. Code that passes a string from outside (a tag read
+  from a file, an action's JSON) checks it with `isKind` first.
+  
+  `@uberscene/sdk` types a node's, a placement's, a node spec's, an inspect row's and an affordance's `kind` as `Kind`,
+  and adds placements typed by kind: `Parsed<K>`, `Unparsed`, `Placed` and one named type per kind (`PlacedTitle`…),
+  with `placed(placement, "title")`, `typed(placement)` and `hasProp(placement, "transform")` to narrow a placement
+  and read its props with no cast. `propsAsWritten(placement)` gives a resolver-made element's props without the
+  defaults filled in.
+  
+  A camera push's keys no longer carry an `id` in their props (it is the item's id), and a multicam's clips hold the
+  clip schema's defaults (`speed`, `reverse`) like any other clip.
+- 7b13bb0: `duration={{ until: "talk", at: "word:54.end" }}` ends an element where another plays a word, shot, silence or beat of its source, as an anchor's `at` starts one there. It follows that element when it is trimmed, moved or sped up. A moment the element trims out is an error on `duration`. Splitting the clip moves the length to the half that plays the moment, and trimming the moment away keeps the seconds it had. Components take it too, and `inspect` prints what a length follows (`until talk word:54.end`).
+
+### Patch Changes
+
+- 7e3c8c1: A `<Captions>` box takes `x` and `y` as numbers only. Its schema allowed keys and a generator there, as an element's
+  box does, but nothing moved the captions by them: the block was drawn at a wrong place. A key list written there is
+  now a schema error that names the prop.
+- e636352: An edit while dragging costs a fraction of what it did. On a 200-clip project a trim takes about 0.14 ms (0.45 ms before), a prop change or a title moved about 0.06 to 0.08 ms (0.39 ms before); on 1,000 clips, about 0.7 ms and 0.35 ms (2.1 ms and 1.7 ms before). What a resolve gives is unchanged: a test holds every cached resolve to one worked out from nothing.
+  
+  - The resolver keeps what an edit did not reach: a track's elements with their placements, an anchored element while the element it is anchored to is the same, and on a trim the elements after it, moved in time.
+  - A patched tree's `byId` is built when it is first read, not on every edit.
+  - `Time.plus`, `plusClamped` and `minus` return the time itself for a zero, and a `Time` is made without building the text of an error it rarely throws.
+  - `pnpm bench:edit` prints what one edit costs, the `Time`s it makes and how many placements it makes anew.
+- d6009d9: Times worked out by adding and subtracting seconds now land on the frame they mean. A sequence sums lengths in seconds, so 0.1 + 0.2 is 0.30000000000000004, and 0.4 minus that is 0.09999999999999998: a key, freeze, follower, step or word at 0.1 s into an element came a frame late, and a loop restarted a frame late. The time since an element started is now counted in ticks (`elapsedSeconds`), as are `stepAt`, `progress` and `loop` generators. Also fixed:
+  
+  - `duration={{ until }}` and generated caption words no longer round to the ms, which made them outlive a clip that ends off the ms grid (121 frames at 24 fps) by a frame and could add a frame to the export.
+  - A transition as long as a clip whose length is a difference of seconds (in 1.1, out 1.3, a 0.2 s transition) is no longer refused, in the file or by `transition/add`.
+  - Split, trim, move and the other edits write times without float noise, and a frame-exact time stays exact (`tidySeconds`): from 10 s up, twelve significant digits moved a split a frame late. Splitting no longer puts a key or freeze that sits right at the cut on the wrong half.
+  - A partial export (`--from`, `--to`) starts and ends its sound on the frames it draws; the mixer no longer leaves out the sample at a cut; `inspect --at` and `look` describe the frame they name; `--still` picks the nearest frame, as `look` does, and never one past the end.
+  - `inspect` frame numbers are the first frame that shows an element, word or cut.
+  - Reverse playback no longer shows a frame twice when the container's timestamps are rounded to the ms.
+  - The editor's arrow-key nudge and timeline drag put a clip on its frame's exact start.
+- 18a3247: `<Shape>`, `<Svg>` and `<Sticker>` take `ground`, as `<Layer>` already did: a card that a cut-out speaker sits on is marked as a ground, and the layout check leaves it out of the safe zone and the captions rules. `uberscene inspect` marks any such element `ground`.
+- 5997681: The other element kinds have folders of their own in each package, as titles and shapes do: what each is (its
+  schema, its traits, its drawing, its sound) is said in one place per package, and a kind is named only there. Files
+  draw and sound as before. `@uberscene/kit/schema` exports the kit's part of each kind (`ClipElement`, `AudioElement`,
+  `NestedElement` and the rest).
+- 275fc45: Overlays inside a nested scene are drawn: a title, shape, SVG, sticker or layer inside `<Nested of={Scene}>` shows
+  over the scene's footage, where the Nested places it, in the preview and the export. Footage on a higher track draws
+  over them, and a crop on the Nested now crops its scene. The Nested reference says what stays with the footage: a
+  mask, feather, vignette, grain, shader effect or shader transition on the Nested applies to its footage, not its
+  overlays. In the editor, a click on one of them selects the Nested.
+- e9095c0: The preview draws `<Composition motionBlur>`, so a fast move is judged on the picture the export makes. Paused (after
+  a seek or an edit), the player draws the frame with all of the file's samples, with the export's own code
+  (`blurredFrame` in `@uberscene/player/engine`, which the export page now calls), so it is the exported frame; the
+  sharp frame shows until it is ready, and any seek, play or edit takes it away at once. This needs HTML-in-Canvas, as
+  the export does; elsewhere the paused preview stays sharp and says so once. Playing, the canvas averages up to 3
+  moments of each frame itself, reusing the footage frames already decoded: footage and the overlays drawn into the
+  canvas blur, other overlays stay sharp until a pause.
+  
+  `previewMotionBlur` (on `<Player>` and `PlayerCore`, default true) turns it off for speed; the editor's transport has
+  a toggle for it. The export's frames are unchanged.
+- b3efb1e: `--check-layout` reports a title on screen for less than 0.5 s plus 0.3 s a word (rule `read-time`), plus the time its words take to type in or appear one by one. It is worked out from the resolved timeline, points at the title's `duration`, and gives the seconds it has and the seconds it needs. `checkReadTime(state)` runs it alone. Kit exports `titleWords` and `readTimeNeeded`, and the player counts a word-by-word title's words with the same split.
+- 7cca155: A list of keys on `transform.scale` can give each key `{ x, y }`, for squash and stretch: `scale={[{ at: 0, value: 1 }, { at: 0.5, value: { x: 1.3, y: 0.7 } }]}`. Each axis takes its own half. Before, the file resolved without an error but each axis got the whole `{ x, y }`, and the element was drawn at the frame's top left corner.
+- 7e3c8c1: A sound's `volume` and `pan` say in their schema that they take a link to another value
+  (`volume={{ link: "talk.volume", scale: -0.5, offset: 1 }}`). The resolver already read one; the prop's type refused
+  it, so a file that wrote it worked and did not type-check. A generator there is still refused: the mixer reads a
+  level and a pan from keys.
+- 217f15c: `Placement` is now typed by its kind: `Parsed<K> | Unparsed` (`PlacedTitle`, `PlacedClip`, …, or a placement whose props did not parse), and `ResolvedState.items` holds it. A placement's props are no longer a loose record, so code that read `p.props.box` on a placement of any kind no longer compiles. Read props through `placed(p, "title")` or `hasProp(p, "box")`, or after checking `p.parsed` and `p.kind`; then each prop is read as its type, with no cast:
+  
+  ```ts
+  const title = placed(state.items.get(id), "title"); // PlacedTitle | undefined
+  title?.props.style.size; // number
+  
+  if (hasProp(item, "transform")) item.props.transform?.rotation; // number | undefined
+  ```
+  
+  `typed()` is gone: a `Placement` is already the typed union. An action's `targets` check (`when`) is given the element typed by the props the action names, parsed or not. An edit is also cheaper again: trimming a clip, moving a title and setting a prop cost about what they did before typed element modules.
+
 ## 0.6.1
 
 ### Patch Changes

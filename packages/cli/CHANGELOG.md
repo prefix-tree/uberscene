@@ -1,5 +1,83 @@
 # uberscene
 
+## 0.7.0
+
+### Minor Changes
+
+- 018a6c6: Cut on the beat: `beat:N` is a time reference like `word:N`. `uberscene add song.mp3` finds the beats and tempo of a sound file with no transcript (`--beats` for a video's sound, `--no-beats` for none, `--bpm 120 --first-beat 0.3` for a grid), writes them into the manifest, and a clip, title or sound then starts on one with `anchor="song" at="beat:16"`, or trims the music with `in="beat:0" out="beat:63.end"`. It follows the music through every trim. `inspect` and `look` take `song@beat:16` as a moment.
+- 018a6c6: `uberscene video.tsx --check-motion` reports every stretch where nothing on screen moves for a second or more (`--min`), with what is on screen in it: small frames every 0.2 s (`--step`), drawn as the export draws them, each compared with the next by the share of pixels that changed. A contact sheet of stills cannot show a frozen video; this can. It exits 3 when it finds one, like `--check-layout`, and keeps its frames in the cache.
+- e33d671: `uberscene queue jobs.json` exports several videos in order and prints one summary at the end. A job is
+  `{ file, out }` with any of `props`, `from`, `to`, `codec`, `quality`, `bitrate`, `manifest`, `draft` and `silent`,
+  paths relative to the queue file. Every job is checked before the first renders. The first failure stops the queue
+  unless `--continue-on-error`; the command exits 1 unless every job rendered, and `--json` prints the summary.
+- 0e76c23: The music against the picture, as data, with no browser:
+  
+  - `uberscene inspect` shows each track's role and, for music whose asset has beats, its tempo and the beats it plays; `--json` has them as `music` and `beats` rows, and `tracks[].role`.
+  - `uberscene inspect --events [--in <stretch>] [--kinds <kinds>] [--json]` lists every moment of the video in time order: beats, words, cuts, elements starting and ending, markers, shots and silences. A cut, a start or an end says which beat it is nearest, in milliseconds and frames.
+  - `uberscene <file> --check-sync [--json]` lists each cut and each start on screen against its nearest beat (`on`, `near`, `off`), reports the near misses (`near-beat`) and music that stops mid-beat with no fade (`music-cut-off`) with the fix, and exits 3 on issues.
+  - `lint` gains `numeric-on-beat`: a numeric `in` or `out` of the music that is a beat's own time.
+  - The SDK exports `timelineBeats`, `timelineEntries`, `timelineEvents`, `syncReport`, `musicRows`, `beatRows` and `nearestBeat`; the render package exports `checkSync`, `formatSync` and `formatEvents`.
+- 2658022: `uberscene matte talk.mp4` makes the matte `cutout` reads: it runs a matting model on every frame in headless Chrome (ONNX Runtime for the web, an optional peer dependency: `npm i -D onnxruntime-web`), writes `talk.matte.webm` beside the footage, one grey frame for each of its frames, adds it to the manifest as `talk.matte`, and sets `matte`, `matteModel` and `subjects` on the footage. It prints seconds a frame, soft edge, change between frames and how much of the picture is the subject. The default model is RobustVideoMatting ResNet-50 (GPL-3.0); `matte models` lists the others (`rvm-mobilenet`, `u2net-human`, Apache-2.0). UberScene lists models and does not ship them: the first use of one shows its licence and downloads it from its own source into `~/.cache/uberscene/models`, checked against its SHA-256 (`--accept-licence` for scripts and agents). `UBERSCENE_MODEL_REGISTRY` adds your own. The manifest type gains `matteModel`.
+
+### Patch Changes
+
+- 018a6c6: Beat detection puts the beats on the kick, not on a brighter hat between beats (low-frequency onsets count once more on their own), places each beat between analysis steps instead of on one, and no longer counts beats on into silence. The lint's `repeated-source` rule reads a clip with `in` and a `duration` as that long, not as playing to the end of its source, so shots cut from one long take are not warned about. The motion catalog gains a spring damping card, and the examples a film cut on the beat.
+- 3647965: `inspect` and `--check-sync` tell exact beats from found ones: a music row's `grid` is `"grid"` when every beat is the same length to the millisecond (set with `uberscene add --bpm`, or music made on a clock) and `"detected"` when the beats were found in the sound. The text says "beats on a grid" or "beats found in the sound".
+- 4e51947: An image used by more than one clip no longer fails with "The image source is detached": every clip of a still image was handed the same frame, and the first clip to end closed the picture for the rest. Each clip now gets a view of its own, and the picture is closed with its source.
+- 7cca155: The agent skill gains `references/motion-catalog.md`: 27 techniques of motion by name (easing, anticipation, squash and stretch, stagger, word by word, hits on the beat, push in, parallax, whip pan, rack focus, match cut, match on action, speed ramp, freeze with a label, before and after, picture in picture and more), each with what it conveys, when to use it, its values, a prompt and a complete file to copy.
+- 8dc1010: A second agent skill, `uberscene-setup`, teaches a coding agent to install UberScene: check Node, install the packages, fetch Chrome for Testing, prove it works with a test file, and upgrade or repair it later. `uberscene skills install` writes it beside the `uberscene` skill (in `.claude/skills/uberscene-setup`, or beside the folder `--dir` names when that folder is called `uberscene`), the Claude Code plugin carries both, and `@uberscene/render` exports `installSkills`.
+- 2717df7: The agent skill teaches the craft, not only the API: a work loop with gates (brief, three storylines and a stop for the person to pick, a plan written at the top of the file, build, check, review, render) and six new references: `story.md` (the one thing, the shape, words, signs of autopilot), `kinds.md` (launch, explainer, interview, vertical short, numbers, music, logo sting), `look.md` (where the look comes from, adjectives turned into values, defaults to avoid), `text.md` (sizes, read times, placement, captions), `sound.md` (what sets the clock, layers, effects on actions, levels measured with `look --listen`) and `review.md` (measure, look as a stranger, rank P0 to P2, the report).
+- a777595: The agent skill gains `references/interview-edit.md`: a kinetic interview edit by capability and by tool, from building one. What works (titles on words, typed lines, flash cards, a colour card under the speaker, b-roll screened onto a card, a punch-in, music under the voice), what each check misses (text over text, a title that wraps, read time), how to make and judge a cut-out of the speaker until UberScene has one, and how to handle sound an agent cannot hear. `SKILL.md` says that tracks draw in file order, footage included, and that `ground` goes on shapes too.
+- 7cca155: The agent skill gains `references/motion.md`: how motion carries across a cut (same axis, same direction, same speed, cut while moving), one direction per film, planning cuts first, something for the eye to follow, cause and effect, no idling, timing, and how to check cuts with `uberscene look --around` and `--motion`.
+- 018a6c6: The agent skill gets numbers for motion and sound: a table of durations and eases by kind of move, springs by damping ratio (1.0 for text, 0.8 for products, 0.5 for characters, with the `damping` that gives each), stagger, overlap and follow-through; effects one frame after their picture, -14 LUFS and at most -2 dBTP measured on the rendered file too; a hero at least 15 % of the frame's width; a check for stretches where nothing moves; a "when it goes wrong" table in `review.md`; and what "done" means.
+- Updated dependencies [3647965]
+- Updated dependencies [3647965]
+- Updated dependencies [3647965]
+- Updated dependencies [e03018f]
+- Updated dependencies [018a6c6]
+- Updated dependencies [018a6c6]
+- Updated dependencies [3647965]
+- Updated dependencies [1c0cc34]
+- Updated dependencies [19c1a11]
+- Updated dependencies [018a6c6]
+- Updated dependencies [a777595]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [d6009d9]
+- Updated dependencies [f87a2f0]
+- Updated dependencies [3647965]
+- Updated dependencies [4e51947]
+- Updated dependencies [5997681]
+- Updated dependencies [7cca155]
+- Updated dependencies [67fd771]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [25b422b]
+- Updated dependencies [e9095c0]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [b3efb1e]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [e33d671]
+- Updated dependencies [a6d3e2b]
+- Updated dependencies [aea55a7]
+- Updated dependencies [8dc1010]
+- Updated dependencies [8765f82]
+- Updated dependencies [2717df7]
+- Updated dependencies [a777595]
+- Updated dependencies [7cca155]
+- Updated dependencies [018a6c6]
+- Updated dependencies [3647965]
+- Updated dependencies [8e50c29]
+- Updated dependencies [dc57ddf]
+- Updated dependencies [3647965]
+- Updated dependencies [3647965]
+- Updated dependencies [3647965]
+- Updated dependencies [0e76c23]
+- Updated dependencies [bf37a29]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [217f15c]
+- Updated dependencies [2658022]
+- Updated dependencies [7b13bb0]
+  - @uberscene/render@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes
