@@ -160,6 +160,22 @@ describe("the key actions on a shape", () => {
     expect(keys(exec.state())).toEqual(["shape.stroke.thickness 0 2", "shape.stroke.thickness 1 8"]);
   });
 
+  it("key a trim's end on a stroke with no trim yet, from 0 to 1 to draw it on, and write it back", () => {
+    const text = file(`stroke={{ color: "#fff", thickness: 2 }}`);
+    const exec = editor(text);
+    for (const [at, value] of [
+      [0, 0],
+      [1.2, 1],
+    ] as const) {
+      const result = exec.execute({ type: "key/add", params: { id: "dot", path: "stroke.trim.end", at, value } });
+      expect(result.ok ? [] : result.errors).toEqual([]);
+    }
+    expect(keys(exec.state())).toEqual(["shape.stroke.trim.end 0 0", "shape.stroke.trim.end 1.2 1"]);
+    const out = saved(text, exec);
+    expect(out).toContain("trim: {");
+    expect(keys(load(out))).toEqual(keys(exec.state()));
+  });
+
   it("refuse a shape path on another element, and a value of the wrong kind", () => {
     const exec = editor(file(`fill="#ff0000"`));
     const onClip = exec.execute({ type: "key/add", params: { id: "talk", path: "fill", at: 1, value: "#000" } });
@@ -179,7 +195,7 @@ describe("the key actions on a shape", () => {
       '"volume" cannot hold keys on a shape; use one of transform.scale, transform.scale.x, transform.scale.y, ' +
         "transform.rotation, transform.opacity, transform.anchor.x, transform.anchor.y, transform.borderRadius, " +
         "transform.crop.x, transform.crop.y, transform.crop.width, transform.crop.height, box.x, box.y, width, height, " +
-        "fill, points, stroke.color, stroke.thickness, stroke.dashOffset, or effects.<n>.<param>",
+        "fill, points, stroke.color, stroke.thickness, stroke.dashOffset, stroke.trim.start, stroke.trim.end, stroke.trim.offset, or effects.<n>.<param>",
     );
     expect(message("dot", "speed", 2)).toContain('"speed" cannot hold keys on a shape');
     expect(message("talk", "volume", 0.5)).toBe("");

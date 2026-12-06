@@ -86,6 +86,9 @@ const PROPERTIES = [
   "shape.stroke.color",
   "shape.stroke.thickness",
   "shape.stroke.dashOffset",
+  "shape.stroke.trim.start",
+  "shape.stroke.trim.end",
+  "shape.stroke.trim.offset",
   // A mask's, since its schema marks them (#235).
   "mask.path.points",
   "mask.feather",
