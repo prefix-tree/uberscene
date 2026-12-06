@@ -37,11 +37,12 @@ export default function Video() {
             color: "#5bc0be",
             thickness: 8,
             lineCap: "round",
-            dashArray: [700],
-            dashOffset: [
-              { at: 0, value: 700, easing: "easeInOut" },
-              { at: 2, value: 0 },
-            ],
+            trim: {
+              end: [
+                { at: 0, value: 0, easing: "easeInOut" },
+                { at: 2, value: 1 },
+              ],
+            },
           }}
           box={{ x: 270, y: 240, origin: "center" }}
         />

@@ -374,7 +374,7 @@ A vector shape (rectangle, circle, star, polygon, path) with fill, stroke and sh
 | `fill` | string \| { at, value, easing }[] \| { type, color, gradient, opacity } |  |  | A colour, or keys of colours (moved in OKLab), or `{ type, color, gradient, opacity }` for a gradient or no fill. |
 | `points` | { x, y, handleIn, handleOut }[] \| { at, value, easing }[] |  |  | A polygon's or path's points, as fractions of the box from its top left, or keys of such lists. A point may have `handleIn` and `handleOut`, positions in the same units, to curve the line through it. Two keys with as many points move point by point, handles too (a morph); otherwise the shape changes at the key. |
 | `closed` | boolean |  |  | Joins a path's last point back to its first. Left out, a path is open and a polygon closed. |
-| `stroke` | { color, thickness, opacity, dashArray, dashOffset, lineCap, lineJoin, gradient } |  |  | The outline: colour, thickness in pixels, opacity, dashes, caps and joins. |
+| `stroke` | { color, thickness, opacity, dashArray, dashOffset, lineCap, lineJoin, gradient, trim } |  |  | The outline: colour, thickness in pixels, opacity, dashes, caps and joins. |
 | `shadow` | { color, blur, x, y, spread, inset } |  |  | A drop shadow: colour, blur and offset in pixels. |
 | `shadows` | { color, blur, x, y, spread, inset }[] |  |  | Several shadows, drawn in order, for layered or inner shadows. |
 | `cornerRadius` | number (0..∞) \| string |  |  | A rectangle's rounded corners, in pixels or a theme token such as `$radius`. |

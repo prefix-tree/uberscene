@@ -69,7 +69,7 @@ The title fades in over its first 0.4 seconds, fast at first and slowing down at
 | `volume`, `pan` | Its sound. |
 | `speed` | A clip's playback rate. |
 | Every param of every effect | A blur that clears, a LUT that comes in. |
-| A shape's `width`, `height`, `fill`, `points`, `stroke.color`, `stroke.thickness`, `stroke.dashOffset` | Its size, colour, outline and corners. See [Shapes that change](#shapes). |
+| A shape's `width`, `height`, `fill`, `points`, `stroke.color`, `stroke.thickness`, `stroke.dashOffset`, `stroke.trim.start`, `stroke.trim.end`, `stroke.trim.offset` | Its size, colour, outline and corners. See [Shapes that change](#shapes). |
 | A mask's `path.points`, `feather`, `opacity` | Its drawn outline, its soft edge, how much it lets through. See [Masks that move](#masks). |
 
 Anything else is a constant: a font, a title's colour, a fit.
@@ -90,8 +90,12 @@ and change shape.
 - **Colour.** `fill` (a colour, not a gradient) and `stroke.color` take keys of colours: hex, `rgb()`, `hsl()`, a
   CSS name, or a theme token such as `$primary`. The colour moves through OKLab, a space where equal steps look equal,
   so red to blue passes through a clear purple and not a muddy grey.
-- **Drawing a line on.** Give the stroke one dash as long as the line (`dashArray: [700]`) and key `dashOffset` from
-  that length to 0. `stroke.thickness` takes keys and generators too.
+- **Drawing a line on.** Key the stroke's `trim.end` from 0 to 1: `trim` draws the part of the outline from `start`
+  to `end`, fractions of its length from its first point, and `offset` moves that part round, in whole outlines, so
+  a short part keyed on `offset` runs round a closed shape. A path starts at its first point, a circle or an ellipse
+  at its right, a rectangle at its top left. Only the outline is trimmed: give the shape a fill of `type: "none"` when
+  it should appear line by line. An outline is trimmed or dashed, not both, and `trim` takes the place of
+  `enter: { type: "draw" }`. `stroke.thickness` takes keys and generators too.
 - **Changing shape.** `points` takes keys of point lists. Two keys with as many points move point by point; with a
   different number of points the shape changes at the key.
 
@@ -179,7 +183,8 @@ transform={{ scale: { type: "loop", iterationCount: 3, keys: [{ at: 0, value: 1 
   Give several elements the same `seed`, `amount` and `frequency` to move them together: a card's frame, its picture
   and its label on one seed bob as one.
 - **Where.** Everything keys can move in `transform` and `box`, every numeric param of an effect, a camera's
-  `x`, `y`, `zoom` and `rotation`, and a shape's `width`, `height`, `stroke.thickness` and `stroke.dashOffset`.
+  `x`, `y`, `zoom` and `rotation`, and a shape's `width`, `height`, `stroke.thickness`, `stroke.dashOffset` and
+  `stroke.trim`'s `start`, `end` and `offset`.
   Not `speed`, `volume` or `pan`: those take a number or keys.
 - **On `box.x` and `box.y`** a wiggle or a drift needs a `base`, the place it is added to; without one the element
   is centred and there is nothing to add to, which is an error that says so.
@@ -256,9 +261,9 @@ link: another element's value, read as it changes.
 - **The same moment of the video.** Two elements that start at different times each count their keys from their own
   start; a link reads the other element at the moment being drawn, not at the same time into it. Before the other
   element's first key, and after its last, the link holds that key's value, as keys do.
-- **Where.** Every number keys can move: in `transform` and `box`, a shape's `width`, `height`, `stroke.thickness`
-  and `stroke.dashOffset`, a camera's `x`, `y`, `zoom` and `rotation`, a sound's `volume` and `pan`, and every
-  numeric param of an effect. `{ link: "logo.transform.scale" }` on a `scale` links both axes. Not a colour or a
+- **Where.** Every number keys can move: in `transform` and `box`, a shape's `width`, `height`, `stroke.thickness`,
+  `stroke.dashOffset` and `stroke.trim`'s three numbers, a camera's `x`, `y`, `zoom` and `rotation`, a sound's
+  `volume` and `pan`, and every numeric param of an effect. `{ link: "logo.transform.scale" }` on a `scale` links both axes. Not a colour or a
   shape's points, and not `speed`.
 - **A link is the whole value.** It has no `base`, and it takes no keys of its own: the key actions refuse a linked
   value and say where its keys are. To change the motion, change the value it names, or `scale` and `offset`.

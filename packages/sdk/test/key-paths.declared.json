@@ -482,6 +482,36 @@
       "constant": "first",
       "clock": "element",
       "checked": true
+    },
+    {
+      "path": "stroke.trim.start",
+      "property": "shape.stroke.trim.start",
+      "blend": "number",
+      "numeric": true,
+      "constant": "first",
+      "clock": "element",
+      "missing": 0,
+      "checked": true
+    },
+    {
+      "path": "stroke.trim.end",
+      "property": "shape.stroke.trim.end",
+      "blend": "number",
+      "numeric": true,
+      "constant": "first",
+      "clock": "element",
+      "missing": 1,
+      "checked": true
+    },
+    {
+      "path": "stroke.trim.offset",
+      "property": "shape.stroke.trim.offset",
+      "blend": "number",
+      "numeric": true,
+      "constant": "first",
+      "clock": "element",
+      "missing": 0,
+      "checked": true
     }
   ],
   "svg": [

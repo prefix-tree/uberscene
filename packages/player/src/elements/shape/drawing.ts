@@ -5,6 +5,7 @@ import { keyframedValue } from "../../model/keyframes";
 import { type OverlayLayout, overlayLayout } from "../../overlays/layout";
 import { overlaySize } from "../../overlays/size";
 import { type PreparedSvg, prepareSvg } from "../../overlays/svg";
+import { shapeLength } from "../../overlays/svg-length";
 import type { ElementPropsOf } from "../dom-drawing";
 
 /**
@@ -47,6 +48,11 @@ function shapeProps(p: ElementPropsOf<"shape">): ShapeProps {
       color: at("shape.stroke.color", stroke.color),
       thickness: Math.max(0, at("shape.stroke.thickness", stroke.thickness)),
       dashOffset: at("shape.stroke.dashOffset", stroke.dashOffset),
+      trim: stroke.trim && {
+        start: at("shape.stroke.trim.start", stroke.trim.start),
+        end: at("shape.stroke.trim.end", stroke.trim.end),
+        offset: at("shape.stroke.trim.offset", stroke.trim.offset),
+      },
     },
   };
 }
@@ -143,6 +149,8 @@ function geometry(
       ...Object.fromEntries(Object.entries(own).map(([k, v]) => [k, typeof v === "number" ? num(v) : v])),
       ...a,
     };
+    const trim = props.stroke?.trim;
+    if (trim && all.stroke && all.stroke !== "none") trimOutline(name, all, trim);
     return `<${name}${Object.entries(all)
       .map(([k, v]) => ` ${k}="${escapeXml(v)}"`)
       .join("")}/>`;
@@ -212,6 +220,37 @@ function geometry(
     }
   }
 }
+
+type Trim = NonNullable<Stroke["trim"]>;
+
+/**
+ * Draws the part of the outline from `start` to `end` (fractions of it, either way round), moved round by `offset`
+ * turns: one dash of that length, and a part moved past the end carries on from the first point.
+ * The length is measured here, as the `draw` entrance does it, because the export's renderer ignores `pathLength`.
+ */
+function trimOutline(name: string, attrs: Record<string, string>, trim: Trim): void {
+  const start = clamp01(trim.start ?? 0),
+    end = clamp01(trim.end ?? 1);
+  const part = Math.abs(end - start);
+  if (part >= 1 - 1e-9) return;
+  const length = shapeLength(name, attrs);
+  if (length === null || length <= 0) return;
+  // Nothing to draw: no stroke at all, so a round or square cap does not leave a dot.
+  if (part * length < 1e-3) {
+    attrs.stroke = "none";
+    return;
+  }
+  const from = Math.min(start, end) + (trim.offset ?? 0);
+  const turn = from - Math.floor(from);
+  // A part that runs past the end repeats once per outline, so its rest starts again at the first point. One that
+  // does not gets a gap longer than the outline: the next dash would begin right at an open path's end, and its cap
+  // would leave a dot there.
+  const wraps = turn + part > 1 + 1e-9;
+  attrs["stroke-dasharray"] = `${num(part * length)} ${num((wraps ? 1 - part : 1) * length)}`;
+  attrs["stroke-dashoffset"] = num(-turn * length);
+}
+
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
 type PathPoint = NonNullable<ShapeProps["points"]>[number];
 
