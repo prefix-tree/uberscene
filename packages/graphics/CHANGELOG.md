@@ -1,5 +1,64 @@
 # @uberscene/graphics
 
+## 0.7.0
+
+### Minor Changes
+
+- 61a4901: A clip can play a 3D scene: `<Clip src={crossing} times={{ reveal: "marker:reveal" }} />`, where `crossing` is a plain JavaScript scene file that exports `length`, `stage` (where things stand and how they move, as data) and `build` (three.js, once), and optionally `sample`. The clip treats it as footage: trims, speed, holds, transitions and the export work as they do for a file, in the scene's own seconds. A key's `at` may name a time the clip hands in, so a pose lands on a beat wherever the clip or the marker moves. `editStage` in `@uberscene/sdk` writes a viewport change into the scene file's `stage`. `installFreeCodeLibraries` installs the three.js scene source (`installSceneSource` in the kit). Video files may import plain `.js` modules.
+- bb5cdbc: A 3D scene's lights are stage data: an entry with a `type` of `ambient`, `directional`, `point` or `spot` in a scene file's `stage` is a light the engine makes and poses on every frame, so its `color`, `intensity`, `position`, `lookAt`, `distance`, `decay`, `angle` and `penumbra` take constants or keys like any other channel (colour keys blend through OKLab), and `editStage` writes them. The kit exports `LIGHT_TYPES`, `LIGHT_SCHEMAS`, `isLightEntry` and `lightProblems`; the resolver reports a light's unknown type, a channel its type does not take, a value of the wrong shape, a keyed type or a light named `camera` on the clip. The crossing example's sun and fill moved into its stage, with the sun keyed to warm and dim over the shot.
+
+### Patch Changes
+
+- Updated dependencies [3647965]
+- Updated dependencies [018a6c6]
+- Updated dependencies [1c0cc34]
+- Updated dependencies [5ea445c]
+- Updated dependencies [19c1a11]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [e636352]
+- Updated dependencies [a777595]
+- Updated dependencies [c3b2c68]
+- Updated dependencies [a03c2eb]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [d6009d9]
+- Updated dependencies [f87a2f0]
+- Updated dependencies [183e12d]
+- Updated dependencies [18a3247]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [5997681]
+- Updated dependencies [ef0f4d9]
+- Updated dependencies [9ae6437]
+- Updated dependencies [be3e686]
+- Updated dependencies [8c25751]
+- Updated dependencies [275fc45]
+- Updated dependencies [44e35b1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [e9095c0]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [b3efb1e]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7cca155]
+- Updated dependencies [61a4901]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [aea55a7]
+- Updated dependencies [84d9a6c]
+- Updated dependencies [dab06da]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [bb5cdbc]
+- Updated dependencies [64a3e68]
+- Updated dependencies [0aa03bc]
+- Updated dependencies [278300a]
+- Updated dependencies [3647965]
+- Updated dependencies [fd824b2]
+- Updated dependencies [6c64111]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [217f15c]
+- Updated dependencies [7b13bb0]
+  - @uberscene/kit@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

@@ -1,5 +1,321 @@
 # @uberscene/render
 
+## 0.7.0
+
+### Minor Changes
+
+- 3647965: `uberscene add` measures anything with sound: its `waveform` (peak and RMS per 10 ms) and, for a sound file, its
+  `onset` (where it first reaches half its loudest). WAV is decoded in Node; AAC, Opus and MP3 are read with ffmpeg when
+  it is on the PATH, and left unmeasured with a warning when it is not. `--no-waveform` skips it.
+- 3647965: `<Audio align="onset">` places a sound by its attack: its start moves earlier by the time to the onset `uberscene add`
+  measured, so a hit with a quiet lead-in lands on the frame (`NO_ONSET` when the onset is not measured). The sync check
+  also lists each sound on an `effects` track against its nearest cut, and reports one a few frames off it
+  (`sound-off-cut`), with the fix.
+- 018a6c6: Cut on the beat: `beat:N` is a time reference like `word:N`. `uberscene add song.mp3` finds the beats and tempo of a sound file with no transcript (`--beats` for a video's sound, `--no-beats` for none, `--bpm 120 --first-beat 0.3` for a grid), writes them into the manifest, and a clip, title or sound then starts on one with `anchor="song" at="beat:16"`, or trims the music with `in="beat:0" out="beat:63.end"`. It follows the music through every trim. `inspect` and `look` take `song@beat:16` as a moment.
+- 19c1a11: A `<Camera>` moves the tracks written inside it as one: `<Camera id="cam" x={…} zoom={…}><Track>…</Track></Camera>`. `x` and `y` say where the view has moved in pixels, `zoom` how close it is about the frame's centre, `rotation` how far it is turned; each is a number, or keys on the video's clock. Footage, titles, shapes, layers and nested sequences on those tracks move, zoom and turn together, each keeping its own place and entrance; tracks outside the camera, captions and the background stay fixed to the screen, and tracks still draw in the order the file writes them. A file without a camera draws as before, and a composition has at most one.
+  
+  - The layout check measures after the camera and gives its fix in the element's own numbers; `inspect` gives the camera's values at a moment and marks the elements under it; timeline rows say which tracks the camera holds.
+  - New actions `camera/add`, `camera/update` and `camera/remove`; the key actions take a camera's `x`, `y`, `zoom` and `rotation`.
+  - `track/add`, `track/reorder`, `track/duplicate` and `track/restore` count a camera's tracks in the camera's place, and take `camera: true | false` to decide at its edge. In a file without a camera their positions mean what they did.
+  - The shadcn editor lists the camera in the layers panel and edits its values in the inspector.
+- 018a6c6: `uberscene video.tsx --check-motion` reports every stretch where nothing on screen moves for a second or more (`--min`), with what is on screen in it: small frames every 0.2 s (`--step`), drawn as the export draws them, each compared with the next by the share of pixels that changed. A contact sheet of stills cannot show a frozen video; this can. It exits 3 when it finds one, like `--check-layout`, and keeps its frames in the cache.
+- f87a2f0: An overlay can move with another one: `<Shape id="hand" follow="arm" ... />`. Titles, shapes, SVG, stickers and layers take `follow`, and any of them can be followed. The follower's `box` is then read in that element's box (pixels from its top left, centred in it when `x` or `y` is left out), and that element's place, rotation, scale and `enter`/`exit` carry it, up the chain. Opacity, crop and corner rounding stay the follower's own. An element places its followers even outside its own start and duration: before it, where its entrance leaves it; after it, where it stood before its exit.
+  
+  - The resolver names a `follow` that does not exist, one that is not an overlay, an SVG read from a file (its size is only known once drawn), two elements on different sides of a `<Camera>`, and a circle of follows (every element in it).
+  - Removing an element others follow hands them to what it followed, or to none, in the same undoable edit, with their numbers written again so they stay where they were drawn.
+  - A camera `push` makes room for a following element where it really stands.
+  - `uberscene inspect` says what an element follows and where it lands, and its rows carry `follow`; the layout check measures after the chain and gives its fix in the follower's own numbers; the frame cache redraws a follower when only what it follows changed.
+  - Every overlay takes its size from one place (`overlaySize`), so where it is placed and how it is drawn agree; `spacesAt` and `spaceOf` (the frame and matrix an overlay is placed in) are exported from `@uberscene/player/engine`.
+- b3efb1e: `--check-layout` reports a title on screen for less than 0.5 s plus 0.3 s a word (rule `read-time`), plus the time its words take to type in or appear one by one. It is worked out from the resolved timeline, points at the title's `duration`, and gives the seconds it has and the seconds it needs. `checkReadTime(state)` runs it alone. Kit exports `titleWords` and `readTimeNeeded`, and the player counts a word-by-word title's words with the same split.
+- e33d671: `uberscene queue jobs.json` exports several videos in order and prints one summary at the end. A job is
+  `{ file, out }` with any of `props`, `from`, `to`, `codec`, `quality`, `bitrate`, `manifest`, `draft` and `silent`,
+  paths relative to the queue file. Every job is checked before the first renders. The first failure stops the queue
+  unless `--continue-on-error`; the command exits 1 unless every job rendered, and `--json` prints the summary.
+- 3647965: The sound kit: `uberscene sound` lists cues (tick, click, pop, snap, whoosh, swish, suck, riser, downer, thud, hit,
+  boom, chime, shimmer) and beds (wind, rain, crackle, water, rumble, air) made in code, the same bytes on every
+  machine, and `uberscene sound <name> [--duration <s>] [--seed <n>]` writes one into the project and adds it.
+  `makeSound` and `soundWav` do the same from a script.
+- 3647965: `renderStrudel` says more about each note it played: its `duration`, its `gain`, and its `voice`, the name a score
+  gives a voice with `.voice("kick")`. A picture can now be drawn from the notes of one part, each on the moment it
+  sounds. The Strudel page built into the cache is named by its content, so a new version of it is built instead of an
+  older build being reused.
+- 3647965: `renderStrudel({ code, cps, seconds })` renders a Strudel score to sound, offline in the export's Chrome, each event on the time its pattern gives it; `masterGain` and `writeStrudelWav` master it to a loudness under a ceiling and write it as a WAV (decision 0042). Strudel is AGPL-3.0-or-later and is not a dependency: the first render shows its licence and, once accepted (or with `UBERSCENE_ACCEPT_LICENCE=strudel`), installs the pinned packages (core, mini, tonal for `chord()` and `.voicing()`, transpiler, superdough) into `~/.cache/uberscene/strudel` and bundles them there.
+- 3647965: A Strudel score can play samples and the General MIDI soundfonts: `samples` names the sample maps it plays from
+  (`STRUDEL_SAMPLES` are the ones strudel.cc loads, for `.bank()` drum machines and the Dirt samples), and `soundfonts`
+  loads the `gm_*` sounds. The render's page never reaches the network: Node answers each file it asks for from a cache,
+  fetching it once.
+  
+  Node fetches only `https:` URLs on the sample hosts (raw.githubusercontent.com, felixroos.github.io, and the hosts of
+  the score's own maps), so a score cannot have the render reach anything else.
+- 0e76c23: The music against the picture, as data, with no browser:
+  
+  - `uberscene inspect` shows each track's role and, for music whose asset has beats, its tempo and the beats it plays; `--json` has them as `music` and `beats` rows, and `tracks[].role`.
+  - `uberscene inspect --events [--in <stretch>] [--kinds <kinds>] [--json]` lists every moment of the video in time order: beats, words, cuts, elements starting and ending, markers, shots and silences. A cut, a start or an end says which beat it is nearest, in milliseconds and frames.
+  - `uberscene <file> --check-sync [--json]` lists each cut and each start on screen against its nearest beat (`on`, `near`, `off`), reports the near misses (`near-beat`) and music that stops mid-beat with no fade (`music-cut-off`) with the fix, and exits 3 on issues.
+  - `lint` gains `numeric-on-beat`: a numeric `in` or `out` of the music that is a beat's own time.
+  - The SDK exports `timelineBeats`, `timelineEntries`, `timelineEvents`, `syncReport`, `musicRows`, `beatRows` and `nearestBeat`; the render package exports `checkSync`, `formatSync` and `formatEvents`.
+- bf37a29: `--check-layout` checks titles against each other and against their box. `text-over-text` reports a title whose ink overlaps another title's, once per pair, on the one drawn over it, with a move or "start it after" as the fix. `text-fit` reports a title whose whole text (as it is once every word shows) spills out of its box, across or down, or wraps in a box the file gives a width, with the box size or font size that fixes it. A wrap in a title laid out across the frame, or at a line break the text writes, is not reported.
+- 2658022: `uberscene matte talk.mp4` makes the matte `cutout` reads: it runs a matting model on every frame in headless Chrome (ONNX Runtime for the web, an optional peer dependency: `npm i -D onnxruntime-web`), writes `talk.matte.webm` beside the footage, one grey frame for each of its frames, adds it to the manifest as `talk.matte`, and sets `matte`, `matteModel` and `subjects` on the footage. It prints seconds a frame, soft edge, change between frames and how much of the picture is the subject. The default model is RobustVideoMatting ResNet-50 (GPL-3.0); `matte models` lists the others (`rvm-mobilenet`, `u2net-human`, Apache-2.0). UberScene lists models and does not ship them: the first use of one shows its licence and downloads it from its own source into `~/.cache/uberscene/models`, checked against its SHA-256 (`--accept-licence` for scripts and agents). `UBERSCENE_MODEL_REGISTRY` adds your own. The manifest type gains `matteModel`.
+
+### Patch Changes
+
+- 3647965: `uberscene add --bpm` and `--first-beat` work again: they crashed with "Cannot read properties of undefined", as the
+  two flags were missing from the number checks.
+- e03018f: `UBERSCENE_ANY_CHROME=1` lets the export run on a Chrome of another milestone, named by `UBERSCENE_CHROMIUM`, where Chrome 157 cannot be downloaded (a sandbox with a fixed Chromium). The export warns and draws; text may differ a little from the tests and from other machines. Without it, another milestone is refused as before, and the refusal now names this way out.
+- 018a6c6: Beat detection puts the beats on the kick, not on a brighter hat between beats (low-frequency onsets count once more on their own), places each beat between analysis steps instead of on one, and no longer counts beats on into silence. The lint's `repeated-source` rule reads a clip with `in` and a `duration` as that long, not as playing to the end of its source, so shots cut from one long take are not warned about. The motion catalog gains a spring damping card, and the examples a film cut on the beat.
+- 3647965: `inspect` and `--check-sync` tell exact beats from found ones: a music row's `grid` is `"grid"` when every beat is the same length to the millisecond (set with `uberscene add --bpm`, or music made on a clock) and `"detected"` when the beats were found in the sound. The text says "beats on a grid" or "beats found in the sound".
+- 1c0cc34: Tracks under a camera can sit at a depth, for parallax: `<Track id="sky" depth={3}>` inside a `<Camera>`. The camera's `x` and `y` reach the track multiplied by `1 / (1 + depth)` and its `zoom` is pulled toward 1 by the same factor, so a far track (depth 3) moves a quarter as much, and a near one (depth -0.5) twice as much. `rotation` turns every track alike, tracks still draw in file order, and a track with no `depth` moves exactly with the camera: a file written before this renders as it did.
+  
+  - `depth` must be above -1 and belongs to a track inside a camera; the resolver reports either mistake with the fix.
+  - A camera's `push` holds each element through its own track's view: a card on a far track gets the longer pan it needs.
+  - `depthFactor` and `depthView` are exported from `@uberscene/kit/schema`; `ResolvedTrack` and the timeline rows carry `depth`.
+  - `uberscene inspect` lists a track's depth, and at a moment the camera as it reaches each element on such a track. The layout check's fixes are in that track's own numbers.
+  - `track/reorder`, `track/duplicate` and `camera/remove` take the `depth` off a track that ends outside the camera, and their undo puts it back (`track/reorder` takes a `depth`, `camera/add` takes `depths`).
+- a777595: `cutout` on a `<Clip>` cuts the subject out of its background with a matte: a greyscale video of the same frames, white where the subject is, named on the footage's manifest entry (`"matte": "talk.matte"`). Where the matte is black the clip is transparent, so what is under it shows, the same in the preview and the export. The matte follows the clip's trims, speed, freezes, crop and box, and the cut is made before `effects`. `{ shrink, feather }` pulls the edge in and softens it. A cutout with no matte is an error that says how to add one, and `uberscene lint` reports it as `cutout-without-matte`. Export caches key on the matte too.
+- 7e3c8c1: A title and a shape each have a folder of their own in every package, and the packages are typed against them.
+  
+  `@uberscene/kit/schema` exports `KitElement` (what the kit says of one kind: its schema, its row in the kind table, a
+  sample), `KIT_ELEMENTS` (the kinds that have a folder, by kind), `MigratedKind`, `isMigratedKind`, `kitElement`, and
+  `PlaneOf`. It also exports `TITLE_LOOK_KEYS` (the fields of a title's look), `shapeSize` and `SHAPE_SIZE` (the size a
+  shape draws at when it writes none) and `PLACED_KEY_PATHS`.
+  
+  `@uberscene/sdk` exports `SdkElement`, `SDK_ELEMENTS`, `sdkElement` and `restSizeOf`. A placement of a title holds its
+  words: `placement.text` and `placement.runs` (typed as required on `PlacedTitle`, listed in `PlacementFacts`), so
+  tools read them from the placement in place of the file's tree. An inspect row's `text` and the editor's text field
+  read them there.
+  
+  No file is written differently, and nothing is drawn differently.
+- d6009d9: Times worked out by adding and subtracting seconds now land on the frame they mean. A sequence sums lengths in seconds, so 0.1 + 0.2 is 0.30000000000000004, and 0.4 minus that is 0.09999999999999998: a key, freeze, follower, step or word at 0.1 s into an element came a frame late, and a loop restarted a frame late. The time since an element started is now counted in ticks (`elapsedSeconds`), as are `stepAt`, `progress` and `loop` generators. Also fixed:
+  
+  - `duration={{ until }}` and generated caption words no longer round to the ms, which made them outlive a clip that ends off the ms grid (121 frames at 24 fps) by a frame and could add a frame to the export.
+  - A transition as long as a clip whose length is a difference of seconds (in 1.1, out 1.3, a 0.2 s transition) is no longer refused, in the file or by `transition/add`.
+  - Split, trim, move and the other edits write times without float noise, and a frame-exact time stays exact (`tidySeconds`): from 10 s up, twelve significant digits moved a split a frame late. Splitting no longer puts a key or freeze that sits right at the cut on the wrong half.
+  - A partial export (`--from`, `--to`) starts and ends its sound on the frames it draws; the mixer no longer leaves out the sample at a cut; `inspect --at` and `look` describe the frame they name; `--still` picks the nearest frame, as `look` does, and never one past the end.
+  - `inspect` frame numbers are the first frame that shows an element, word or cut.
+  - Reverse playback no longer shows a frame twice when the container's timestamps are rounded to the ms.
+  - The editor's arrow-key nudge and timeline drag put a clip on its frame's exact start.
+- 3647965: The frame cache now notices changes to the code a video loads: an edit to a package it imports (a kit component in a checkout, or a new version of an installed package) draws the frames again instead of returning old ones from the cache.
+- 4e51947: An image used by more than one clip no longer fails with "The image source is detached": every clip of a still image was handed the same frame, and the first clip to end closed the picture for the rest. Each clip now gets a view of its own, and the picture is closed with its source.
+- 5997681: The other element kinds have folders of their own in each package, as titles and shapes do: what each is (its
+  schema, its traits, its drawing, its sound) is said in one place per package, and a kind is named only there. Files
+  draw and sound as before. `@uberscene/kit/schema` exports the kit's part of each kind (`ClipElement`, `AudioElement`,
+  `NestedElement` and the rest).
+- 7cca155: The agent skill gains `references/motion-catalog.md`: 27 techniques of motion by name (easing, anticipation, squash and stretch, stagger, word by word, hits on the beat, push in, parallax, whip pan, rack focus, match cut, match on action, speed ramp, freeze with a label, before and after, picture in picture and more), each with what it conveys, when to use it, its values, a prompt and a complete file to copy.
+- 67fd771: Speed up native H.264 and ProRes exports by keeping raw frame uploads out of Chrome's DevTools network events.
+- 7e3c8c1: An SVG, a sticker, a layer and an adjustment each have a folder of their own in every package, as a title and a
+  shape do.
+  
+  `@uberscene/kit/schema` exports `schemaFor(kind, props)`: the schema an element as written is checked against, which
+  for a `<Three>` or `<Motion>` layer is its engine's. `ENGINE_SCHEMAS` stays and is deprecated for it. It also exports
+  `keepsInterior(kind)` (whether a kind's children are free code and not elements: a layer's), and the element types
+  `SvgElement`, `StickerElement`, `LayerElement` and `AdjustmentElement`. A `KitElement` may say `variants` (the schemas
+  of a kind that more than one tag writes), `interior` and `sampleBeneath`.
+  
+  `@uberscene/sdk`: an `SdkElement` may say `cannotBeFollowed`, which is where "an SVG read from a file can't be
+  followed yet" now comes from.
+  
+  No file is written differently, and nothing is drawn differently.
+- 25b422b: The player, render and the editor read a placement's time through its tick `range` (decision 0044, phase 4). Whether an element shows at a time, where a transition is, an element's own clock for keys, animations and effects, and the audio windows are all worked out from exact ticks, not from float seconds. The sdk exports the helpers they use, for your own code on placements: `startTicks`, `endTicks`, `lengthTicks`, `startSeconds`, `endSeconds`, `lengthSeconds` and `secondsSinceStart`. Use them instead of a placement's deprecated `start`, `end` and `duration`, which go away in a later release. `trimValue` takes a placement or an inspect row. The editor's inspector and nudge read these helpers too (re-add the `editor` registry item to pick that up).
+- e9095c0: The preview draws `<Composition motionBlur>`, so a fast move is judged on the picture the export makes. Paused (after
+  a seek or an edit), the player draws the frame with all of the file's samples, with the export's own code
+  (`blurredFrame` in `@uberscene/player/engine`, which the export page now calls), so it is the exported frame; the
+  sharp frame shows until it is ready, and any seek, play or edit takes it away at once. This needs HTML-in-Canvas, as
+  the export does; elsewhere the paused preview stays sharp and says so once. Playing, the canvas averages up to 3
+  moments of each frame itself, reusing the footage frames already decoded: footage and the overlays drawn into the
+  canvas blur, other overlays stay sharp until a pause.
+  
+  `previewMotionBlur` (on `<Player>` and `PlayerCore`, default true) turns it off for speed; the editor's transport has
+  a toggle for it. The export's frames are unchanged.
+- 7e3c8c1: A number that can change over time can be linked to another element's:
+  `transform={{ rotation: { link: "logo.transform.rotation", scale: 2, offset: 10, delay: 0.25 } }}` is the logo's
+  rotation at the same moment of the video, times `scale`, plus `offset`, `delay` seconds late. A link reads whatever
+  is written there (a number, keys, a wiggle, a drift, a loop, another link), on `transform`, `box.x` and `box.y`, a
+  shape's own numbers, a camera's values, a sound's `volume` and `pan`, and an effect's numeric params
+  (`logo.effects.0.radius`).
+  
+  The resolver writes a link as the keys and the generator of the value it names, the way a camera's `push` becomes
+  camera keys, so the preview, the export, motion blur, the frame cache and the checks read it as any keyed value. A
+  link to an element that does not exist is `UNKNOWN_REF`, to a value that is not a number `WRONG_KIND`, and a circle
+  of links is `CYCLE`, with the links it goes through. The key actions refuse a linked value and say where its keys
+  are. Removing the element a link names leaves the motion in place, written out as keys.
+- 7e3c8c1: Every reference between elements is in one graph, `state.refs`: an edge for each anchor, follow, transition edge,
+  matched or bounded length, camera push target, ducked track, marker and scene time, with an index each way and an
+  order to work them out in. The ways to refer are entries of `REF_KINDS`, and the text of a reference is read by one
+  grammar, `parseRef` and `refPattern` in `@uberscene/kit/schema`.
+  
+  Two error codes are new, with the messages unchanged. A `follow` onto something that cannot be followed (another
+  kind, an SVG read from a file) is `WRONG_KIND`, and a `follow` across the camera's edge is `WRONG_SCOPE`; both were
+  `SCHEMA`. A camera `push` that names an element not on the camera's tracks is `WRONG_SCOPE`; it was `UNKNOWN_REF`.
+  Code that matches on those codes needs the new names.
+- a6d3e2b: Four fixes:
+  
+  - Edits under a composition written with an id (`<Composition id="intro">`) are saved: before, a track added there
+    was dropped on save as "cannot bake". An element's id written as `` id={`t1`} `` is read too.
+  - Removing two or more style keys at once, the first among them, no longer cuts the next key in half when the keys are
+    spaced or split over lines (`{ size: 64,   color: "red", weight: 700, font }` became `{ ight: 700, font }`).
+  - Playback that falls behind no longer freezes the preview: a seek that takes longer than a frame (4K, long keyframe
+    gaps) is left to land instead of being restarted on every frame.
+  - An export whose file never yields (`for (;;) {}`) stops with an error naming the stall, and closes Chrome, instead of
+    hanging until it is killed.
+- aea55a7: A title can decode from random glyphs: `animation={{ type: "scramble", in, stagger, step, glyphs, seed }}`. Every
+  letter flickers through `glyphs`, a new one every `step` seconds (1/15 by default), and letter i settles `in + i ×
+  stagger` seconds into the title (0.06 s apart by default); spaces never scramble. The glyphs come from the time, the
+  title's id and the seed, so a still shows what the video shows. Each letter keeps its settled width while it scrambles,
+  and a glyph wider than its letter is squeezed across to the letter's width, so it never covers the next one; the
+  settled title is drawn exactly as a plain one. `in` keeps the 0.5 s every title animation defaults to. `glyphs`, `step` and `seed` on another animation are an error
+  that names them. `<ScrambleText>` in the kit writes the same title from `text`, `settle` and `every`.
+  
+  `--check-layout` counts the settle in a scramble title's read time and names it in the message. The nature, ocean and
+  space examples draw their decoding titles as one scramble title each, instead of a title per step, so the checks no
+  longer report each step. Their settle order skips the space, so the letters after it settle a sixteenth earlier than
+  the steps did (the nature title is settled on beat 13.5, not 13.75).
+- 8dc1010: A second agent skill, `uberscene-setup`, teaches a coding agent to install UberScene: check Node, install the packages, fetch Chrome for Testing, prove it works with a test file, and upgrade or repair it later. `uberscene skills install` writes it beside the `uberscene` skill (in `.claude/skills/uberscene-setup`, or beside the folder `--dir` names when that folder is called `uberscene`), the Claude Code plugin carries both, and `@uberscene/render` exports `installSkills`.
+- 8765f82: Six fixes:
+  
+  - A prop or a title's text edited and then undone is left as the file writes it: a save no longer turns
+    `duration={1.50}` into `1.5`, joins text written over several lines, or drops comments in an object value.
+  - `uberscene add` refuses a file whose name is no asset id (`Interview 1.mp4`) when it adds it, naming an `--id` that
+    works, instead of every later export failing on it.
+  - A title's words, a freeze, and an SVG animation's repeats land on their frame: a 4th word 0.1 s apart, a freeze from
+    0.1 s for 0.2 s and a 0.1 s SVG loop no longer come a frame late at frame 9.
+  - A fast clip, decoded frame by frame, shows the frame asked for when a seek for another time was still running, so a
+    paused preview does not keep the old frame after an in point is dragged.
+  - A freeze moved to another `at` shows the frame at its new time, and a removed freeze's frame is let go.
+  - The decoded-sound cache keeps its total right when a decode fails after its entry was evicted, so its cap goes on
+    working; a sound chunk that arrives after its end no longer leaves nodes connected in the audio graph.
+- 2717df7: The agent skill teaches the craft, not only the API: a work loop with gates (brief, three storylines and a stop for the person to pick, a plan written at the top of the file, build, check, review, render) and six new references: `story.md` (the one thing, the shape, words, signs of autopilot), `kinds.md` (launch, explainer, interview, vertical short, numbers, music, logo sting), `look.md` (where the look comes from, adjectives turned into values, defaults to avoid), `text.md` (sizes, read times, placement, captions), `sound.md` (what sets the clock, layers, effects on actions, levels measured with `look --listen`) and `review.md` (measure, look as a stranger, rank P0 to P2, the report).
+- a777595: The agent skill gains `references/interview-edit.md`: a kinetic interview edit by capability and by tool, from building one. What works (titles on words, typed lines, flash cards, a colour card under the speaker, b-roll screened onto a card, a punch-in, music under the voice), what each check misses (text over text, a title that wraps, read time), how to make and judge a cut-out of the speaker until UberScene has one, and how to handle sound an agent cannot hear. `SKILL.md` says that tracks draw in file order, footage included, and that `ground` goes on shapes too.
+- 7cca155: The agent skill gains `references/motion.md`: how motion carries across a cut (same axis, same direction, same speed, cut while moving), one direction per film, planning cuts first, something for the eye to follow, cause and effect, no idling, timing, and how to check cuts with `uberscene look --around` and `--motion`.
+- 018a6c6: The agent skill gets numbers for motion and sound: a table of durations and eases by kind of move, springs by damping ratio (1.0 for text, 0.8 for products, 0.5 for characters, with the `damping` that gives each), stagger, overlap and follow-through; effects one frame after their picture, -14 LUFS and at most -2 dBTP measured on the rendered file too; a hero at least 15 % of the frame's width; a check for stretches where nothing moves; a "when it goes wrong" table in `review.md`; and what "done" means.
+- 8e50c29: Five fixes:
+  
+  - A clip's speed edited while it plays is decoded by its new speed: going from 1x to 8x switches to fetching single
+    frames instead of streaming behind, and back again, without a reload.
+  - Undoing a ripple delete puts the element back between its siblings, not first on its track, in the editor and in
+    the saved file.
+  - An element put after a sibling that is later removed stays where it was put in the editor, as the saved file writes
+    it, instead of jumping to the front of its track.
+  - `uberscene add` and `uberscene matte` read the manifest again just before writing it, and write it whole beside it
+    before renaming it over: two runs at once keep both entries, and a crash never leaves half a manifest.
+  - Ctrl-C or a kill during a CLI export stops it, removes its partial file and closes Chrome and the codec processes,
+    then exits 130 (143 for SIGTERM); a second Ctrl-C quits at once. `RenderOptions.ownSignals` lets other callers that
+    handle the signals themselves do the same.
+- dc57ddf: A native-encode export (`UBERSCENE_CODECS=native-encode`, or a native mix that falls back to the page) now hands the page's mix to the native encoder about 1 MiB at a time. Before, it held the whole soundtrack as a float WAV, in several copies: about 1.4 GB for an hour, and a broken file past about 3.1 hours. The shader runner keeps the programs of its 32 most recently used sources, and deletes the others with their shaders, so typing a custom effect no longer piles up WebGL programs. An edit that adds a kit element the file does not import now adds it to the file's existing kit import, not on a second import line.
+- 7e3c8c1: An element kind is a closed type, and a placement can be read as its kind.
+  
+  `@uberscene/kit/schema` exports `Kind` (the kinds, and nothing else), `KindProps` (each kind's props once its schema
+  has parsed them) with a named interface per kind (`TitleProps`, `ShapeProps`, `ClipProps`…), the props many kinds
+  share (`TimedProps`, `PlacedProps`, `OverlayProps`, `VisualProps`, `FitProps`, `EntranceProps`, `SoundProps`),
+  `KindWith<"transform">` (the kinds whose props have a prop), `KINDS` and `isKind`. `capabilitiesOf`, `keyPathsOf`,
+  `keyPathOf`, `isDomOverlay`, `onOverlayPlane`, `isSequenceItem` and `applyTheme` take a `Kind`, so a misspelled kind
+  does not compile; `kindsWhere` and `kindsWithProp` return kinds. Code that passes a string from outside (a tag read
+  from a file, an action's JSON) checks it with `isKind` first.
+  
+  `@uberscene/sdk` types a node's, a placement's, a node spec's, an inspect row's and an affordance's `kind` as `Kind`,
+  and adds placements typed by kind: `Parsed<K>`, `Unparsed`, `Placed` and one named type per kind (`PlacedTitle`…),
+  with `placed(placement, "title")`, `typed(placement)` and `hasProp(placement, "transform")` to narrow a placement
+  and read its props with no cast. `propsAsWritten(placement)` gives a resolver-made element's props without the
+  defaults filled in.
+  
+  A camera push's keys no longer carry an `id` in their props (it is the item's id), and a multicam's clips hold the
+  clip schema's defaults (`speed`, `reverse`) like any other clip.
+- 217f15c: `Placement` is now typed by its kind: `Parsed<K> | Unparsed` (`PlacedTitle`, `PlacedClip`, …, or a placement whose props did not parse), and `ResolvedState.items` holds it. A placement's props are no longer a loose record, so code that read `p.props.box` on a placement of any kind no longer compiles. Read props through `placed(p, "title")` or `hasProp(p, "box")`, or after checking `p.parsed` and `p.kind`; then each prop is read as its type, with no cast:
+  
+  ```ts
+  const title = placed(state.items.get(id), "title"); // PlacedTitle | undefined
+  title?.props.style.size; // number
+  
+  if (hasProp(item, "transform")) item.props.transform?.rotation; // number | undefined
+  ```
+  
+  `typed()` is gone: a `Placement` is already the typed union. An action's `targets` check (`when`) is given the element typed by the props the action names, parsed or not. An edit is also cheaper again: trimming a clip, moving a title and setting a prop cost about what they did before typed element modules.
+- 7b13bb0: `duration={{ until: "talk", at: "word:54.end" }}` ends an element where another plays a word, shot, silence or beat of its source, as an anchor's `at` starts one there. It follows that element when it is trimmed, moved or sped up. A moment the element trims out is an error on `duration`. Splitting the clip moves the length to the half that plays the moment, and trimming the moment away keeps the seconds it had. Components take it too, and `inspect` prints what a length follows (`until talk word:54.end`).
+- Updated dependencies [3647965]
+- Updated dependencies [3647965]
+- Updated dependencies [018a6c6]
+- Updated dependencies [018a6c6]
+- Updated dependencies [3647965]
+- Updated dependencies [1c0cc34]
+- Updated dependencies [5ea445c]
+- Updated dependencies [19c1a11]
+- Updated dependencies [a962380]
+- Updated dependencies [e636352]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [e636352]
+- Updated dependencies [a2f8872]
+- Updated dependencies [a777595]
+- Updated dependencies [d32aad3]
+- Updated dependencies [c3b2c68]
+- Updated dependencies [a03c2eb]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [d6009d9]
+- Updated dependencies [f87a2f0]
+- Updated dependencies [183e12d]
+- Updated dependencies [18a3247]
+- Updated dependencies [5f56978]
+- Updated dependencies [4e51947]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [5997681]
+- Updated dependencies [ef0f4d9]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [9ae6437]
+- Updated dependencies [be3e686]
+- Updated dependencies [8c25751]
+- Updated dependencies [275fc45]
+- Updated dependencies [615f15e]
+- Updated dependencies [5997681]
+- Updated dependencies [44e35b1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [3647965]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [47cdf46]
+- Updated dependencies [600c63e]
+- Updated dependencies [25b422b]
+- Updated dependencies [e9095c0]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7b4efeb]
+- Updated dependencies [b3efb1e]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [c0af379]
+- Updated dependencies [a6d3e2b]
+- Updated dependencies [7cca155]
+- Updated dependencies [61a4901]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [aea55a7]
+- Updated dependencies [ba41a3a]
+- Updated dependencies [84d9a6c]
+- Updated dependencies [dab06da]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [8765f82]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [8e50c29]
+- Updated dependencies [bb5cdbc]
+- Updated dependencies [dc57ddf]
+- Updated dependencies [0e76c23]
+- Updated dependencies [163763b]
+- Updated dependencies [64a3e68]
+- Updated dependencies [0aa03bc]
+- Updated dependencies [278300a]
+- Updated dependencies [3647965]
+- Updated dependencies [fd824b2]
+- Updated dependencies [53dd4bc]
+- Updated dependencies [5997681]
+- Updated dependencies [6c64111]
+- Updated dependencies [7e3c8c1]
+- Updated dependencies [217f15c]
+- Updated dependencies [2658022]
+- Updated dependencies [7b13bb0]
+  - @uberscene/sdk@0.7.0
+  - @uberscene/kit@0.7.0
+  - @uberscene/player@0.7.0
+  - @uberscene/graphics@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

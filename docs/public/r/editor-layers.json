@@ -4,9 +4,9 @@
   "title": "Layers",
   "description": "Every element, grouped by track. A click selects it.",
   "dependencies": [
-    "@uberscene/editor@0.6.1",
-    "@uberscene/kit@0.6.1",
-    "@uberscene/sdk@0.6.1",
+    "@uberscene/editor@0.7.0",
+    "@uberscene/kit@0.7.0",
+    "@uberscene/sdk@0.7.0",
     "lucide-react@^1.77.0"
   ],
   "registryDependencies": [
