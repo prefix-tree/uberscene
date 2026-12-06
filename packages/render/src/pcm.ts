@@ -1,5 +1,6 @@
 import { AudioSampleSink, type InputAudioTrack } from "mediabunny";
 
+import { elapsedSeconds, samplesUntil } from "@uberscene/kit/schema";
 import {
   AUDIO_PREROLL_SECONDS,
   type BlockGrid,
@@ -35,9 +36,11 @@ export class MediabunnyPcm implements PcmProvider {
 
   async range(asset: string, from: number, to: number): Promise<PcmBuffer> {
     const open = await this.open(asset);
-    if (!open) return { sampleRate: 48000, channels: [new Float32Array(Math.max(1, Math.ceil((to - from) * 48000)))] };
+    // The length in ticks: `to - from` on doubles can land a hair past a sample and count one more.
+    const span = elapsedSeconds(to, from);
+    if (!open) return { sampleRate: 48000, channels: [new Float32Array(Math.max(1, samplesUntil(span, 48000)))] };
     const sr = open.sampleRate;
-    const length = Math.max(1, Math.ceil((to - from) * sr));
+    const length = Math.max(1, samplesUntil(span, sr));
     const channels = Array.from({ length: Math.max(1, open.channels) }, () => new Float32Array(length));
     // Decoded from a little before the range and the start dropped: a decoder started mid-stream needs it to settle,
     // and its first block (cut short by Opus's pre-skip, applied again after a seek) falls there.

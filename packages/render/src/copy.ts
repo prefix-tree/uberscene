@@ -8,7 +8,7 @@ import {
   type InputVideoTrack,
 } from "mediabunny";
 
-import { motionBlurOf } from "@uberscene/kit/schema";
+import { frameAtSeconds, frameStartSeconds, motionBlurOf, type Rate } from "@uberscene/kit/schema";
 import {
   buildFramePlan,
   coversCanvas,
@@ -83,15 +83,15 @@ export async function planCopy(options: {
   // Motion blur changes every moving picture, footage included: nothing is copied as it is.
   if (!COPYABLE.has(options.codec) || motionBlurOf(state)) return whole;
   const min = options.minFrames ?? 15;
-  const { fps, width, height } = state.composition;
+  const { fps, rate, width, height } = state.composition;
   const resolveNested = makeNestedResolver(() => state);
 
   // 1. Stretches of output frames that show consecutive source frames, untouched.
   const stretches: Stretch[] = [];
   let cur: Stretch | null = null;
   for (let n = first; n < last; n++) {
-    const t = n / fps;
-    const shown = hasOverlays(state, t) ? null : plainFrame(state, t, width, height, fps, resolveNested);
+    const t = frameStartSeconds(n, rate);
+    const shown = hasOverlays(state, t) ? null : plainFrame(state, t, width, height, fps, rate, resolveNested);
     if (shown && cur && shown.asset === cur.asset && shown.frame === cur.sourceFirst + (n - cur.first))
       cur.last = n + 1;
     else {
@@ -105,7 +105,7 @@ export async function planCopy(options: {
   const copies: CopyRun[] = [];
   for (const stretch of stretches) {
     if (stretch.last - stretch.first < min) continue;
-    const copy = await wholeGroups(stretch, options.media, options.codec, fps, width, height, min);
+    const copy = await wholeGroups(stretch, options.media, options.codec, rate, width, height, min);
     if (copy) copies.push(copy);
   }
   if (copies.length === 0) return whole;
@@ -128,6 +128,7 @@ function plainFrame(
   width: number,
   height: number,
   fps: number,
+  rate: Rate,
   resolveNested: ReturnType<typeof makeNestedResolver>,
 ): { asset: string; frame: number } | null {
   const plan = buildFramePlan(state, t, resolveNested);
@@ -143,14 +144,14 @@ function plainFrame(
     return null;
   const asset = state.manifest.assets[op.asset];
   if (!asset || asset.fps === undefined || Math.abs(asset.fps - fps) > 1e-6 || asset.kind !== "video") return null;
-  return { asset: op.asset, frame: Math.floor(op.sourceTime * fps + PICK_EPS * fps + 1e-9) };
+  return { asset: op.asset, frame: frameAtSeconds(op.sourceTime + PICK_EPS, rate) };
 }
 
 async function wholeGroups(
   s: Stretch,
   media: MediaResolver,
   codec: VideoCodec,
-  fps: number,
+  rate: Rate,
   width: number,
   height: number,
   min: number,
@@ -174,12 +175,12 @@ async function wholeGroups(
     )
       return null;
     const sink = new EncodedPacketSink(track);
-    const frameOf = (p: EncodedPacket): number => Math.floor(p.timestamp * fps + PICK_EPS * fps + 1e-9);
+    const frameOf = (p: EncodedPacket): number => frameAtSeconds(p.timestamp + PICK_EPS, rate);
     const sourceLast = s.sourceFirst + (s.last - s.first);
     // The first keyframe at or after the stretch starts, and the last at or before it ends.
-    let start = await sink.getKeyPacket(s.sourceFirst / fps + PICK_EPS, { metadataOnly: true });
+    let start = await sink.getKeyPacket(frameStartSeconds(s.sourceFirst, rate) + PICK_EPS, { metadataOnly: true });
     if (start && frameOf(start) < s.sourceFirst) start = await sink.getNextKeyPacket(start, { metadataOnly: true });
-    const stop = await sink.getKeyPacket(sourceLast / fps + PICK_EPS, { metadataOnly: true });
+    const stop = await sink.getKeyPacket(frameStartSeconds(sourceLast, rate) + PICK_EPS, { metadataOnly: true });
     if (!start || !stop) return null;
     const from = frameOf(start),
       to = frameOf(stop);
@@ -208,7 +209,9 @@ export async function feedCopy(
   run: CopyRun,
   into: {
     source: EncodedVideoPacketSource;
-    fps: number /** The composition frame the output starts at. */;
+    /** The output's frame rate, exact. */
+    rate: Rate;
+    /** The composition frame the output starts at. */
     originFrame: number;
     config: { current: VideoDecoderConfig | null };
   },
@@ -220,10 +223,10 @@ export async function feedCopy(
     const config = await track.getDecoderConfig();
     if (!config) throw new Error(`${run.asset} has no decoder configuration`);
     const sink = new EncodedPacketSink(track);
-    const fps = into.fps;
-    const frameOf = (p: EncodedPacket): number => Math.floor(p.timestamp * fps + PICK_EPS * fps + 1e-9);
-    const start = await sink.getKeyPacket(run.sourceFirst / fps + PICK_EPS);
-    const stop = await sink.getKeyPacket(run.sourceFirst / fps + (run.last - run.first) / fps + PICK_EPS);
+    const { rate } = into;
+    const frameOf = (p: EncodedPacket): number => frameAtSeconds(p.timestamp + PICK_EPS, rate);
+    const start = await sink.getKeyPacket(frameStartSeconds(run.sourceFirst, rate) + PICK_EPS);
+    const stop = await sink.getKeyPacket(frameStartSeconds(run.sourceFirst + (run.last - run.first), rate) + PICK_EPS);
     if (!start || !stop) throw new Error(`${run.asset} lost its keyframes between planning and copying`);
     const first = into.config.current;
     if (first && !compatibleConfig(first, config))
@@ -231,10 +234,10 @@ export async function feedCopy(
         `${run.asset} is encoded differently from the rest of the output (${config.codec} against ${first.codec}); it cannot be copied`,
       );
     for await (const packet of sink.packets(start, stop)) {
-      const timestamp = (frameOf(packet) - run.sourceFirst + run.first - into.originFrame) / fps;
+      const timestamp = frameStartSeconds(frameOf(packet) - run.sourceFirst + run.first - into.originFrame, rate);
       await before(timestamp);
       await into.source.add(
-        packet.clone({ timestamp, duration: 1 / fps }),
+        packet.clone({ timestamp, duration: frameStartSeconds(1, rate) }),
         first ? undefined : { decoderConfig: config },
       );
     }

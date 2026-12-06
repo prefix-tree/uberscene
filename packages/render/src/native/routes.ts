@@ -243,6 +243,16 @@ export function nativeRoutes(binary: string, modes: CodecModes, media: MediaReso
     res.end(JSON.stringify({ packets: encoded.packets.length }));
   };
 
+  /** A piece that failed in the page: its process is stopped and the pictures waiting for it are failed. */
+  const abortEncoder = (res: ServerResponse, id: string, s: Session): void => {
+    sessions.delete(id);
+    s.child.kill();
+    for (const item of s.waiting.values()) item.done(new Error(`native encode session ${id} was stopped`));
+    s.waiting.clear();
+    res.writeHead(204);
+    res.end();
+  };
+
   return {
     async handle(req, res, path) {
       if (!path.startsWith("/native/")) return false;
@@ -257,6 +267,7 @@ export function nativeRoutes(binary: string, modes: CodecModes, media: MediaReso
         const s = sessions.get(id);
         if (!s) throw new Error(`no native encode session ${id}`);
         if (action === "end") await endEncoder(res, id, s);
+        else if (action === "abort") abortEncoder(res, id, s);
         else await encodeFrame(req, res, s, Number(url.searchParams.get("n") ?? s.next));
       } else {
         res.writeHead(404);

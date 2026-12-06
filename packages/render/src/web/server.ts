@@ -1,5 +1,5 @@
 // Serves the export page, its job and the media to the page, on a local port only the export's browser uses.
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, type ReadStream, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, normalize } from "node:path";
@@ -251,11 +251,20 @@ function sendFile(req: IncomingMessage, res: ServerResponse, file: string): void
       "content-range": `bytes ${start}-${end}/${size}`,
       "content-length": end - start + 1,
     });
-    createReadStream(file, { start, end }).pipe(res);
+    stream(createReadStream(file, { start, end }), res);
     return;
   }
   res.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "content-length": size });
-  createReadStream(file).pipe(res);
+  stream(createReadStream(file), res);
+}
+
+/**
+ * Pipes a file to a response that has its headers. A file that cannot be read (deleted or moved mid-export) ends that
+ * response with an error, which the page's decoder reports, instead of an unheard error that stops the process.
+ */
+export function stream(file: ReadStream, res: ServerResponse): void {
+  file.on("error", (error) => res.destroy(error));
+  file.pipe(res);
 }
 
 function closeServer(server: Server): Promise<void> {

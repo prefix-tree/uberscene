@@ -177,6 +177,28 @@ describe.skipIf(!binary)("the native soundtrack", () => {
     );
   });
 
+  it("stops the decoders still running when the mix is let go", async () => {
+    // A decoder that never finishes, named so this test finds only its own.
+    const slow = join(dir, "slow-codec.sh");
+    writeFileSync(slow, "#!/bin/sh\nexec sleep 47.31\n", { mode: 0o755 });
+    const running = (): boolean => {
+      try {
+        return execFileSync("pgrep", ["-f", "sleep 47.31"], { encoding: "utf8" }).trim() !== "";
+      } catch {
+        return false;
+      }
+    };
+    const local = { resolve: async () => ({ kind: "path" as const, path: join(mediaDir, "tone.ogg") }) };
+    const pcm = new NativePcm(slow, local);
+    const decoding = pcm.range("x", 0, 1);
+    decoding.catch(() => undefined);
+    for (let i = 0; i < 100 && !running(); i++) await new Promise((ok) => setTimeout(ok, 20));
+    expect(running()).toBe(true);
+    pcm.dispose();
+    await expect(decoding).rejects.toBeInstanceOf(NativeSoundUnavailable);
+    expect(running()).toBe(false);
+  });
+
   it("mixes the composition as the export's mixer does from ffmpeg's decode: speed, ducking and all", async () => {
     const { state } = loaded;
     const from = 0;

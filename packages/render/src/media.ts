@@ -57,7 +57,8 @@ export function directoryResolver(
         return Promise.reject(
           new Error(`"${assetId}" is not an asset id: ids are letters, digits, _, - and ., with no ".."`),
         );
-      const direct = overrides[assetId];
+      // Own keys only: an id like "constructor" would otherwise read the object's prototype.
+      const direct = Object.hasOwn(overrides, assetId) ? overrides[assetId] : undefined;
       if (direct !== undefined) {
         return existsSync(direct)
           ? Promise.resolve({ kind: "path", path: direct })
@@ -67,7 +68,7 @@ export function directoryResolver(
         .flatMap((d) => [join(d, assetId), ...EXTENSIONS.map((e) => join(d, `${assetId}${e}`))])
         .find((p) => existsSync(p) && statSync(p).isFile());
       if (hit) return Promise.resolve({ kind: "path", path: hit });
-      const known = manifest.assets[assetId] ? "" : " (it is not in the manifest either)";
+      const known = Object.hasOwn(manifest.assets, assetId) ? "" : " (it is not in the manifest either)";
       return Promise.reject(new Error(`no media file for asset "${assetId}" in ${dirs.join(" or ")}${known}`));
     },
   };

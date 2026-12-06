@@ -319,7 +319,8 @@ export class PlayerCore {
   }
 
   async play(): Promise<void> {
-    if (this.disposed || this.transport.playing) return;
+    // An empty composition has nothing to play: no frame loop, no audio timer, a play button that stays off.
+    if (this.disposed || this.transport.playing || this.duration <= 0) return;
     const t = this.transport.time() >= this.duration ? 0 : this.transport.time();
     await this.engine.prime(t);
     if (this.disposed || this.transport.playing) return;

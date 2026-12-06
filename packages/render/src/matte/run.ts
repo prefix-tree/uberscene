@@ -13,6 +13,7 @@ import { writeAtomically } from "../atomic";
 import { updateManifest } from "../manifest-file";
 import { findChrome } from "../web/chrome";
 import { FLAGS, readInParts } from "../web/engine";
+import { stream } from "../web/server";
 import { ensureModel, type MatteModel, matteModel, matteModels } from "./models";
 import { MATTE_PAGE, type MatteJob, type MatteSummary } from "./page";
 
@@ -268,9 +269,9 @@ function sendFile(
       "content-length": end - start + 1,
       ...headers,
     });
-    createReadStream(file, { start, end }).pipe(res);
+    stream(createReadStream(file, { start, end }), res);
     return;
   }
   res.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "content-length": size, ...headers });
-  createReadStream(file).pipe(res);
+  stream(createReadStream(file), res);
 }

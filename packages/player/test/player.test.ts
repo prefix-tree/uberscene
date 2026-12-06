@@ -22,7 +22,7 @@ const state = makeState({
   ],
 });
 
-function setup(opts: { loop?: boolean; corrupt?: string } = {}) {
+function setup(opts: { loop?: boolean; corrupt?: string; state?: typeof state } = {}) {
   const clock = new ManualClock();
   const output = new FakeAudioOutput();
   const frames = new Map<string, FakeFrameSource>();
@@ -30,8 +30,9 @@ function setup(opts: { loop?: boolean; corrupt?: string } = {}) {
   const rafQueue: (() => void)[] = [];
   const events: { type: string; e: unknown }[] = [];
   const canvases: ReturnType<typeof recorderContext>[] = [];
+  const timers: unknown[] = [];
   const core = new PlayerCore({
-    state,
+    state: opts.state ?? state,
     media: fakeResolver(["a", "b"]),
     clock,
     audioOutput: output,
@@ -61,7 +62,10 @@ function setup(opts: { loop?: boolean; corrupt?: string } = {}) {
     cancelRaf: () => {
       rafQueue.length = 0;
     },
-    setInterval: () => 1,
+    setInterval: (fn) => {
+      timers.push(fn);
+      return 1;
+    },
     clearInterval: () => {},
     ...(opts.loop ? { loop: true } : {}),
   });
@@ -87,7 +91,20 @@ function setup(opts: { loop?: boolean; corrupt?: string } = {}) {
       await flush(2);
     }
   };
-  return { core, clock, output, frames, audio, rec, canvases, events, step, types: () => events.map((x) => x.type) };
+  return {
+    core,
+    clock,
+    output,
+    frames,
+    audio,
+    rec,
+    canvases,
+    events,
+    step,
+    rafQueue,
+    timers,
+    types: () => events.map((x) => x.type),
+  };
 }
 
 describe("PlayerCore", () => {
@@ -105,6 +122,19 @@ describe("PlayerCore", () => {
     expect(t.filter((x) => x === "frameupdate").length).toBeGreaterThan(50);
     const last = events.filter((x) => x.type === "frameupdate").pop()!.e as { frame: number };
     expect(last.frame).toBe(210);
+  });
+
+  it("does not play an empty composition: no frame loop, no audio timer, the play button off", async () => {
+    const empty = makeState({ tracks: [{ id: "main", items: [] }] });
+    const { core, step, types, rafQueue, timers } = setup({ state: empty });
+    await flush();
+    expect(core.duration).toBe(0);
+    await core.play();
+    expect(core.isPlaying()).toBe(false);
+    expect(rafQueue).toHaveLength(0);
+    expect(timers).toHaveLength(0);
+    await step(0.1, 5);
+    expect(types()).not.toContain("play");
   });
 
   it("loops without ending", async () => {
