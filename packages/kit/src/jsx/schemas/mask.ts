@@ -12,11 +12,12 @@ const OWN = { group: "mask", constant: "first" } as const satisfies KeyHow;
 const bezierPathSchema = z.strictObject({
   /**
    * Bezier points with optional `handleIn` and `handleOut`, in the element's pixels from its top left, or keys of such
-   * lists. Two keys with as many points move point by point, handles too; otherwise the outline changes at the key.
+   * lists. Two keys move point by point, handles too; when one has fewer points, its longest sides gain points first.
    */
   points: keyed(z.array(bezierPointSchema).min(2), {
     ...OWN,
-    blend: "points",
+    // A mask's region is filled, so its outline is closed whether or not `closed` draws the last side.
+    blend: "outline",
     says: "a list of at least two points, each { x, y } in pixels, with optional handleIn and handleOut",
   }),
   /** Joins the last point back to the first. */

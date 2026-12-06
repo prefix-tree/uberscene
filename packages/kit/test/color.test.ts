@@ -69,7 +69,7 @@ describe("curveAt with a blend", () => {
     expect(curveAt(keys("#ff0000", "#0000ff"), 1)).toBe("#ff0000");
   });
 
-  it("moves points of one count point by point, and steps when the counts differ", () => {
+  it("moves points of one count point by point", () => {
     const a = [
       { x: 0, y: 0 },
       { x: 1, y: 1 },
@@ -82,7 +82,83 @@ describe("curveAt with a blend", () => {
       { x: 1, y: 0 },
       { x: 1, y: 2 },
     ]);
-    expect(curveAt(keys(a, [{ x: 5, y: 5 }]), 1, undefined, "points")).toBe(a);
+  });
+
+  it("evens lists of different counts on the shorter one's longest sides, so they morph", () => {
+    // A triangle into a square: the triangle's longest open side, (4, 0) to (4, 8), gains its midpoint.
+    const triangle = [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 8 },
+    ];
+    const square = [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 4 },
+      { x: 0, y: 4 },
+    ];
+    // At the start, the triangle with (4, 4) added on its side from (4, 0) to (4, 8): drawn the same.
+    expect(curveAt(keys(triangle, square), 0.000001, () => 0, "points")).toEqual([
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 4 },
+      { x: 4, y: 8 },
+    ]);
+    expect(curveAt(keys(triangle, square), 1, undefined, "points")).toEqual([
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 4 },
+      { x: 2, y: 6 },
+    ]);
+    // Either way round, and the keys themselves stay as written.
+    expect(curveAt(keys(square, triangle), 2, undefined, "points")).toBe(triangle);
+    expect((curveAt(keys(square, triangle), 1, undefined, "points") as unknown[]).length).toBe(4);
+    // One point spreads to as many as the other has.
+    const two = [
+      { x: 0, y: 0 },
+      { x: 1, y: 1 },
+    ];
+    expect(curveAt(keys(two, [{ x: 5, y: 5 }]), 1, undefined, "points")).toEqual([
+      { x: 2.5, y: 2.5 },
+      { x: 3, y: 3 },
+    ]);
+  });
+
+  it("cuts the side back to the first point too when the outline is closed", () => {
+    // A thin triangle whose longest side is the one that closes it, from (0, 8) back to (0, 0).
+    const thin = [
+      { x: 0, y: 0 },
+      { x: 2, y: 4 },
+      { x: 0, y: 8 },
+    ];
+    const four = [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 4 },
+      { x: 0, y: 4 },
+    ];
+    const start = (blend: "points" | "outline") => curveAt(keys(thin, four), 0.000001, () => 0, blend);
+    expect(start("outline")).toEqual([...thin, { x: 0, y: 4 }]);
+    // Open, that side is not drawn, so a drawn side is cut instead.
+    expect(start("points")).toEqual([thin[0], { x: 1, y: 2 }, thin[1], thin[2]]);
+  });
+
+  it("cuts a curved side on its curve, with handles that keep both halves where the line ran", () => {
+    const arc = [
+      { x: 0, y: 0, handleOut: { x: 0, y: 4 } },
+      { x: 4, y: 0, handleIn: { x: 4, y: 4 } },
+    ];
+    const three = [
+      { x: 0, y: 0 },
+      { x: 2, y: 1 },
+      { x: 4, y: 0 },
+    ];
+    expect(curveAt(keys(arc, three), 0.000001, () => 0, "points")).toEqual([
+      { x: 0, y: 0, handleOut: { x: 0, y: 2 } },
+      // The curve half way: (0,0) (0,4) (4,4) (4,0) at t = 0.5 is (2, 3).
+      { x: 2, y: 3, handleIn: { x: 1, y: 3 }, handleOut: { x: 3, y: 3 } },
+      { x: 4, y: 0, handleIn: { x: 4, y: 2 } },
+    ]);
   });
 
   it("moves bezier handles with their points, a one-sided handle from its point", () => {
@@ -109,6 +185,13 @@ describe("curveAt with a blend", () => {
     expect(blendFor("shape.fill")).toBe("color");
     expect(blendFor("shape.stroke.color")).toBe("color");
     expect(blendFor("shape.points")).toBe("points");
+    // A shape's points close as it draws them: a polygon unless `closed` is false, a path when it is true.
+    expect(blendFor("shape.points", { type: "polygon" })).toBe("outline");
+    expect(blendFor("shape.points", { type: "polygon", closed: false })).toBe("points");
+    expect(blendFor("shape.points", { type: "path" })).toBe("points");
+    expect(blendFor("shape.points", { type: "path", closed: true })).toBe("outline");
+    // A mask's region is filled, so its outline is always closed.
+    expect(blendFor("mask.path.points")).toBe("outline");
     expect(blendFor("shape.width")).toBe("number");
     expect(blendFor(undefined)).toBe("number");
   });

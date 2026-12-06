@@ -30,6 +30,8 @@ export interface KeyPath {
   readonly clock: "element" | "video";
   /** The path one list for both axes is written at (`transform.scale` for `.x` and `.y`). */
   readonly both?: string;
+  /** For a list of points: whether the element's props close it, so it moves as an outline (`blendFor`). */
+  readonly closes?: (props: Readonly<Record<string, unknown>>) => boolean;
   /** Why `value` cannot be one of its keys, or null. A key's value is not parsed with the props, so it is checked here. */
   readonly check?: (value: unknown) => string | null;
 }
@@ -56,6 +58,11 @@ export interface KeyHow {
   readonly clock?: KeyPath["clock"];
   /** How it moves between two keys. Left out, as a number. */
   readonly blend?: CurveBlend;
+  /**
+   * For a list of points: whether the element's props close it (a polygon, a path with `closed`). A closed list moves
+   * as an outline: the side from its last point back to its first may gain points too (`CurveBlend`).
+   */
+  readonly closes?: KeyPath["closes"];
   /**
    * What a key's value is, in words, for the message when one is not: "a number of pixels above 0" gives "a key on
    * width is a number of pixels above 0". With it, a key's value is checked against the value's schema.
