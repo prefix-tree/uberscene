@@ -30,6 +30,7 @@ import {
   requireElement,
   requireUnlocked,
   setProps,
+  siblingBefore,
   validateTarget,
   writePath,
 } from "../handler-kit";
@@ -73,13 +74,6 @@ function sourceLimit(state: ResolvedState, item: ResolvedPlacement): number {
  * (seconds or a transcript/shot reference). For everything else `value` is the
  * new timeline time of that edge.
  */
-/**
- * A time the trim works out (an edge minus a start) without the noise floating point leaves: 6.267 - 3 is
- * 3.2670000000000003, which would be written into the file as it is. Not twelve significant digits: from 10 s up they
- * move a frame-exact time (10.0666… at 30 fps) past its frame's start, and the edit lands a frame late.
- */
-const tidy = tidySeconds;
-
 /** A millisecond, in ticks: two clips whose edges are this close on a free track meet at a cut. */
 const CUT_SLACK = T(0.001);
 
@@ -255,11 +249,9 @@ interface SplitPlan {
  */
 function curveValue(keys: readonly CurveKey[], rel: number, blend: CurveBlend = "number"): unknown {
   const v = curveAt(keys, rel, undefined, blend);
-  if (typeof v === "number") return round(v);
-  return Array.isArray(v) && v.every((x) => typeof x === "number") ? v.map(round) : v;
+  if (typeof v === "number") return tidySeconds(v);
+  return Array.isArray(v) && v.every((x) => typeof x === "number") ? v.map((x) => tidySeconds(x)) : v;
 }
-
-const round = tidySeconds;
 
 /** The dotted paths of every key list in an element's props: inside `transform`, `box`, an effect, or at the top. */
 function keyPathsOf(value: unknown, path = ""): string[] {
@@ -286,8 +278,8 @@ function splitKeys(
   const after = sorted.filter((k) => k.at >= atRel);
   const value = curveValue(curve, atRel, blend) as Json;
   const left = [...before];
-  if (after.length > 0) left.push({ at: round(atRel), value });
-  const right = after.map((k) => ({ ...k, at: round(k.at - atRel) }));
+  if (after.length > 0) left.push({ at: tidySeconds(atRel), value });
+  const right = after.map((k) => ({ ...k, at: tidySeconds(k.at - atRel) }));
   if (before.length > 0 && !after.some((k) => k.at === atRel)) {
     const leaving = before[before.length - 1]?.easing;
     right.unshift({ at: 0, value, ...(after.length > 0 && leaving !== undefined ? { easing: leaving } : {}) });
@@ -327,7 +319,7 @@ function splitAt(node: NodeSpec, atRel: number, taken: Set<string>): SplitPlan {
   if (Array.isArray(props.freezes)) {
     const holds = props.freezes as { start: number; duration: number; source: number }[];
     const stay = holds.filter((h) => h.start < atRel);
-    const moved = holds.filter((h) => h.start >= atRel).map((h) => ({ ...h, start: round(h.start - atRel) }));
+    const moved = holds.filter((h) => h.start >= atRel).map((h) => ({ ...h, start: tidySeconds(h.start - atRel) }));
     leftAll.freezes = stay.length > 0 ? stay : undefined;
     rightAll.freezes = moved.length > 0 ? moved : undefined;
     touched.add("freezes");
@@ -335,14 +327,6 @@ function splitAt(node: NodeSpec, atRel: number, taken: Set<string>): SplitPlan {
   const pick = (all: Record<string, unknown>) =>
     Object.fromEntries([...touched].map((k) => [k, all[k] as Json | undefined]));
   return { right, leftProps: pick(leftAll), rightProps: pick(rightAll) };
-}
-
-function siblingBefore(state: ResolvedState, id: string): string | null {
-  const node = rawNode(state, id);
-  const parent = node?.parent ? rawNode(state, node.parent) : undefined;
-  if (!node || !parent) return null;
-  const i = parent.children.findIndex((c) => c.id === id);
-  return i > 0 ? (parent.children[i - 1] as { id: string }).id : null;
 }
 
 function laterOnTrack(state: ResolvedState, item: ResolvedPlacement): ResolvedPlacement[] {
@@ -608,7 +592,7 @@ export const clipTimingHandlers = {
           const leftProps: Record<string, Json | undefined> = { ...split.leftProps };
           // Each value written is tidied as a trim's are: a split at 11.3 writes out={22.56}, not 22.560000000000002.
           if (item.source) {
-            const boundary = tidy(item.source.in + atRel * item.source.speed);
+            const boundary = tidySeconds(item.source.in + atRel * item.source.speed);
             leftProps.out = boundary;
             leftProps.duration = undefined;
             rightProps.in = boundary;
@@ -618,7 +602,7 @@ export const clipTimingHandlers = {
             leftProps.duration = atRel;
             rightProps.duration = S(item.range.duration.minus(into));
           }
-          if (layout === "free") rightProps.start = tidy(a.params.at);
+          if (layout === "free") rightProps.start = tidySeconds(a.params.at);
           if (layout === "anchored") rightProps.offset = movedOffset(state, item, a.params.at);
           setProps(log, item.id, leftProps);
           const cleaned = Object.fromEntries(Object.entries(rightProps).filter(([, v]) => v !== undefined));
@@ -651,12 +635,7 @@ export const clipTimingHandlers = {
       const node = rawNode(ctx.before, a.params.id)!;
       log.append({ op: "remove", id: a.params.rightId });
       log.append({ op: "remove", id: a.params.id });
-      insertNode(
-        log,
-        node.parent as string,
-        placementOf(ctx.before, a.params.id) && siblingBefore(ctx.before, a.params.id),
-        a.params.original,
-      );
+      insertNode(log, node.parent as string, siblingBefore(ctx.before, a.params.id), a.params.original);
     },
     invert: (a, before) => {
       const left = before.items.get(a.params.id)!;

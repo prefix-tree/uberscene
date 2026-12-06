@@ -10,7 +10,7 @@ import {
   rawProp,
   requireElement,
   setProps,
-  siblingAfter,
+  siblingBefore,
   uniqueId,
 } from "../../actions/handler-kit";
 import { restoreTiming } from "../../actions/handlers/clip-timing";
@@ -112,7 +112,7 @@ function undoToFree(before: ResolvedState, trackId: string): ActionInput[] {
     ...gapsOf(before, trackId).map(
       (gap): ActionInput => ({
         type: "element/restore",
-        params: { id: gap.id, node: nodeSpecOf(gap), trackId, place: { after: siblingAfter(before, gap.id) } },
+        params: { id: gap.id, node: nodeSpecOf(gap), trackId, place: { after: siblingBefore(before, gap.id) } },
       }),
     ),
     ...betweenTransitions(before, trackId).map(
@@ -178,7 +178,7 @@ function undoToSequence(before: ResolvedState, trackId: string): ActionInput[] {
         .map(
           (c): ActionInput => ({
             type: "clip/move",
-            params: { id: c.id, trackId, place: { after: siblingAfter(before, c.id) } },
+            params: { id: c.id, trackId, place: { after: siblingBefore(before, c.id) } },
           }),
         )
     : [];

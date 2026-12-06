@@ -6,7 +6,7 @@ import {
   rawNode,
   rawProp,
   setProps,
-  siblingAfter,
+  siblingBefore,
   validateTarget,
 } from "../../actions/handler-kit";
 import { childrenOfKind, replaceAll, stackPosition } from "../../actions/handlers/stack";
@@ -204,7 +204,7 @@ export const captionsHandlers = {
         params: {
           captionsId: node.parent as string,
           node: nodeSpecOf(node),
-          after: siblingAfter(before, a.params.captionId),
+          after: siblingBefore(before, a.params.captionId),
         },
       };
     },

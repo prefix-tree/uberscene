@@ -1,7 +1,7 @@
 // A camera is a parent of the tracks it moves, so putting one in and taking it out are moves of tracks: they keep
 // their place in the file, and with it what draws over what.
 
-import { define, insertNode, makePropHandler, rawNode, setProps, siblingAfter } from "../../actions/handler-kit";
+import { define, insertNode, makePropHandler, rawNode, setProps, siblingBefore } from "../../actions/handler-kit";
 import type { Handlers } from "../../actions/registry";
 import { type ActionInput, type CameraPush, invalid, ok, type ValidationResult } from "../../actions/types";
 import type { Json } from "../../patches/types";
@@ -84,7 +84,7 @@ export const cameraHandlers = {
       }
       if (a.params.push) props.push = a.params.push as unknown as Json;
       // The camera stands where its lowest track stood, and the tracks go inside in the order they had.
-      insertNode(log, ctx.before.tree.root.id, siblingAfter(ctx.before, tracks[0] as string), {
+      insertNode(log, ctx.before.tree.root.id, siblingBefore(ctx.before, tracks[0] as string), {
         id: a.params.cameraId,
         kind: "camera",
         props,
@@ -110,7 +110,7 @@ export const cameraHandlers = {
     apply: (a, log, ctx) => {
       const camera = rawNode(ctx.before, a.params.cameraId)!;
       // Its tracks take its place, in their order, and stay where they were in the stack.
-      let after = siblingAfter(ctx.before, camera.id);
+      let after = siblingBefore(ctx.before, camera.id);
       for (const track of camera.children) {
         if (track.kind !== "track") continue;
         log.append({ op: "move", id: track.id, parent: ctx.before.tree.root.id, after });

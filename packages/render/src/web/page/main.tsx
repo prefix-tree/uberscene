@@ -3,18 +3,7 @@
 // runs of frames, the soundtrack, or the ink of the overlays at a moment, and reads the bytes back.
 import "@uberscene/player/fonts.css";
 
-import {
-  BufferTarget,
-  CanvasSource,
-  Mp4OutputFormat,
-  Output,
-  QUALITY_HIGH,
-  QUALITY_LOW,
-  QUALITY_MEDIUM,
-  QUALITY_VERY_HIGH,
-  QUALITY_VERY_LOW,
-  WebMOutputFormat,
-} from "mediabunny";
+import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, WebMOutputFormat } from "mediabunny";
 import { createRef } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -44,7 +33,8 @@ import {
 } from "@uberscene/sdk";
 
 import { wordsOf } from "../../elements";
-import { measureSound, renderSoundtrack } from "./audio";
+import { QUALITIES } from "../../encoding";
+import { measureSound, renderSoundtrack, type SoundStream, streamSoundtrack } from "./audio";
 import { createFreeCodeClock } from "./clock";
 import { inkOf, offFrame, pastEdges } from "./ink";
 import { nativeFrameSourceFactory } from "./native-frames";
@@ -53,6 +43,7 @@ import type {
   BoundsOptions,
   InkBounds,
   ListenRequest,
+  MixRequest,
   PageApi,
   PageJob,
   SegmentRequest,
@@ -66,14 +57,6 @@ declare global {
     __uberscene?: PageApi;
   }
 }
-
-const QUALITY = {
-  "very-low": QUALITY_VERY_LOW,
-  low: QUALITY_LOW,
-  medium: QUALITY_MEDIUM,
-  high: QUALITY_HIGH,
-  "very-high": QUALITY_VERY_HIGH,
-} as const;
 
 async function start(): Promise<void> {
   const job = (await (await fetch("/job.json")).json()) as PageJob;
@@ -222,6 +205,8 @@ async function start(): Promise<void> {
   const backdrop = backdropTracks(state);
 
   let out: Uint8Array = new Uint8Array();
+  /** The mix being handed to the native encoder, a stretch at a time. */
+  let mixing: SoundStream | null = null;
   /** The cells the last `tiles` call drew, and their full frames when it was asked to keep them. */
   let keptTiles: Uint8Array[] = [];
   let keptBounds: (readonly InkBounds[])[] = [];
@@ -321,7 +306,7 @@ async function start(): Promise<void> {
       });
       const source = new CanvasSource(small ?? cap, {
         codec: r.codec,
-        bitrate: r.quality ? QUALITY[r.quality] : r.bitrate,
+        bitrate: r.quality ? QUALITIES[r.quality] : r.bitrate,
         keyFrameInterval: r.keyFrameInterval,
         latencyMode: "quality",
       });
@@ -342,6 +327,23 @@ async function start(): Promise<void> {
       const track = await renderSoundtrack(state, media, r);
       out = track.bytes ?? new Uint8Array();
       return { length: out.length, codec: track.codec, warnings: track.warnings };
+    },
+    async mixStart(r: MixRequest) {
+      await mixing?.close();
+      mixing = streamSoundtrack(state, media, r);
+    },
+    async mixNext() {
+      if (!mixing) throw new Error("no mix was started");
+      const stretch = await mixing.next();
+      out = stretch ?? new Uint8Array();
+      if (stretch) return { length: stretch.length, warnings: null };
+      const warnings = mixing.warnings();
+      mixing = null;
+      return { length: 0, warnings };
+    },
+    async mixStop() {
+      await mixing?.close();
+      mixing = null;
     },
     async bounds(t: number, options?: BoundsOptions) {
       await capture(t);

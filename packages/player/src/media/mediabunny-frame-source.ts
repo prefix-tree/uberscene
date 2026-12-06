@@ -1,4 +1,4 @@
-import { CanvasSink, type Input, type InputVideoTrack, type VideoSample, VideoSampleSink } from "mediabunny";
+import { type Input, type VideoSample, VideoSampleSink } from "mediabunny";
 
 import type { AssetEntry } from "@uberscene/sdk/resolver";
 
@@ -50,9 +50,7 @@ export class SampleFrame implements Frame {
 /** Frames of one video asset through a shared `VideoSampleSink`. */
 export class MediabunnyFrameSource implements FrameSource {
   private input: Input | null = null;
-  private track: InputVideoTrack | null = null;
   private sink: VideoSampleSink | null = null;
-  private stillSink: CanvasSink | null = null;
 
   constructor(
     private readonly assetId: string,
@@ -75,7 +73,6 @@ export class MediabunnyFrameSource implements FrameSource {
       track.getDisplayHeight(),
       track.computeDuration(),
     ]);
-    this.track = track;
     this.sink = new VideoSampleSink(track, {
       hardwareAcceleration: "no-preference",
       optimizeForLatency: true,
@@ -94,34 +91,8 @@ export class MediabunnyFrameSource implements FrameSource {
     for await (const sample of this.sink.samples(Math.max(0, from), to)) yield await this.wrap(sample);
   }
 
-  /** A canvas copy of the frame at `sourceTime`, for freeze frames; pooled canvases are copied right away. */
-  async still(sourceTime: number): Promise<Frame | null> {
-    if (!this.track) return null;
-    this.stillSink ??= new CanvasSink(this.track, { poolSize: 2 });
-    const wrapped = await this.stillSink.getCanvas(Math.max(0, sourceTime));
-    if (!wrapped) return null;
-    const canvas = this.createCanvas(wrapped.canvas.width, wrapped.canvas.height);
-    (canvas.getContext("2d") as Ctx2D | null)?.drawImage(wrapped.canvas, 0, 0);
-    return copyFrame(
-      {
-        timestamp: wrapped.timestamp,
-        duration: wrapped.duration,
-        width: canvas.width,
-        height: canvas.height,
-        draw: (ctx, dx, dy, dw, dh) => ctx.drawImage(canvas, dx, dy, dw, dh),
-        retain: () => {
-          throw new Error("unreachable");
-        },
-        close: () => undefined,
-      },
-      this.createCanvas,
-    );
-  }
-
   close(): void {
     this.sink = null;
-    this.stillSink = null;
-    this.track = null;
     if (this.input) this.inputs.release(this.assetId);
     this.input = null;
   }

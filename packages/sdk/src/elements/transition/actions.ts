@@ -19,7 +19,7 @@ import {
   requireElement,
   requireUnlocked,
   setProps,
-  siblingAfter,
+  siblingBefore,
 } from "../../actions/handler-kit";
 import type { Handlers } from "../../actions/registry";
 import { type ActionError, invalid, nodeSpecOf, ok } from "../../actions/types";
@@ -71,7 +71,7 @@ export const transitionHandlers = {
           return invalid({ code: "NOT_ADJACENT", message: "clips are on different tracks" });
         if (!isSequenceItem(left.kind) || !isSequenceItem(right.kind))
           return invalid({ code: "NOT_ADJACENT", message: "a transition needs a clip on each side" });
-        if (siblingAfter(state, bId) !== aId)
+        if (siblingBefore(state, bId) !== aId)
           return invalid({ code: "NOT_ADJACENT", message: "clips must be adjacent siblings" });
         if (state.tracks.find((t) => t.id === left.track)?.layout !== "sequence")
           return invalid({
@@ -136,7 +136,7 @@ export const transitionHandlers = {
               transitionId: a.params.transitionId,
               node: nodeSpecOf(node),
               trackId: node.parent as string,
-              after: siblingAfter(before, a.params.transitionId),
+              after: siblingBefore(before, a.params.transitionId),
             },
           };
         },

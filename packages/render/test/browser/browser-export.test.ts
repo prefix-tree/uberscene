@@ -683,3 +683,60 @@ export default function Video() {
     expect(draftPath("out.dir/film")).toBe("out.dir/film.draft");
   });
 });
+
+it("hands the native encoder the page's mix a stretch at a time, the same sound as the page's own WAV", async () => {
+  const file = cut(
+    "long-sound.tsx",
+    `import { Clip, Composition, Track } from "@uberscene/kit";
+export const manifest = ${JSON.stringify(mediaManifest)};
+export default function Video() {
+  return (
+    <Composition fps={30} width={320} height={180}>
+      <Track id="m"><Clip id="c" src="asset:bars" in={0} out={3} /></Track>
+    </Composition>
+  );
+}
+`,
+  );
+  const loaded = await loadVideo(file);
+  const engine = await BrowserEngine.open({
+    source: loaded.source.text,
+    manifest: loaded.manifest,
+    media: directoryResolver(mediaDir, loaded.manifest),
+  });
+  const stretches: Uint8Array[] = [];
+  let wav: Uint8Array | null;
+  try {
+    const warnings = await engine.mix({ from: 0, to: 3 }, async (pcm) => {
+      stretches.push(pcm);
+    });
+    expect(warnings).toEqual([]);
+    wav = (await engine.audio({ from: 0, to: 3, container: "wav", bitrate: 0 })).bytes;
+  } finally {
+    await engine.close();
+  }
+  // Three seconds of float stereo is 1.1 MiB: two stretches, neither the whole mix.
+  expect(stretches.length).toBe(2);
+  for (const s of stretches) expect(s.length).toBeLessThanOrEqual((1 << 20) + 4096 * 8);
+  const all = new Uint8Array(stretches.reduce((n, s) => n + s.length, 0));
+  let at = 0;
+  for (const s of stretches) {
+    all.set(s, at);
+    at += s.length;
+  }
+  const mix = new Float32Array(all.buffer);
+  expect(mix.length).toBe(3 * 48000 * 2);
+  const wavFile = join(dir, "page-mix.wav");
+  writeFileSync(wavFile, wav as Uint8Array);
+  const left = decodeAudio(wavFile);
+  expect(left.length).toBe(3 * 48000);
+  let worst = 0,
+    loud = 0;
+  for (let i = 0; i < left.length; i++) {
+    worst = Math.max(worst, Math.abs((mix[2 * i] as number) - (left[i] as number)));
+    loud = Math.max(loud, Math.abs(mix[2 * i] as number));
+  }
+  expect(loud).toBeGreaterThan(0.05);
+  expect(loud).toBeLessThanOrEqual(1);
+  expect(worst).toBeLessThan(1e-3);
+});

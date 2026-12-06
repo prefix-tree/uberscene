@@ -11,7 +11,7 @@ import {
   requireNotOpaque,
   requireUnlocked,
   setProps,
-  siblingAfter,
+  siblingBefore,
   validateTarget,
 } from "../handler-kit";
 import type { Handlers } from "../registry";
@@ -100,7 +100,7 @@ export const maskHandlers = {
           id: a.params.id,
           parentId: node.parent as string,
           node: nodeSpecOf(node),
-          after: siblingAfter(before, a.params.id),
+          after: siblingBefore(before, a.params.id),
         },
       };
     },

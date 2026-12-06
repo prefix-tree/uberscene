@@ -13,7 +13,7 @@ import {
   requireElement,
   requireUnlocked,
   setProps,
-  siblingAfter,
+  siblingBefore,
 } from "../handler-kit";
 import type { ActionHandler, Handlers } from "../registry";
 import { type ActionError, invalid, nodeSpecOf, ok, type PlacementSpec } from "../types";
@@ -97,7 +97,7 @@ export const clipStructureHandlers = {
               node: nodeSpecOf(node),
               trackId: node.parent as string,
               place: placementOf(before, a.params.id),
-              after: siblingAfter(before, a.params.id),
+              after: siblingBefore(before, a.params.id),
             },
           };
         },

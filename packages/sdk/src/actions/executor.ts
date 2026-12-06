@@ -178,8 +178,7 @@ export class Executor {
       takeBack();
       return { ok: true, action, inverse };
     }
-    const to = this.patchLog.mark();
-    if (mode === "execute") this.hist.push(action, inverse, [from, to]);
+    if (mode === "execute") this.hist.push(action, inverse);
     return { ok: true, action, inverse };
   }
 
