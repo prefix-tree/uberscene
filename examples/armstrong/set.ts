@@ -167,7 +167,7 @@ function againstBlack(picture: ImageData): { subject: Uint8Array; edge: Uint8Arr
  * picture's subject, on nothing (a craft cut out of its sky); `"emptied"` is the print with that painted out.
  * Against a light sky the subject is what is dark; against black (`sky: "dark"`) it is cut with a rim of paper.
  */
-export async function printPicture(
+async function printPicture(
   { asset }: Setup,
   THREE: Three,
   print: Print,

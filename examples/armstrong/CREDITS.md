@@ -20,3 +20,4 @@ The room, kept in `media/` under their file names.
 | `capsule.glb` | [Gemini](https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/Gemini), NASA 3D Resources | public domain |
 | `studio.hdr` | [Studio Small 08](https://polyhaven.com/a/studio_small_08), Poly Haven | CC0 |
 | `wood.jpg`, `wood-rough.jpg`, `wood-normal.jpg` | [Wood Table 001](https://polyhaven.com/a/wood_table_001), Poly Haven | CC0 |
+| `landing-1.jpg` to `landing-9.jpg` | [Apollo 11 16mm onboard film](https://archive.org/details/Apollo1116mmOnboardFilm), NASA Johnson Space Center: the landing from the lander's window, its last 68 seconds as sheets of frames | public domain |

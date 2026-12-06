@@ -1,6 +1,7 @@
 // The film's pictures and the room's materials: NASA photographs from the NASA Image and Video Library, all public
 // domain. Each is read from its original, scaled with ffmpeg to at most 2048 pixels a side and written into media/ as
-// a JPEG, then added to the manifest. CREDITS.md lists them.
+// a JPEG, then added to the manifest. The landing itself is NASA's 16mm film from the lander's window, kept as sheets
+// of its frames. CREDITS.md lists them.
 //
 //   pnpm --filter @uberscene/example-armstrong pictures
 //
@@ -84,3 +85,27 @@ for (const [id, nasaId] of Object.entries(PHOTOS) as [keyof typeof PHOTOS, strin
   await picture(id, await original(nasaId, crop !== undefined), crop);
 }
 for (const [name, url] of Object.entries(FILES)) await download(name, url);
+
+/**
+ * The landing, as the camera in the lander's right window filmed it at six frames a second: its last 68 seconds, to
+ * touchdown, from NASA's transfer of the mission's onboard film (the Internet Archive's copy). Each frame is cropped
+ * upright from the picture, and 48 of them make a sheet, eight across; the film shows one at a time.
+ */
+const LANDING = {
+  film: "https://archive.org/download/Apollo1116mmOnboardFilm/apollo11_6_1.mp4",
+  from: 2120,
+  length: 68,
+  frames: "fps=6,crop=270:480:380:0,tile=8x6",
+  sheets: 9,
+} as const;
+
+function landing(): void {
+  const last = join(media, `landing-${LANDING.sheets}.jpg`);
+  if (!existsSync(last)) {
+    const cut = ["-ss", String(LANDING.from), "-i", LANDING.film, "-t", String(LANDING.length)];
+    const sheets = join(media, "landing-%d.jpg");
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...cut, "-vf", LANDING.frames, "-q:v", "3", sheets]);
+  }
+  process.stdout.write(`landing-1.jpg to landing-${LANDING.sheets}.jpg\n`);
+}
+landing();
