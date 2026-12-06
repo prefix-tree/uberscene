@@ -147,9 +147,14 @@ export function isKeyframeProperty(value: string): boolean {
   return BY_PROPERTY.has(value);
 }
 
-/** How a key list on `property` moves: as its entry among the key paths says (`KeyPath.blend`), else as numbers. */
-export function blendFor(property: string | undefined): CurveBlend {
-  return property === undefined ? "number" : (keyPathOfProperty(property)?.blend ?? "number");
+/**
+ * How a key list on `property` moves: as its entry among the key paths says (`KeyPath.blend`), else as numbers. A list
+ * of points that the element's `props` close (`KeyPath.closes`) moves as an outline.
+ */
+export function blendFor(property: string | undefined, props?: Readonly<Record<string, unknown>>): CurveBlend {
+  const entry = property === undefined ? undefined : keyPathOfProperty(property);
+  if (!entry) return "number";
+  return entry.blend === "points" && props && entry.closes?.(props) ? "outline" : entry.blend;
 }
 
 /** The kinds whose entry passes `test`, in the table's order: how a list of kinds is written. */

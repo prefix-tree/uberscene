@@ -18,62 +18,6 @@ describe("lint", () => {
     expect(d.map((x) => `${x.severity}:${x.rule}:${x.id}`)).toEqual(["warning:sequence-gap:g1"]);
   });
 
-  it("warns when keys of a shape's points have different counts", () => {
-    const shape = (points: string) =>
-      lint(
-        wrap(
-          `<Track id="t" layout="free"><Shape id="s" type="path" start={0} duration={2} points={${points}} /></Track>`,
-          'import { Shape } from "@uberscene/kit";',
-        ),
-      ).filter((x) => x.rule === "morph-point-count");
-    const three = "[{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }]";
-    const four = "[{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]";
-    const found = shape(`[{ at: 0, value: ${three} }, { at: 1, value: ${four} }]`);
-    expect(found.map((x) => `${x.severity}:${x.id}:${x.prop}`)).toEqual(["warning:s:points"]);
-    expect(found[0]!.message).toBe(
-      "points: the keys at 0s and 1s have 3 and 4 points, so the shape jumps at 1s instead of morphing; " +
-        "give both keys the same number of points (repeat a point where one has fewer)",
-    );
-    expect(shape(`[{ at: 0, value: ${three} }, { at: 1, value: ${three} }]`)).toEqual([]);
-    expect(shape(three)).toEqual([]);
-  });
-
-  it("compares point counts in the order the keys play, and reads them from the text", () => {
-    const shape = (points: string, extra = "") =>
-      lint(
-        wrap(
-          `<Track id="t" layout="free"><Shape id="s" type="path" start={0} duration={3} points={${points}} /></Track>`,
-          `import { Shape } from "@uberscene/kit";\n${extra}`,
-        ),
-      )
-        .filter((x) => x.rule === "morph-point-count")
-        .map((x) => x.message.split(" points, ")[0]);
-    const three = "[{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }]";
-    const four = "[{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]";
-    // Written first, played last: the jump is at 2s.
-    expect(shape(`[{ at: 2, value: ${four} }, { at: 0, value: ${three} }, { at: 1, value: ${three} }]`)).toEqual([
-      "points: the keys at 1s and 2s have 3 and 4",
-    ]);
-    // A named coordinate does not hide how many points a key has.
-    const named = "[{ x: k, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }]";
-    expect(shape(`[{ at: 0, value: ${named} }, { at: 1, value: ${four} }]`, "const k = 0.5;")).toEqual([
-      "points: the keys at 0s and 1s have 3 and 4",
-    ]);
-    // Keys whose points are const arrays, as the guide's circle and leaf are.
-    const arrays = `const tri = ${three};\nconst quad = ${four};\nconst quad2 = ${four};`;
-    expect(shape("[{ at: 0, value: tri }, { at: 1, value: quad }]", arrays)).toEqual([
-      "points: the keys at 0s and 1s have 3 and 4",
-    ]);
-    expect(shape("[{ at: 0, value: quad }, { at: 1, value: quad2 }]", arrays)).toEqual([]);
-    // What the text does not say is left out: a spread, a call, a let.
-    expect(
-      shape(
-        `[{ at: 0, value: [...pts] }, { at: 1, value: make() }, { at: 2, value: later }]`,
-        "const pts = [];\nconst make = () => [];\nlet later = [];",
-      ),
-    ).toEqual([]);
-  });
-
   it("flags missing and non-literal ids", () => {
     const d = lint(wrap('<Track id="t"><Clip src="asset:city" /><Clip id={"c" + 1} src="asset:city" /></Track>'));
     expect(d.filter((x) => x.rule === "literal-ids")).toHaveLength(2);

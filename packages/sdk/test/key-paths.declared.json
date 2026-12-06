@@ -452,7 +452,8 @@
       "numeric": false,
       "constant": "first",
       "clock": "element",
-      "checked": true
+      "checked": true,
+      "closes": true
     },
     {
       "path": "stroke.color",

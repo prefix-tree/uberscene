@@ -101,12 +101,15 @@ export const shapeSchema = z
     fill: fillSchema.optional(),
     /**
      * A polygon's or path's points, as fractions of the box from its top left, or keys of such lists. A point may
-     * have `handleIn` and `handleOut`, positions in the same units, to curve the line through it. Two keys with as
-     * many points move point by point, handles too (a morph); otherwise the shape changes at the key.
+     * have `handleIn` and `handleOut`, positions in the same units, to curve the line through it. Two keys move point
+     * by point, handles too (a morph); when one has fewer points, its longest sides gain points first, where its line
+     * runs.
      */
     points: keyed(z.array(bezierPointSchema), {
       ...OWN,
       blend: "points",
+      // A polygon closes unless `closed` is false; a path only when it is true (as the player draws them).
+      closes: (props) => props.closed === true || (props.type === "polygon" && props.closed !== false),
       says: "a list of points, each { x, y } as fractions of the box, with optional handleIn and handleOut",
     }).optional(),
     /** Joins a path's last point back to its first. Left out, a path is open and a polygon closed. */

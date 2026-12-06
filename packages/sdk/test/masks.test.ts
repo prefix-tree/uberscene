@@ -70,7 +70,7 @@ describe("a mask's schema", () => {
     // A link is read from an element's own items, which a mask is one of: its values take none.
     expect(maskSchema.safeParse({ id: "m", opacity: { link: "h.transform.opacity" } }).success).toBe(false);
     expect(keyPathsOf("mask").map((k) => k.property)).toEqual(["mask.path.points", "mask.feather", "mask.opacity"]);
-    expect(blendFor("mask.path.points")).toBe("points");
+    expect(blendFor("mask.path.points")).toBe("outline");
   });
 });
 
@@ -140,17 +140,5 @@ describe("lint on masks", () => {
   it("reports nothing for several masks on a clip", () => {
     const found = lint(file(MASKS), { manifest }).filter((d) => d.rule === "not-rendered");
     expect(found).toEqual([]);
-  });
-
-  it("warns when two keys of a drawn mask's points have different counts", () => {
-    const three = "[{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]";
-    const found = lint(
-      file(
-        `<Mask id="m" type="drawn" path={{ points: [{ at: 0, value: ${three} }, { at: 1, value: ${square(0)} }] }} />`,
-      ),
-      { manifest },
-    ).filter((d) => d.rule === "morph-point-count");
-    expect(found.map((d) => `${d.id}:${d.prop}`)).toEqual(["m:path.points"]);
-    expect(found[0]!.message).toContain("the keys at 0s and 1s have 3 and 4 points");
   });
 });

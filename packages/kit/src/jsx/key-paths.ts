@@ -23,7 +23,7 @@ const defOf = (schema: z.ZodType): Def => (schema as unknown as { def: Def }).de
 
 function entry(path: string, mark: KeyMark, unwritten: number | undefined): KeyPath {
   const missing = mark.missing ?? unwritten;
-  const { says, accepts, value } = mark;
+  const { says, accepts, value, closes } = mark;
   return {
     path,
     property: mark.property ?? (mark.group ? `${mark.group}.${path}` : path),
@@ -34,6 +34,7 @@ function entry(path: string, mark: KeyMark, unwritten: number | undefined): KeyP
     clock: mark.clock ?? "element",
     ...(missing !== undefined ? { missing } : {}),
     ...(mark.required ? { required: true } : {}),
+    ...(closes ? { closes } : {}),
     ...(says !== undefined
       ? {
           check: (key: unknown) =>

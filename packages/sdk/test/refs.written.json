@@ -316,5 +316,6 @@
     "bed duck duck.under=v1",
     "cue1 marker start=marker:m1",
     "cue1 marker end=marker:m2"
-  ]
+  ],
+  "examples/showcase/guide/shape-morph-counts.tsx": []
 }

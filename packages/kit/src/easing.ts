@@ -223,10 +223,11 @@ export interface CurveKey {
 
 /**
  * How the values of a curve move between two keys: `number` (numbers, and lists of numbers of one length), `color`
- * (CSS colours, through OKLab) or `points` (lists of `{ x, y }` of one length, point by point, bezier handles too). Anything a kind cannot
- * read steps.
+ * (CSS colours, through OKLab), `points` (lists of `{ x, y }`, point by point, bezier handles too; a shorter list gains
+ * points on its longest sides first) or `outline` (the same, for a closed outline, whose side from its last point back
+ * to its first may gain points too). Anything a kind cannot read steps.
  */
-export type CurveBlend = "number" | "color" | "points";
+export type CurveBlend = "number" | "color" | "points" | "outline";
 
 /**
  * The value of a curve at `t`, keys sorted by `at`. It holds before the first key and after the last; between two keys
@@ -254,7 +255,8 @@ export function curveAt(
       return typeof a.value === "string" && typeof b.value === "string"
         ? (mixColor(a.value, b.value, u) ?? a.value)
         : a.value;
-    if (blend === "points") return pointsBetween(a.value, b.value, u) ?? a.value;
+    if (blend === "points" || blend === "outline")
+      return pointsBetween(a.value, b.value, u, blend === "outline") ?? a.value;
     if (typeof a.value === "number" && typeof b.value === "number") return a.value + (b.value - a.value) * u;
     if (numberList(a.value) && numberList(b.value) && a.value.length === b.value.length) {
       const to = b.value;
@@ -276,11 +278,16 @@ interface PathPoint extends Vec {
 type MovedPoint = { x: number; y: number; handleIn?: Vec; handleOut?: Vec };
 
 /**
- * Two lists of `{ x, y }` of one length, `u` of the way from the first to the second; null for anything else. Bezier
- * handles move too: a handle written on one side only moves from its point, as a missing handle is the point itself.
+ * Two lists of `{ x, y }`, `u` of the way from the first to the second; null for anything else. Bezier handles move
+ * too: a handle written on one side only moves from its point, as a missing handle is the point itself. Lists of
+ * different lengths are evened first: the shorter gains points on its longest sides (`withPoints`), drawn where the
+ * line already ran, so the shape does not change at the key and every point has one to move to.
  */
-function pointsBetween(from: unknown, to: unknown, u: number): MovedPoint[] | null {
-  if (!pointList(from) || !pointList(to) || from.length !== to.length) return null;
+function pointsBetween(fromList: unknown, toList: unknown, u: number, closed: boolean): MovedPoint[] | null {
+  if (!pointList(fromList) || !pointList(toList) || fromList.length === 0 || toList.length === 0) return null;
+  const n = Math.max(fromList.length, toList.length);
+  const from = withPoints(fromList, n, closed);
+  const to = withPoints(toList, n, closed);
   const mix = (a: Vec, b: Vec): Vec => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
   return from.map((p, i) => {
     const q = to[i]!;
@@ -289,6 +296,60 @@ function pointsBetween(from: unknown, to: unknown, u: number): MovedPoint[] | nu
     if (p.handleOut || q.handleOut) out.handleOut = mix(p.handleOut ?? p, q.handleOut ?? q);
     return out;
   });
+}
+
+/**
+ * `points` with `n` points in all, drawing the same line: while it has too few, its longest side, from a point to the
+ * next, is cut in half. A straight side gains its midpoint; a curved one is cut where the curve is half way along its
+ * parameter (de Casteljau), the new point taking the handles that keep both halves on the old curve, and the two
+ * points beside it handles shortened to match. A `closed` outline's side from its last point back to its first is a
+ * side too; an open line's is not, since nothing is drawn there.
+ */
+function withPoints(points: readonly PathPoint[], n: number, closed: boolean): readonly PathPoint[] {
+  if (points.length >= n) return points;
+  if (points.length === 1) return Array.from({ length: n }, () => points[0]!);
+  const list: PathPoint[] = [...points];
+  while (list.length < n) {
+    const sides = closed ? list.length : list.length - 1;
+    let longest = 0,
+      reach = -1;
+    for (let i = 0; i < sides; i++) {
+      const length = sideLength(list[i]!, list[(i + 1) % list.length]!);
+      if (length > reach) [longest, reach] = [i, length];
+    }
+    const next = (longest + 1) % list.length;
+    const [a, mid, b] = halve(list[longest]!, list[next]!);
+    list[longest] = a;
+    list[next] = b;
+    list.splice(longest + 1, 0, mid);
+  }
+  return list;
+}
+
+/** How long a side looks: its control polygon, which is the chord for a straight side. */
+function sideLength(a: PathPoint, b: PathPoint): number {
+  const c1 = a.handleOut ?? a,
+    c2 = b.handleIn ?? b;
+  return Math.hypot(c1.x - a.x, c1.y - a.y) + Math.hypot(c2.x - c1.x, c2.y - c1.y) + Math.hypot(b.x - c2.x, b.y - c2.y);
+}
+
+/** A side cut at its half way: its first point, the new point, its last point, with handles that keep the curve. */
+function halve(a: PathPoint, b: PathPoint): [PathPoint, PathPoint, PathPoint] {
+  const half = (p: Vec, q: Vec): Vec => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+  if (!a.handleOut && !b.handleIn) return [a, half(a, b), b];
+  const c1 = a.handleOut ?? a,
+    c2 = b.handleIn ?? b;
+  const p01 = half(a, c1),
+    p12 = half(c1, c2),
+    p23 = half(c2, b);
+  const p012 = half(p01, p12),
+    p123 = half(p12, p23);
+  const mid = half(p012, p123);
+  return [
+    { ...a, handleOut: p01 },
+    { ...mid, handleIn: p012, handleOut: p123 },
+    { ...b, handleIn: p23 },
+  ];
 }
 
 function isVec(v: unknown): v is Vec {

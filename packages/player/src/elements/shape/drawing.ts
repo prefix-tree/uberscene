@@ -42,7 +42,8 @@ function shapeProps(p: ElementPropsOf<"shape">): ShapeProps {
     height: at("shape.height", props.height),
     // A fill written as an object (a gradient, or none) takes no keys.
     fill: props.fill === undefined || typeof props.fill === "string" ? at("shape.fill", props.fill) : props.fill,
-    points: at("shape.points", props.points),
+    // A closed shape's points move as an outline: the side back to the first point may gain points too.
+    points: keyframedValue(p.children, "shape.points", rel, props.points, props),
     stroke: stroke && {
       ...stroke,
       color: at("shape.stroke.color", stroke.color),

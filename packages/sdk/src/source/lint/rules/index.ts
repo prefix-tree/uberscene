@@ -9,7 +9,6 @@ import { deprecatedProps, oldThemeVariables } from "./deprecated";
 import { declaration } from "./fonts";
 import { ntscFrameRate } from "./frame-rate";
 import { freeCodeClock, strayHtml } from "./free-code";
-import { morphPointCount } from "./keys";
 import { loopDirection } from "./loop";
 import { notRendered } from "./not-rendered";
 import { everythingIsAProp } from "./props";
@@ -389,7 +388,6 @@ export const rules: readonly Rule[] = [
   everythingIsAProp,
   ntscFrameRate,
   mainClipsFirst,
-  morphPointCount,
   loopDirection,
 ];
 
