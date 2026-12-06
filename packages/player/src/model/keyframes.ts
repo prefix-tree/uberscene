@@ -63,10 +63,17 @@ function animated<T>(
 /**
  * The value of `property` at element-relative time `rel`: its keys, and its generator when it has one. Keys hold
  * before the first and after the last; the segment between two keys uses the easing of the key it leaves. A shape's
- * colours move through OKLab and its points point by point (`blendFor`); other values that are not numbers step.
+ * colours move through OKLab and its points point by point (`blendFor`), as a closed outline when the element's
+ * `props` close it; other values that are not numbers step.
  */
-export function keyframedValue<T>(children: readonly Placement[], property: string, rel: number, fallback: T): T {
-  return animated(children, (k) => looseProps(k).property === property, rel, fallback, blendFor(property));
+export function keyframedValue<T>(
+  children: readonly Placement[],
+  property: string,
+  rel: number,
+  fallback: T,
+  props?: Readonly<Record<string, unknown>>,
+): T {
+  return animated(children, (k) => looseProps(k).property === property, rel, fallback, blendFor(property, props));
 }
 
 /** The value of an effect's `param` at element-relative `rel`, from the keys and the generator inside the effect. */
