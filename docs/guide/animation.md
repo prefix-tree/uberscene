@@ -96,8 +96,11 @@ and change shape.
   at its right, a rectangle at its top left. Only the outline is trimmed: give the shape a fill of `type: "none"` when
   it should appear line by line. An outline is trimmed or dashed, not both, and `trim` takes the place of
   `enter: { type: "draw" }`. `stroke.thickness` takes keys and generators too.
-- **Changing shape.** `points` takes keys of point lists. Two keys with as many points move point by point; with a
-  different number of points the shape changes at the key.
+- **Changing shape.** `points` takes keys of point lists, and two keys move point by point, handles too. When one
+  key has fewer points, its longest sides gain points first, placed where its line already runs, so a triangle turns
+  into a square or a five-pointed star with no points written twice. Points pair up in the order they are written, so
+  start both lists at the same corner for the cleanest move. A side from the last point back to the first is never
+  cut. To change shape at a key instead of moving, give the key before it `easing: "hold"`.
 
 ```tsx
 <Shape id="dot" type="circle" width={[{ at: 0, value: 60 }, { at: 1.6, value: 180 }]}
@@ -117,15 +120,23 @@ A point with no handles is a corner. A `path` is open unless it has `closed`; a 
 
 </Example>
 
-Keys on a curve move its handles with its points, so a circle written as four curved points can become any other
-four-point shape. Give every key the same number of points: `uberscene lint` warns when two keys differ, since the
-shape then jumps at the key instead of morphing.
+Keys on a curve move its handles with its points, so a circle written as four curved points can become a leaf of four.
+It can become a shape of any other count too: the key with fewer points gains them on its longest sides, a curved side
+cut on its curve, so the shape at the key is the one written and every point has one to move to. A closed shape's
+side from its last point back to its first takes points like any other; an open path's is never drawn, so it never
+does.
+
+<Example src="previews/guide/shape-morph-counts" alt="An orange triangle and a teal circle each turning into a ten-pointed star and back">
+
+<<< @/../examples/showcase/guide/shape-morph-counts.tsx
+
+</Example>
 
 ### Masks that move {#masks}
 
 A [`<Mask>`](/reference/elements/mask) takes keys on its drawn outline, its `feather` and its `opacity`. The outline's
 keys go on `points` inside `path`, a list of point lists as a shape's `points` takes, and move point by point and handle
-by handle when two keys have as many points; `closed` stays one value. `feather` and `opacity` take keys and
+by handle, the key with fewer points gaining them on its longest sides first; `closed` stays one value. `feather` and `opacity` take keys and
 generators. A `shape` (a rect, an ellipse or a polygon) stays as written: draw the outline to move it.
 
 ```tsx
