@@ -100,9 +100,10 @@ const PROPERTIES = [
 // out once: every kind's entries, in order, since the order is in the messages and in the items the resolver makes.
 describe("the key paths read from the schemas", () => {
   /** An entry as the declared lists wrote it: every field but the check, which is a function. */
-  const asDeclared = ({ check, generated: _generated, ...rest }: KeyPath) => ({
+  const asDeclared = ({ check, closes, generated: _generated, ...rest }: KeyPath) => ({
     ...rest,
     ...(check ? { checked: true } : {}),
+    ...(closes ? { closes: true } : {}),
   });
 
   it("are the declared lists, kind by kind and in the same order", () => {
@@ -127,7 +128,7 @@ describe("the key paths read from the schemas", () => {
       {
         path: "path.points",
         property: "mask.path.points",
-        blend: "points",
+        blend: "outline",
         numeric: false,
         constant: "first",
         clock: "element",

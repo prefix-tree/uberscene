@@ -309,7 +309,11 @@ function splitAt(node: NodeSpec, atRel: number, taken: Set<string>): SplitPlan {
   for (const path of keyPathsOf(props)) {
     // A shape's colours and points cut at the colour or the shape drawn there (under a generator, at its base's path).
     const property = keyPathOf(node.kind, path.replace(/\.(base|keys)$/, ""))?.property;
-    const { left, right: r } = splitKeys(readPath(props, path) as unknown as KeyJson[], atRel, blendFor(property));
+    const { left, right: r } = splitKeys(
+      readPath(props, path) as unknown as KeyJson[],
+      atRel,
+      blendFor(property, props),
+    );
     const l = writePath(leftAll, path, canonicalKeys(left));
     leftAll = { ...leftAll, [l.prop]: l.value };
     const w = writePath(rightAll, path, canonicalKeys(r));
