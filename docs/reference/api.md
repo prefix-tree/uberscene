@@ -416,7 +416,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit`
 
-120 exports.
+124 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -547,7 +547,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit/schema`
 
-451 exports.
+452 exports.
 
 | Export | Kind | |
 |---|---|---|
