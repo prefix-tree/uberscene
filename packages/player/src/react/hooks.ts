@@ -1,10 +1,11 @@
 import { useContext, useSyncExternalStore } from "react";
 
 import type { LayerClock } from "@uberscene/kit";
-import { installLayerClock } from "@uberscene/kit/schema";
+import { installAssetResolver, installLayerClock } from "@uberscene/kit/schema";
 
 import type { PlayerCore } from "../player";
 import { LayerContext, PlayerContext } from "./context";
+import { useAssetUrls } from "./media";
 
 export function usePlayer(): PlayerCore {
   const core = useContext(PlayerContext);
@@ -59,8 +60,14 @@ let mounted = 0;
 
 /** Installs the kit's layer hooks for the first mounted Player and removes them after the last unmounts. */
 export function retainUseT(): () => void {
-  if (mounted++ === 0) installLayerClock(useLayerClock);
+  if (mounted++ === 0) {
+    installLayerClock(useLayerClock);
+    installAssetResolver(useAssetUrls);
+  }
   return () => {
-    if (--mounted === 0) installLayerClock(null);
+    if (--mounted === 0) {
+      installLayerClock(null);
+      installAssetResolver(null);
+    }
   };
 }

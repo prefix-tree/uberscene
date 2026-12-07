@@ -416,7 +416,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit`
 
-120 exports.
+124 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -424,6 +424,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `Angle` | const | The `<Angle>` element ([reference](/reference/elements/angle)). |
 | `Animatable` | type | A value written as a constant, as keys over time, or, for a number, as a generator or a link to another value. |
 | `AnyEffectSpec` | type | Any effect a file may write. |
+| `AssetResolver` | type | Reads an `asset:` reference (or a bare asset id) as a URL free code can load; null when it has no file. |
 | `Audio` | const | The `<Audio>` element ([reference](/reference/elements/audio)). |
 | `Badge` | function | A short word on a pill that pops in. |
 | `BlockMeta` | type |  |
@@ -522,6 +523,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `ThreeFrameArgs` | interface | What the update `setup` returns gets on every frame. |
 | `ThreeSetupArgs` | interface | What `<Three setup>` gets once. |
 | `ThreeSetupFunction` | type |  |
+| `ThreeSetupMediaArgs` | interface | What `<Three setup>` gets beyond the scene. |
 | `TimelineView` | function | A film's timeline drawn as an editor shows it. |
 | `TimelineViewPicture` | function | The picture itself, drawn each frame inside the view's layer. |
 | `Title` | const | The `<Title>` element ([reference](/reference/elements/title)). |
@@ -534,6 +536,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `TypeCard` | function | A card of big type that builds line by line. |
 | `TypeCardBack` | function | The card behind the lines. |
 | `TypeCardLine` | function | The card's lines, laid out as a whole with one part showing. |
+| `useAssetResolver` | function | A function that turns an `asset:` reference into a URL, for code inside a `<Layer>` that loads media itself (a three.js loader, an `Image`). |
+| `useAssetUrl` | function | The URL of an asset of the manifest, for an `<img>` or a CSS background inside a `<Layer>`. |
 | `useLayer` | function | The layer's clock. |
 | `useProgress` | function | `progress` on the clock of the layer this is drawn in. |
 | `useSeekable` | function | An animation from another library, played on the video's clock. |
@@ -543,7 +547,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit/schema`
 
-451 exports.
+452 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -704,6 +708,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `GeneratorType` | type |  |
 | `googleFont` | function | Declares a Google Fonts family, in each weight and style given (default 400, normal), and returns it (a `FontRef`). |
 | `holdLayerFrame` | function | Hold the frame until the returned release is called (once; later calls do nothing). |
+| `installAssetResolver` | function |  |
 | `installLayerClock` | function |  |
 | `installLayerEngine` | function | Install (or with `null`, remove) the engine that draws `<Layer engine={name}>` tags such as `<Three>`. |
 | `installSceneSource` | function |  |
@@ -1747,7 +1752,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `ThreeScene` | function | A React Three Fiber canvas on the video's clock. |
 | `ThreeSceneProps` | type |  |
 | `ThreeSetup` | interface | What `setup` gets once, when the scene is created. |
-| `ThreeSetupFn` | type | Return an update function, or `{ update, dispose }`; objects `setup` added to the scene are removed after it. |
+| `ThreeSetupFn` | type |  |
 | `ThreeUpdate` | type |  |
 | `useLayerTime` | function | Seconds since the layer started, as a Motion value. |
 | `useTimeline` | function | A Motion sequence (`[selector or element, keyframes, options]`, with `at` for placement) played on the video's clock. |
@@ -1772,14 +1777,14 @@ Every name each entry exports, read from the code. The sections above explain th
 | `ThreeScene` | function | A React Three Fiber canvas on the video's clock. |
 | `ThreeSceneProps` | type |  |
 | `ThreeSetup` | interface | What `setup` gets once, when the scene is created. |
-| `ThreeSetupFn` | type | Return an update function, or `{ update, dispose }`; objects `setup` added to the scene are removed after it. |
+| `ThreeSetupFn` | type |  |
 | `ThreeUpdate` | type |  |
 | `useLayerTime` | function | Seconds since the layer started, as a Motion value. |
 | `useTimeline` | function | A Motion sequence (`[selector or element, keyframes, options]`, with `at` for placement) played on the video's clock. |
 
 ### `@uberscene/graphics/three`
 
-8 exports.
+9 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1789,7 +1794,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `ThreeScene` | function | A React Three Fiber canvas on the video's clock. |
 | `ThreeSceneProps` | type |  |
 | `ThreeSetup` | interface | What `setup` gets once, when the scene is created. |
-| `ThreeSetupFn` | type | Return an update function, or `{ update, dispose }`; objects `setup` added to the scene are removed after it. |
+| `ThreeSetupFn` | type |  |
+| `ThreeSetupMedia` | interface | What `setup` gets beyond the scene. |
 | `ThreeUpdate` | type |  |
 
 ### `@uberscene/graphics/motion`

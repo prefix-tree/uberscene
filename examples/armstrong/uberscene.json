@@ -1,0 +1,60 @@
+{
+  "assets": {
+    "helmet": {
+      "kind": "image",
+      "duration": 0,
+      "width": 1536,
+      "height": 1920,
+      "id": "helmet"
+    },
+    "recovery": {
+      "kind": "image",
+      "duration": 0,
+      "width": 1920,
+      "height": 1920,
+      "id": "recovery"
+    },
+    "llrv": {
+      "kind": "image",
+      "duration": 0,
+      "width": 1919,
+      "height": 1303,
+      "id": "llrv"
+    },
+    "inlm": {
+      "kind": "image",
+      "duration": 0,
+      "width": 1896,
+      "height": 1945,
+      "id": "inlm"
+    },
+    "control": {
+      "kind": "image",
+      "duration": 0,
+      "width": 1919,
+      "height": 1291,
+      "id": "control"
+    },
+    "portrait64": {
+      "kind": "image",
+      "duration": 0,
+      "width": 1536,
+      "height": 1919,
+      "id": "portrait64"
+    },
+    "fullmoon": {
+      "kind": "image",
+      "duration": 0,
+      "width": 1910,
+      "height": 1920,
+      "id": "fullmoon"
+    },
+    "eagle": {
+      "kind": "image",
+      "duration": 0,
+      "width": 2048,
+      "height": 2048,
+      "id": "eagle"
+    }
+  }
+}

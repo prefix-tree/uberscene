@@ -94,6 +94,7 @@
       // A cut file, loaded by path; the script fetches its media and renders its score.
       "entry": ["video.tsx", "scripts/*.ts"]
     },
+    "examples/armstrong": { "entry": ["film.tsx", "scripts/*.ts"] },
     "examples/space": { "entry": ["video.tsx", "scripts/*.ts"] },
     "examples/machine": {
       // A cut file, loaded by path; the script makes its song and notes.ts.

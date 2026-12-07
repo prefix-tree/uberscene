@@ -1,0 +1,23 @@
+{
+  "name": "@uberscene/example-armstrong",
+  "version": "0.1.0",
+  "private": true,
+  "description": "\"30 seconds\": Neil Armstrong's landing as one continuous camera move through a desk of NASA photographs.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "pictures": "tsx scripts/fetch.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@uberscene/kit": "workspace:*",
+    "@uberscene/render": "workspace:*",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

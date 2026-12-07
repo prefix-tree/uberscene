@@ -25,6 +25,20 @@ export interface ThreeSetupArgs {
   readonly width: number;
   readonly height: number;
 }
+
+/** What `<Three setup>` gets beyond the scene: the manifest's media, loaded before an export captures a frame. */
+export interface ThreeSetupMediaArgs {
+  /** An image of the manifest (`"asset:portrait"`) as a three.js texture, returned at once and filled in when read. */
+  readonly texture: (ref: string) => any;
+  /** The URL of an asset of the manifest, for a loader of your own; pass that load to `hold`. */
+  readonly asset: (ref: string) => Promise<string>;
+  /** Keeps an export from capturing until the promise settles, then draws the scene again. Returns the promise. */
+  readonly hold: <T>(loading: Promise<T>) => Promise<T>;
+  /** A glTF model of the manifest (`"asset:capsule.glb"`), read and held: its `scene` is ready to add. */
+  readonly model: (ref: string) => Promise<any>;
+  /** An HDR picture of the manifest as an environment map, read and held: assign it to `scene.environment`. */
+  readonly environment: (ref: string) => Promise<any>;
+}
 // biome-ignore-end lint/suspicious/noExplicitAny: end of the three.js setup types.
 
 /** What the update `setup` returns gets on every frame: `time` is seconds since the layer started. */
@@ -40,7 +54,7 @@ export interface ThreeFrameArgs extends ThreeSetupArgs {
 type ThreeFrameUpdate = (frame: ThreeFrameArgs) => void;
 // biome-ignore lint/suspicious/noConfusingVoidType: a setup may return nothing; `void` lets one without a return statement type-check.
 type ThreeSetupResult = ThreeFrameUpdate | { update?: ThreeFrameUpdate; dispose?: () => void } | void;
-export type ThreeSetupFunction = (setup: ThreeSetupArgs) => ThreeSetupResult;
+export type ThreeSetupFunction = (setup: ThreeSetupArgs & ThreeSetupMediaArgs) => ThreeSetupResult;
 
 /**
  * `<Three>`: a Layer that holds a three.js scene. `setup` takes `{ scene, camera, renderer, THREE, width, height }`

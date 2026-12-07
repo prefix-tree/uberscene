@@ -12,7 +12,8 @@ export type DrawingContext = CanvasRenderingContext2D & {
 export const PLAYING_SAMPLES = 3;
 
 /** How long `settle` waits for an overlay's media or an engine layer before it fails the frame. */
-const SETTLE_TIMEOUT_MS = 10_000;
+// A model or a lighting map read on a software renderer, with other tabs drawing beside it, takes tens of seconds.
+const SETTLE_TIMEOUT_MS = 60_000;
 /** How long a moment waits for the pictures of the overlays drawn into the canvas. */
 const OVERLAY_WAIT_MS = 3_000;
 
@@ -148,7 +149,8 @@ export async function settle(): Promise<void> {
   const until = performance.now() + SETTLE_TIMEOUT_MS;
   // An overlay still loading its file (a sticker's image, an SVG's markup) says so with `data-pending`.
   while (document.querySelector("[data-pending]")) {
-    if (performance.now() > until) throw new Error("an overlay's media did not load within 10 s");
+    if (performance.now() > until)
+      throw new Error(`an overlay's media did not load within ${SETTLE_TIMEOUT_MS / 1000} s`);
     await new Promise((r) => setTimeout(r, 4));
   }
   await Promise.all(
@@ -157,7 +159,7 @@ export async function settle(): Promise<void> {
   while (layerFramesPending() > 0) {
     if (performance.now() > until)
       throw new Error(
-        `${layerFramesPending()} engine layer(s) did not finish drawing a frame within 10 s; a three.js layer waits for its canvas to have a size, so check that the page's canvas lays out its children`,
+        `${layerFramesPending()} engine layer(s) did not finish drawing a frame within ${SETTLE_TIMEOUT_MS / 1000} s; a three.js layer waits for its canvas to have a size, so check that the page's canvas lays out its children`,
       );
     await new Promise((r) => setTimeout(r, 4));
   }

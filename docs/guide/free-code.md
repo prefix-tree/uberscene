@@ -250,6 +250,31 @@ earlier one after a scrub. What `setup` added is removed when the tag ends.
 `camera` (`position`, `lookAt`, `fov`, `near`, `far`, `zoom`, `orthographic`) and `background` are props the inspector
 can edit.
 
+`setup` also gets the project's media. `texture("asset:portrait")` is an image of the manifest as a three.js texture:
+it is returned at once and filled in when the file is read. `asset(ref)` is the file's URL, for a loader of your own,
+and `hold(promise)` keeps an export from capturing a frame until that load is done. Two loads are ready-made:
+
+```tsx
+setup={({ scene, THREE, texture, model, environment }) => {
+  const print = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2.5),
+    new THREE.MeshBasicMaterial({ map: texture("asset:portrait") }),
+  );
+  scene.add(print);
+  void model("asset:capsule.glb").then((gltf) => scene.add(gltf.scene));
+  void environment("asset:studio.hdr").then((map) => {
+    scene.environment = map;
+  });
+}}
+```
+
+`model` reads a glTF file and `environment` an HDR picture, as a map that lights the scene and shows in its
+reflections; an asset that is neither a picture, a sound nor a video is named by its file (`media/capsule.glb` is
+`asset:capsule.glb`).
+
+In a plain `<Layer>`, `useAssetUrl("asset:portrait")` gives the same URL for an `<img>` (null until it is read), and
+an export waits for it too.
+
 React Three Fiber works as children too, in place of `setup` or next to it, and `useFrame`'s `clock.elapsedTime` is
 the same `time`:
 
@@ -411,9 +436,9 @@ const imports = installFreeCodeLibraries();
 const video = loadModule(source, { imports });
 ```
 
-The file can then import `three`, `@react-three/fiber`, `motion` and `motion/react`. Any other module works the same
-way: add it to `imports` under the name the file imports. The export takes the same list with
-`--import` (`--import three`, or `--import name=specifier`), so a file that opens in your app also exports.
+The file can then import `three`, `@react-three/fiber`, `motion` and `motion/react`. In your own app any other module
+works the same way: add it to `imports` under the name the file imports. The export's page offers this list only; a
+file that needs another module in an export keeps a copy of it beside itself and imports it by path.
 
 ## In the export
 
