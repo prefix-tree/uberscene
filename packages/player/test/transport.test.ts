@@ -26,6 +26,16 @@ describe("Transport", () => {
     expect(t.rate).toBe(4);
   });
 
+  it("does not play when there is nothing to play", () => {
+    const clock = new ManualClock();
+    const t = new Transport(clock, 0);
+    t.play();
+    expect(t.playing).toBe(false);
+    clock.advance(1);
+    expect(t.time()).toBe(0);
+    expect(t.check()).toBeNull();
+  });
+
   it("seeks and clamps", () => {
     const clock = new ManualClock();
     const t = new Transport(clock, 10);

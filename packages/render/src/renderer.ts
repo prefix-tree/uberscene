@@ -317,7 +317,7 @@ export async function renderVideo(options: RenderOptions): Promise<RenderResult>
     for (const [i, piece] of pieces.entries()) {
       if (options.signal?.aborted) throw new Error("render aborted");
       if (piece.kind === "copy") {
-        await feedCopy(piece, { source: video, fps: outFps, originFrame: first, config }, ahead);
+        await feedCopy(piece, { source: video, rate: outRate, originFrame: first, config }, ahead);
       } else {
         const result = await (rendered[i] as Promise<unknown>);
         if (result instanceof Uint8Array)

@@ -244,32 +244,39 @@ async function start(): Promise<void> {
     });
     if (!opened.ok) throw new Error(`the native encoder did not start: ${await opened.text()}`);
     const { session } = (await opened.json()) as { session: string };
+    // A piece that fails stops its encoder, rather than leaving the process and its pictures until the export ends.
     const inFlight: Promise<void>[] = [];
-    const send = async (index: number, pixels: Uint8Array<ArrayBuffer>): Promise<void> => {
-      // Chrome includes typed-array request bodies in DevTools network events. A Blob streams the same bytes to Node
-      // without sending another copy of each frame through Playwright's DevTools pipe.
-      const res = await fetch(`/native/encode/${session}?n=${index}`, { method: "POST", body: new Blob([pixels]) });
-      if (!res.ok) throw new Error(`the native encoder failed: ${await res.text()}`);
-    };
-    for (let n = r.first; n < r.last; n++) {
-      const canvas = await drawn(n);
-      const pixels = await withinDeadline(n / rate, async (): Promise<Uint8Array<ArrayBuffer>> => {
-        stage = "encode";
-        const picture = new VideoFrame(canvas, { timestamp: 0 });
-        try {
-          const buffer = new Uint8Array(outW * outH * 4);
-          await picture.copyTo(buffer, { format: "RGBA" });
-          return buffer;
-        } finally {
-          picture.close();
-        }
-      });
-      inFlight.push(send(n - r.first, pixels));
-      if (inFlight.length >= 2) await withinDeadline(n / rate, () => inFlight.shift() as Promise<void>);
+    try {
+      const send = async (index: number, pixels: Uint8Array<ArrayBuffer>): Promise<void> => {
+        // Chrome includes typed-array request bodies in DevTools network events. A Blob streams the same bytes to Node
+        // without sending another copy of each frame through Playwright's DevTools pipe.
+        const res = await fetch(`/native/encode/${session}?n=${index}`, { method: "POST", body: new Blob([pixels]) });
+        if (!res.ok) throw new Error(`the native encoder failed: ${await res.text()}`);
+      };
+      for (let n = r.first; n < r.last; n++) {
+        const canvas = await drawn(n);
+        const pixels = await withinDeadline(n / rate, async (): Promise<Uint8Array<ArrayBuffer>> => {
+          stage = "encode";
+          const picture = new VideoFrame(canvas, { timestamp: 0 });
+          try {
+            const buffer = new Uint8Array(outW * outH * 4);
+            await picture.copyTo(buffer, { format: "RGBA" });
+            return buffer;
+          } finally {
+            picture.close();
+          }
+        });
+        inFlight.push(send(n - r.first, pixels));
+        if (inFlight.length >= 2) await withinDeadline(n / rate, () => inFlight.shift() as Promise<void>);
+      }
+      await Promise.all(inFlight);
+      const ended = await fetch(`/native/encode/${session}/end`, { method: "POST" });
+      if (!ended.ok) throw new Error(`the native encoder failed: ${await ended.text()}`);
+    } catch (error) {
+      for (const sending of inFlight) sending.catch(() => undefined);
+      await fetch(`/native/encode/${session}/abort`, { method: "POST" }).catch(() => undefined);
+      throw error;
     }
-    await Promise.all(inFlight);
-    const ended = await fetch(`/native/encode/${session}/end`, { method: "POST" });
-    if (!ended.ok) throw new Error(`the native encoder failed: ${await ended.text()}`);
     return session;
   };
 

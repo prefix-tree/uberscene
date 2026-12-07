@@ -371,6 +371,27 @@ describe.skipIf(!binary)("the native codec routes", () => {
     decodesClean(out);
   });
 
+  it("stops a session the page gives up on, failing the pictures that wait in it", async () => {
+    const opened = await fetch(`${base}/native/encode`, {
+      method: "POST",
+      body: JSON.stringify({ codec: "h264", width: 320, height: 240, fpsNum: 30, fpsDen: 1, keyint: 30, kbps: 500 }),
+    });
+    const { session } = (await opened.json()) as { session: string };
+    // Picture 1 waits for picture 0, which never comes: the page failed while drawing it.
+    const waiting = fetch(`${base}/native/encode/${session}?n=1`, {
+      method: "POST",
+      body: new Uint8Array(320 * 240 * 4),
+    });
+    await new Promise((ok) => setTimeout(ok, 100));
+    const aborted = await fetch(`${base}/native/encode/${session}/abort`, { method: "POST" });
+    expect(aborted.status).toBe(204);
+    const answer = await waiting;
+    expect(answer.status).toBe(500);
+    expect(await answer.text()).toMatch(/was stopped/);
+    const after = await fetch(`${base}/native/encode/${session}/end`, { method: "POST" });
+    expect(await after.text()).toMatch(/no native encode session/);
+  });
+
   it("reports an encoder that fails", async () => {
     const opened = await fetch(`${base}/native/encode`, {
       method: "POST",

@@ -1,7 +1,7 @@
 // The soundtrack of an export whose encoder is native: mixed here, from sound the native decoder reads, when decoding
 // is native too; mixed in the page otherwise. Either way `uberscene-codec encode-audio` writes the file the export
 // muxes: AAC in an M4A for an MP4, 24-bit PCM for a MOV, 16-bit PCM for a WAV, MP3 for an MP3.
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 
 import type { MediaResolver } from "@uberscene/player/engine";
 import type { ResolvedState } from "@uberscene/sdk";
@@ -31,6 +31,9 @@ export class NativeSoundUnavailable extends Error {}
 
 /** Decodes audio ranges with `uberscene-codec decode-audio`: planar float PCM at each file's own rate. */
 export class NativePcm implements PcmProvider {
+  /** Decoders still running: the mix loads the next chunks ahead, and stops them all when it ends or fails. */
+  private readonly running = new Set<ChildProcess>();
+
   constructor(
     private readonly binary: string,
     private readonly media: MediaResolver,
@@ -45,11 +48,21 @@ export class NativePcm implements PcmProvider {
       throw new NativeSoundUnavailable(`${asset} is served from a URL, and the native decoder reads files`);
     let bytes: Buffer;
     try {
-      bytes = await run(this.binary, ["decode-audio", handle.path, "--from", String(from), "--to", String(to)]);
+      bytes = await run(
+        this.binary,
+        ["decode-audio", handle.path, "--from", String(from), "--to", String(to)],
+        this.running,
+      );
     } catch (error) {
       throw new NativeSoundUnavailable(`the native decoder cannot read the sound of ${asset}: ${message(error)}`);
     }
     return parseStretch(bytes, to - from);
+  }
+
+  /** Stops the decoders still running, as when one asset cannot be read and the page mixes instead. */
+  dispose(): void {
+    for (const child of this.running) child.kill();
+    this.running.clear();
   }
 }
 
@@ -94,14 +107,20 @@ export async function mixNatively(options: {
   const plan = soundtrackPlan(state, from, to);
   if (plan.length === 0) return { bytes: null, warnings: [] };
   const sampleRate = soundtrackRate(state);
-  const mix = exportMix(plan, new NativePcm(options.binary, options.media), { sampleRate, from, to });
-  const { bytes } = await encodeSound({
-    ...options,
-    sampleRate,
-    feed: async (write) => {
-      for await (const block of mix.blocks) await write(new Uint8Array(interleaved(block).buffer));
-    },
-  });
+  const pcm = new NativePcm(options.binary, options.media);
+  const mix = exportMix(plan, pcm, { sampleRate, from, to });
+  let bytes: Uint8Array;
+  try {
+    ({ bytes } = await encodeSound({
+      ...options,
+      sampleRate,
+      feed: async (write) => {
+        for await (const block of mix.blocks) await write(new Uint8Array(interleaved(block).buffer));
+      },
+    }));
+  } finally {
+    pcm.dispose();
+  }
   const clips = mix.clipping();
   return { bytes, warnings: clips ? [clips] : [] };
 }
@@ -181,9 +200,11 @@ function startEncoder(binary: string, container: SoundContainer, sampleRate: num
   };
 }
 
-function run(binary: string, args: readonly string[]): Promise<Buffer> {
+function run(binary: string, args: readonly string[], running: Set<ChildProcess>): Promise<Buffer> {
   return new Promise((ok, fail) => {
     const child = spawn(binary, args, { stdio: ["ignore", "pipe", "pipe"] });
+    running.add(child);
+    child.on("close", () => running.delete(child));
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     child.stdout.on("data", (b: Buffer) => out.push(b));

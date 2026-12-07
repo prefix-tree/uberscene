@@ -33,6 +33,32 @@ describe("asset ids", () => {
     await expect(resolver.resolve("../secret.txt")).rejects.toThrow(/not an asset id/);
   });
 
+  it("reads only an asset's own override, not the object's inherited keys", async () => {
+    const resolver = directoryResolver(media, { assets: {} }, { clip: join(media, "clip.mp4") });
+    await expect(resolver.resolve("clip")).resolves.toMatchObject({ path: join(media, "clip.mp4") });
+    for (const id of ["constructor", "toString", "hasOwnProperty"])
+      await expect(resolver.resolve(id)).rejects.toThrow(`no media file for asset "${id}"`);
+    const named = directoryResolver(media, { assets: {} });
+    await expect(named.resolve("constructor")).rejects.toThrow(/not in the manifest either/);
+  });
+
+  it("the export's server fails a file it cannot read, and goes on serving", async () => {
+    // A directory where a file was expected: its size reads, its bytes do not, as with a file deleted mid-export.
+    const gone = join(root, "gone.mp4");
+    mkdirSync(gone);
+    const server = await servePage(
+      { fps: 30 } as unknown as Parameters<typeof servePage>[0],
+      directoryResolver(media, { assets: {} }, { gone }),
+    );
+    try {
+      await expect(fetch(new URL("media/gone", server.url)).then((r) => r.arrayBuffer())).rejects.toThrow();
+      const ok = await fetch(new URL("media/clip", server.url));
+      expect(await ok.text()).toBe("video bytes");
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
   it("the export's server answers /media/../ with nothing", async () => {
     const server = await servePage(
       { fps: 30 } as unknown as Parameters<typeof servePage>[0],

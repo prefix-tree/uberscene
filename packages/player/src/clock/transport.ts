@@ -41,8 +41,9 @@ export class Transport {
   }
 
   play(): void {
-    if (this._playing) return;
-    if (this.anchorTime >= this.duration && this.duration > 0) this.anchorTime = 0;
+    // Nothing to play: an empty composition would run forever, as `check` never says it ended.
+    if (this._playing || this.duration <= 0) return;
+    if (this.anchorTime >= this.duration) this.anchorTime = 0;
     this.anchorClock = this.clock.now();
     this._playing = true;
   }

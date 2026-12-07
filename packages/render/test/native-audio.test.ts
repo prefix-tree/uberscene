@@ -3,7 +3,7 @@
 // `encode-audio` writes must hold it. Runs against the real binary, without a browser; skipped when it is not built
 // (`pnpm native:build`).
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -175,6 +175,31 @@ describe.skipIf(!binary)("the native soundtrack", () => {
     await expect(new NativePcm(binary as string, local).range("x", 0, 1)).rejects.toBeInstanceOf(
       NativeSoundUnavailable,
     );
+  });
+
+  it("stops the decoders still running when the mix is let go", async () => {
+    // A decoder that never finishes, and says which process it is.
+    const slow = join(dir, "slow-codec.sh");
+    const pidFile = join(dir, "slow-codec.pid");
+    writeFileSync(slow, `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 60\n`, { mode: 0o755 });
+    const running = (): boolean => {
+      if (!existsSync(pidFile)) return false;
+      try {
+        process.kill(Number(readFileSync(pidFile, "utf8")), 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const local = { resolve: async () => ({ kind: "path" as const, path: join(mediaDir, "tone.ogg") }) };
+    const pcm = new NativePcm(slow, local);
+    const decoding = pcm.range("x", 0, 1);
+    decoding.catch(() => undefined);
+    for (let i = 0; i < 100 && !running(); i++) await new Promise((ok) => setTimeout(ok, 20));
+    expect(running()).toBe(true);
+    pcm.dispose();
+    await expect(decoding).rejects.toBeInstanceOf(NativeSoundUnavailable);
+    expect(running()).toBe(false);
   });
 
   it("mixes the composition as the export's mixer does from ffmpeg's decode: speed, ducking and all", async () => {
