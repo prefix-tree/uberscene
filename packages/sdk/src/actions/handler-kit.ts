@@ -1,4 +1,4 @@
-import { type Kind, type KindWith, kindTakes, tidySeconds } from "@uberscene/kit/schema";
+import { type Kind, type KindWith, kindTakes, type Time, tidySeconds } from "@uberscene/kit/schema";
 
 import { asJson } from "../patches/log";
 import type { Json, PatchLog } from "../patches/types";
@@ -6,6 +6,7 @@ import { isKeyList } from "../resolve/expand";
 import { hasNodeIn, nodeIn } from "../resolve/overlay";
 import type { Placement as ResolvedPlacement, ResolvedState } from "../resolve/resolve";
 import { type CollectedNode, INTERIOR_PREFIX } from "../resolve/tree";
+import { T } from "../time";
 import type { ActionHandler, ElementTarget } from "./registry";
 import {
   type Action,
@@ -177,9 +178,34 @@ export function siblingBefore(state: ResolvedState, id: string): string | null {
   return index > 0 ? (parent.children[index - 1] as CollectedNode).id : null;
 }
 
-export function placementProps(place: PlacementSpec): Record<string, Json | undefined> {
+/** Where the starts written on a track are counted from, when it is a slide's track: the start of its slide. */
+function slideStart(state: ResolvedState, trackId: string | null): Time | undefined {
+  if (!state.slides) return undefined;
+  const slide = state.tracks.find((t) => t.id === trackId)?.slide;
+  return slide === undefined ? undefined : state.slides.find((s) => s.id === slide)?.range.start;
+}
+
+/**
+ * A time of the video as the `start` an element writes: on a slide's track a start counts seconds into the slide, so
+ * every handler that writes a `start` from a resolved time goes through this.
+ */
+export function writtenStart(state: ResolvedState, on: { readonly track: string | null }, at: Time): number {
+  const origin = slideStart(state, on.track);
+  return (origin ? at.minus(origin) : at).toSeconds();
+}
+
+/** The props that put an element at `place` on a track. A `start` is a time of the video, as an action takes it. */
+export function placementProps(
+  place: PlacementSpec,
+  state: ResolvedState,
+  trackId: string | null,
+): Record<string, Json | undefined> {
   // `at` only means something beside its anchor, so a placement without one drops it.
-  if ("start" in place) return { start: place.start, anchor: undefined, offset: undefined, at: undefined };
+  if ("start" in place) {
+    const origin = slideStart(state, trackId);
+    const start = origin ? T(place.start).minus(origin).toSeconds() : place.start;
+    return { start, anchor: undefined, offset: undefined, at: undefined };
+  }
   if ("anchor" in place) return { anchor: place.anchor, offset: place.offset, start: undefined };
   return { start: undefined, anchor: undefined, offset: undefined, at: undefined };
 }
@@ -192,7 +218,11 @@ export function placementOf(state: ResolvedState, id: string): PlacementSpec {
       ? { anchor: node.props.anchor, offset: node.props.offset }
       : { anchor: node.props.anchor };
   }
-  if (typeof node.props.start === "number") return { start: node.props.start };
+  if (typeof node.props.start === "number") {
+    // A start as an action takes it: a time of the video, so a slide's start is added to one written in a slide.
+    const origin = slideStart(state, node.parent);
+    return { start: origin ? T(node.props.start).plus(origin).toSeconds() : node.props.start };
+  }
   return { after: siblingBefore(state, id) };
 }
 
@@ -233,7 +263,7 @@ export function placeNode(
 ): void {
   const after =
     afterOverride !== undefined ? afterOverride : "after" in place ? place.after : lastChildId(state, parent);
-  const props = { ...spec.props, ...placementProps(place) };
+  const props = { ...spec.props, ...placementProps(place, state, parent) };
   const cleaned = Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined));
   insertNode(log, parent, after, { ...spec, props: cleaned });
 }

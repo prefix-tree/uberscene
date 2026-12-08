@@ -149,7 +149,7 @@ export const clipStructureHandlers = {
         const after = "after" in place ? place.after : lastOf(ctx.before, trackId, a.params.id);
         log.append({ op: "move", id: a.params.id, parent: trackId, after });
       }
-      setProps(log, a.params.id, placementProps(place));
+      setProps(log, a.params.id, placementProps(place, ctx.before, trackId));
     },
     invert: (a, before) => {
       const node = rawNode(before, a.params.id)!;

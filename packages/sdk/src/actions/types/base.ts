@@ -38,7 +38,10 @@ export function invalid(...errors: ActionError[]): ValidationResult {
   return { valid: errors.length === 0, errors };
 }
 
-/** Where a new element goes. Sequence tracks take `after`; free tracks take `start`; overlays may anchor. */
+/**
+ * Where a new element goes. Sequence tracks take `after`; free tracks take `start`, a time of the video (on a slide's
+ * track the file then writes it as seconds into the slide); overlays may anchor.
+ */
 export type PlacementSpec =
   | { readonly after: string | null }
   | { readonly start: number }

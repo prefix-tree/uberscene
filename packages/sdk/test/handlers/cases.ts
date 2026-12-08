@@ -27,6 +27,15 @@ export const SETUP: Partial<Record<ActionType, readonly ActionInput[]>> = {
     { type: "camera/add", params: { cameraId: "cam", tracks: ["main", "overlays"], push: { on: ["t1"] } } },
   ],
   "track/consolidate": [{ type: "clip/move", params: { id: "a1", place: { start: 2 } } }],
+  "slide/remove": [
+    { type: "slide/add", params: { slideId: "page1" } },
+    { type: "slide/add", params: { slideId: "page2", duration: 2 } },
+    { type: "track/add", params: { trackId: "page2-words", slide: "page2", layout: "free" } },
+  ],
+  "slide/reorder": [
+    { type: "slide/add", params: { slideId: "page1" } },
+    { type: "slide/add", params: { slideId: "page2", duration: 2 } },
+  ],
   "clip/merge": [{ type: "clip/split", params: { id: "c3", at: 11, newId: "c3_b" } }],
   "effect/setOrder": [{ type: "effect/add", params: { id: "c1", effect: { type: "sepia" }, index: 0 } }],
 };
@@ -243,6 +252,10 @@ export const CASES: Record<ActionType, ActionInput> = {
   "camera/remove": { type: "camera/remove", params: { cameraId: "cam" } },
   "camera/setPush": { type: "camera/setPush", params: { cameraId: "cam", push: { on: ["t1"] } } },
   "camera/bakePush": { type: "camera/bakePush", params: { cameraId: "cam" } },
+
+  "slide/add": { type: "slide/add", params: { slideId: "page1", duration: 2 } },
+  "slide/remove": { type: "slide/remove", params: { slideId: "page2" } },
+  "slide/reorder": { type: "slide/reorder", params: { slideId: "page2", position: 0 } },
 
   "marker/add": { type: "marker/add", params: { markerId: "m9", start: 5, label: "x" } },
   "marker/update": { type: "marker/update", params: { markerId: "m1", start: 3 } },

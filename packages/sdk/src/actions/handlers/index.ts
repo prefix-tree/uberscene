@@ -10,6 +10,7 @@ import { layerHandlers } from "../../elements/layer/actions";
 import { markerHandlers } from "../../elements/marker/actions";
 import { multicamHandlers } from "../../elements/multicam/actions";
 import { nestedHandlers } from "../../elements/nested/actions";
+import { slideHandlers } from "../../elements/slide/actions";
 import { titleHandlers } from "../../elements/title/actions";
 import { trackHandlers } from "../../elements/track/actions";
 import { transitionHandlers } from "../../elements/transition/actions";
@@ -39,6 +40,7 @@ export const HANDLERS = {
   ...markerHandlers,
   ...multicamHandlers,
   ...nestedHandlers,
+  ...slideHandlers,
   ...titleHandlers,
   ...trackHandlers,
   ...transitionHandlers,

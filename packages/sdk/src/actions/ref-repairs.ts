@@ -24,7 +24,7 @@ import { ownRestBox, restBox } from "../resolve/push";
 import type { RefEdge, RefName } from "../resolve/refs";
 import type { Placement, ResolvedState } from "../resolve/resolve";
 import { lengthSeconds, S } from "../time";
-import { writePath } from "./handler-kit";
+import { writePath, writtenStart } from "./handler-kit";
 import type { ActionInput } from "./types";
 
 /** What goes, in a file as it stood before. */
@@ -152,7 +152,12 @@ const REPAIRS = [
         const p = removal.before.items.get(edge.from);
         if (p)
           out.push(
-            setProps(edge.from, { anchor: undefined, at: undefined, offset: undefined, start: S(p.range.start) }),
+            setProps(edge.from, {
+              anchor: undefined,
+              at: undefined,
+              offset: undefined,
+              start: writtenStart(removal.before, p, p.range.start),
+            }),
           );
       }
       return out;

@@ -12,6 +12,7 @@ export * from "./elements/captions/cues";
 export * from "./elements/captions/subtitles";
 export { isSceneAsset, type SceneUse } from "./elements/clip/scene";
 export * from "./elements/placement";
+export { type SlidePlace, slideOfTrack, slideStillTime } from "./elements/slide/still";
 export * from "./inspect/index";
 export * from "./manifest/cube";
 export * from "./manifest/timeref";
