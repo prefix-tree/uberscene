@@ -30,6 +30,14 @@
         {
           "text": "Marker",
           "link": "/reference/elements/marker"
+        },
+        {
+          "text": "Slides",
+          "link": "/reference/elements/slides"
+        },
+        {
+          "text": "Slide",
+          "link": "/reference/elements/slide"
         }
       ]
     },

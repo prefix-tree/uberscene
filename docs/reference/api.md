@@ -416,7 +416,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/kit`
 
-120 exports.
+124 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -474,7 +474,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `LabelProps` | interface |  |
 | `LabelSide` | type |  |
 | `Layer` | const | The `<Layer>` element ([reference](/reference/elements/layer)). |
-| `LayerClock` | interface | Time inside a `<Layer>`. |
+| `LayerClock` | interface |  |
+| `LayerSlide` | interface | The slide a layer is on. |
 | `lensFov` | function | The vertical field of view, in degrees, of a lens of `focal` millimetres on a full-frame sensor (24 mm tall). |
 | `LIGHT_SCHEMAS` | const | The channels of each kind of light. |
 | `LIGHT_TYPES` | const | The kinds of light a stage entry may be. |
@@ -504,6 +505,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `ScrambleText` | function | A title that decodes from random glyphs. |
 | `Seekable` | interface | Anything that can be set to a moment. |
 | `Shape` | const | The `<Shape>` element ([reference](/reference/elements/shape)). |
+| `Slide` | const | The `<Slide>` element ([reference](/reference/elements/slide)). |
+| `Slides` | const | The `<Slides>` element ([reference](/reference/elements/slides)). |
 | `spring` | function | A physical spring from `from` (default 0) to `to` (default 1) at `time` seconds. |
 | `SpringOptions` | interface |  |
 | `Stage` | type | What a scene stages. |
@@ -537,13 +540,14 @@ Every name each entry exports, read from the code. The sections above explain th
 | `useLayer` | function | The layer's clock. |
 | `useProgress` | function | `progress` on the clock of the layer this is drawn in. |
 | `useSeekable` | function | An animation from another library, played on the video's clock. |
+| `useSlide` | function | The slide the enclosing `<Layer>` is on, with its number and the count of slides; `useLayer().slide`. |
 | `useT` | function | Normalised time (0..1) inside a `<Layer>`; `useLayer().t`. |
 | `When` | interface | When a part of a diagram happens. |
 | `withFrame` | function | Runs `fn` with components placed on a frame of `size`. |
 
 ### `@uberscene/kit/schema`
 
-451 exports.
+458 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -615,6 +619,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `DECLARED` | const | What every value a file declares (an effect, a transition, a font) carries, so collection can recognise it. |
 | `DeclaredFont` | interface | One face a file declares with `font()` or `googleFont()`. |
 | `DEFAULT_THEME` | const | The theme tokens resolve against when a file declares none. |
+| `defaultIdOf` | function | The id an element of `kind` has when the file writes none (`KitElement.defaultId`). |
 | `defaultTransitionParams` | function |  |
 | `defineElement` | function | A vocabulary element is an ordinary React component that also carries its kind, its Zod prop schema and its editing capabilities, so the resolver and the editor can read the element tree without rendering it. |
 | `DefineOptions` | interface |  |
@@ -886,6 +891,12 @@ Every name each entry exports, read from the code. The sections above explain th
 | `ShapeProps` | interface | The props of a `<Shape>`, as its schema parses them. |
 | `shapeSize` | function | The size a shape draws at before its box places it. |
 | `shutterTimes` | function | The composition seconds a frame at `t` averages. |
+| `Slide` | const | The `<Slide>` element ([reference](/reference/elements/slide)). |
+| `SlideElement` | interface | The kit's part of a slide. |
+| `SlideProps` | interface | The props of a `<Slide>`, as its schema parses them. |
+| `Slides` | const | The `<Slides>` element ([reference](/reference/elements/slides)). |
+| `SlidesElement` | interface | The kit's part of the slides. |
+| `SlidesProps` | interface | The props of a `<Slides>`, as its schema parses them. |
 | `smoothNoise` | function | Smooth noise from -1 to 1 along `x`. |
 | `snapToFrame` | const | `t` moved down to the start of the frame it falls in. |
 | `snapToNearestFrame` | function | `t` moved to the nearest frame start; a time halfway between two goes to the earlier, as craft-time's `snap_nearest`. |
@@ -1001,7 +1012,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk`
 
-305 exports.
+311 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1242,6 +1253,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `renameProp` | function | Gives a prop a new name. |
 | `renameValue` | function | Respells a string value. |
 | `resolve` | function | Absolute placements for every element, computed from the tree, the manifests and the patch log. |
+| `ResolvedSlide` | interface | One `<Slide>` of the file's `<Slides>`. |
 | `ResolvedState` | interface |  |
 | `ResolvedTrack` | interface |  |
 | `ResolveError` | interface |  |
@@ -1262,6 +1274,11 @@ Every name each entry exports, read from the code. The sections above explain th
 | `Shot` | interface |  |
 | `Silence` | interface |  |
 | `skimMoments` | function | The moments an editor skims a cut by. |
+| `SlideActions` | interface |  |
+| `slideOfTrack` | function | The slide a track is written in, with its number and the count of slides; undefined for a track outside the slides. |
+| `SlidePlace` | interface | What code on a slide can read of it. |
+| `SlideRow` | interface | One slide of a carousel. |
+| `slideStillTime` | function | When a slide's still is taken, in seconds. |
 | `SoundPoint` | interface | A sound effect against the picture. |
 | `SourceActions` | interface |  |
 | `SourceEdit` | type |  |
@@ -1313,7 +1330,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk/resolver`
 
-152 exports.
+156 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1438,6 +1455,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `RefName` | type | The name of a way to refer. |
 | `removedElement` | function | What became of `<Keyframe>`, `<Effect>`, `<SpeedKey>` and `<Freeze>`, told from the props of an element whose component is undefined. |
 | `resolve` | function | Absolute placements for every element, computed from the tree, the manifests and the patch log. |
+| `ResolvedSlide` | interface | One `<Slide>` of the file's `<Slides>`. |
 | `ResolvedState` | interface |  |
 | `ResolvedTrack` | interface |  |
 | `ResolveError` | interface |  |
@@ -1452,6 +1470,9 @@ Every name each entry exports, read from the code. The sections above explain th
 | `secondsSinceStart` | const | Seconds from a placement's start to `t` (seconds), worked out exactly. |
 | `Shot` | interface |  |
 | `Silence` | interface |  |
+| `slideOfTrack` | function | The slide a track is written in, with its number and the count of slides; undefined for a track outside the slides. |
+| `SlidePlace` | interface | What code on a slide can read of it. |
+| `slideStillTime` | function | When a slide's still is taken, in seconds. |
 | `SourceIndexLike` | interface |  |
 | `speedKeysOf` | function | A clip's speed keys (from `speed={[…]}`), sorted by `at`. |
 | `startSeconds` | const | Where a placement starts, in seconds. |

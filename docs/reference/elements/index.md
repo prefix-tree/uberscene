@@ -16,6 +16,8 @@ The elements a file is written in: the timeline (clips, tracks, transitions, cap
 <PreviewCard code title="<Gap>" link="/reference/elements/gap" src="previews/elements/gap" text="Empty time between clips on a sequence track." />
 <PreviewCard code title="<Transition>" link="/reference/elements/transition" src="previews/elements/transition" text="A blend between the two clips it sits between on a sequence track." />
 <PreviewCard code title="<Marker>" link="/reference/elements/marker" text="A named point on the timeline." />
+<PreviewCard code title="<Slides>" link="/reference/elements/slides" text="The pages of a carousel, one after another: each <Slide> in it is a stretch of the video, as long as duration says, and what a slide holds is timed to it. Tracks written beside it show on every slide. A composition has one, or none." />
+<PreviewCard code title="<Slide>" link="/reference/elements/slide" text="One page of a <Slides>: it starts where the slide before it ends. An element on its tracks with no start starts with the slide, and with no duration lasts to the slide's end; a start is seconds into the slide. Its number is its place among the slides." />
 </div>
 
 ## Free code
@@ -63,7 +65,7 @@ The elements a file is written in: the timeline (clips, tracks, transitions, cap
 
 | element | timed | visual | audio | trims source | transformable | children allowed |
 |---|---|---|---|---|---|---|
-| [`<Composition>`](/reference/elements/composition) |  |  |  |  |  | `track`, `camera`, `marker`, `captions` |
+| [`<Composition>`](/reference/elements/composition) |  |  |  |  |  | `track`, `camera`, `slides`, `marker`, `captions` |
 | [`<Camera>`](/reference/elements/camera) |  |  |  |  |  | `track` |
 | [`<Track>`](/reference/elements/track) |  |  |  |  |  | `clip`, `audio`, `gap`, `transition`, `title`, `shape`, `svg`, `sticker`, `adjustment`, `nested`, `layer`, `multicam` |
 | [`<Clip>`](/reference/elements/clip) | yes | yes | yes | yes | yes | `mask` |
@@ -84,3 +86,5 @@ The elements a file is written in: the timeline (clips, tracks, transitions, cap
 | [`<Angle>`](/reference/elements/angle) |  |  |  |  |  |  |
 | [`<Cut>`](/reference/elements/cut) |  |  |  |  |  |  |
 | [`<Layer>`](/reference/elements/layer) | yes | yes |  |  | yes |  |
+| [`<Slide>`](/reference/elements/slide) |  |  |  |  |  | `track` |
+| [`<Slides>`](/reference/elements/slides) |  |  |  |  |  | `slide` |
