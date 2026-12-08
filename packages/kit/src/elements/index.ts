@@ -37,6 +37,10 @@ import { nested } from "./nested";
 import type { nestedSchema } from "./nested/schema";
 import { shape } from "./shape";
 import type { shapeSchema } from "./shape/schema";
+import { slide } from "./slide";
+import type { slideSchema } from "./slide/schema";
+import { slides } from "./slides";
+import type { slidesSchema } from "./slides/schema";
 import { sticker } from "./sticker";
 import type { stickerSchema } from "./sticker/schema";
 import { svg } from "./svg";
@@ -62,6 +66,8 @@ export type { AngleElement, CutElement, MulticamElement } from "./multicam";
 export type { NestedElement } from "./nested";
 export type { ShapeElement } from "./shape";
 export type * from "./shared";
+export type { SlideElement } from "./slide";
+export type { SlidesElement } from "./slides";
 export type { StickerElement } from "./sticker";
 export type { SvgElement } from "./svg";
 export type { TitleElement } from "./title";
@@ -74,6 +80,10 @@ export interface CompositionProps extends z.output<typeof compositionSchema> {}
 export interface TrackProps extends z.output<typeof trackSchema> {}
 /** The props of a `<Camera>`, as its schema parses them. */
 export interface CameraProps extends z.output<typeof cameraSchema> {}
+/** The props of a `<Slides>`, as its schema parses them. */
+export interface SlidesProps extends z.output<typeof slidesSchema> {}
+/** The props of a `<Slide>`, as its schema parses them. */
+export interface SlideProps extends z.output<typeof slideSchema> {}
 /** The props of a `<Clip>`, as its schema parses them. */
 export interface ClipProps extends z.output<typeof clipSchema> {}
 /** The props of a `<Audio>`, as its schema parses them. */
@@ -136,6 +146,8 @@ export interface FreezeProps extends z.output<typeof freezeSchema> {}
 export interface KindProps {
   composition: CompositionProps;
   camera: CameraProps;
+  slides: SlidesProps;
+  slide: SlideProps;
   track: TrackProps;
   clip: ClipProps;
   audio: AudioProps;
@@ -182,6 +194,8 @@ export type KindWith<P extends string> = string extends P
 export const KIT_ELEMENTS = {
   composition,
   camera,
+  slides,
+  slide,
   track,
   clip,
   audio,
@@ -226,6 +240,11 @@ export function isMigratedKind(kind: string): kind is MigratedKind {
 /** The kit's part of `kind`, or undefined for a kind held inside an element, which has no folder. */
 export function kitElement(kind: Kind): KitElement<Kind> | undefined {
   return BY_KIND.get(kind);
+}
+
+/** The id an element of `kind` has when the file writes none (`KitElement.defaultId`): undefined for every kind but one a file has one of. */
+export function defaultIdOf(kind: Kind): string | undefined {
+  return kitElement(kind)?.defaultId;
 }
 
 /** Whether `kind`'s children in the file are free code, kept as its interior, and not elements: a layer's. */

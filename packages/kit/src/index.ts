@@ -39,6 +39,8 @@ export {
   Multicam,
   Nested,
   Shape,
+  Slide,
+  Slides,
   Sticker,
   Svg,
   Three,
@@ -70,7 +72,7 @@ export {
 } from "./jsx/scene3d";
 export { type EffectRef, effect, type TransitionRef, transition } from "./jsx/shaders";
 export * from "./jsx/use-seekable";
-export { type LayerClock, useLayer, useT } from "./jsx/use-t";
+export { type LayerClock, type LayerSlide, useLayer, useSlide, useT } from "./jsx/use-t";
 export { THEME_NAMES, THEMES, type ThemeName } from "./theme/builtins";
 export { themeCss } from "./theme/css";
 export { type FontRef, font, fontFamily, googleFont } from "./theme/fonts";

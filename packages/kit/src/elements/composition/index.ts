@@ -1,4 +1,4 @@
-// A `<Composition>`: the video itself, holding its tracks, its camera, its markers and its captions.
+// A `<Composition>`: the video itself, holding its tracks, its camera, its slides, its markers and its captions.
 import type { KitElement } from "../element";
 import { planeTraits } from "../traits";
 import { compositionSchema } from "./schema";
@@ -14,7 +14,7 @@ export const composition: CompositionElement = {
     "The video: frame rate, size, background and theme. It ends where its content ends. Clips written straight in it play in order, as its main track.",
   group: "Timeline",
   schema: compositionSchema,
-  traits: planeTraits("none", { childKinds: ["track", "camera", "marker", "captions"], spansVideo: true }),
+  traits: planeTraits("none", { childKinds: ["track", "camera", "slides", "marker", "captions"], spansVideo: true }),
   // The composition is the sample file itself: its sample writes nothing more.
   sample: "",
   sampleTrack: "composition",

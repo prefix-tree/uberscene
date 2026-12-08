@@ -15,6 +15,8 @@ import { AUDIO_KEY_PATHS, CAMERA_KEY_PATHS, type KeyPath, keyPathsIn, PLACED_KEY
 const ORDER: readonly Kind[] = [
   "composition",
   "camera",
+  "slides",
+  "slide",
   "track",
   "clip",
   "audio",
