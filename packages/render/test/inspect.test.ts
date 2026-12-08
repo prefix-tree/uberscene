@@ -410,3 +410,59 @@ export default function Video() {
     expect(rows.tracks.find((t) => t.id === "sky")).toMatchObject({ camera: "cam", depth: 3 });
   });
 });
+
+describe("inspect, a carousel's slides", () => {
+  it("lists the slides with when each shows and its still, and says a track's slide", async () => {
+    const carousel = join(dir, "carousel.tsx");
+    writeFileSync(
+      carousel,
+      `import { Composition, Slide, Slides, Title, Track } from "@uberscene/kit";
+export const manifest = { assets: {} };
+export default function Video() {
+  return (
+    <Composition fps={30} width={1080} height={1350}>
+      <Track id="chrome" layout="free">
+        <Title id="brand" start={0} duration="fill">Brand</Title>
+      </Track>
+      <Slides duration={1}>
+        <Slide id="one">
+          <Track id="one-words" layout="free">
+            <Title id="one-title">One</Title>
+          </Track>
+        </Slide>
+        <Slide id="two" duration={2}>
+          <Track id="two-words" layout="free">
+            <Title id="two-title" start={0.5}>Two</Title>
+          </Track>
+        </Slide>
+      </Slides>
+    </Composition>
+  );
+}
+`,
+    );
+    const video = await loadVideo(carousel);
+    expect(video.state.errors).toEqual([]);
+    const { output } = inspect(carousel, video.state, {});
+    expect(output).toMatch(/^slides$/m);
+    expect(output).toMatch(/^ {2}01 {2}one {2}0\.00–1\.00 {2}still at 0\.50 {2}tracks: one-words$/m);
+    expect(output).toMatch(/^ {2}02 {2}two {2}1\.00–3\.00 {2}still at 2\.00 {2}tracks: two-words$/m);
+    expect(output).toMatch(/track two-words \(free, slide two\)/);
+    expect(output).toMatch(/track chrome \(free\)/);
+    // The slides are listed once, not again as loose elements of the composition.
+    expect(output).not.toMatch(/^composition$/m);
+    const rows = JSON.parse(inspect(carousel, video.state, { json: true }).output) as {
+      tracks: { id: string; slide?: string }[];
+      slides: { id: string; number: number; start: number; end: number; still: number }[];
+    };
+    expect(rows.slides.map((s) => [s.id, s.number, s.start, s.end, s.still])).toEqual([
+      ["one", 1, 0, 1, 0.5],
+      ["two", 2, 1, 3, 2],
+    ]);
+    expect(rows.tracks.map((t) => [t.id, t.slide])).toEqual([
+      ["chrome", undefined],
+      ["one-words", "one"],
+      ["two-words", "two"],
+    ]);
+  });
+});
