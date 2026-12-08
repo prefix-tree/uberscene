@@ -5,7 +5,7 @@
 //
 // The short is played as rendered (`hundred-videos-short`), so run `pnpm render hundred-videos` first. Export with
 // `pnpm carousels ai-edit`.
-import { Clip, Composition, Layer, Track } from "@uberscene/kit";
+import { Clip, Composition, Layer, Slide, Slides, Track } from "@uberscene/kit";
 
 import { END, PARTS } from "../hundred-videos-framing";
 import {
@@ -17,10 +17,9 @@ import {
   MONO,
   PAGE,
   PAPER,
+  Page,
   SANS,
   SERIF,
-  SLIDE,
-  Slide,
   SOFT,
   TALL,
   tallBox,
@@ -31,7 +30,6 @@ import {
 export { sans, serif } from "./parts";
 
 const POST = "make 100 videos";
-const OF = 5;
 /** The short starts this far into the excerpt: a time in the short is the excerpt's less this. */
 const SHORT_FROM = 0.44;
 const WIDTH = PAGE.width - 2 * MARGIN;
@@ -66,8 +64,6 @@ const HIS_LIST = [
   { n: 6, text: "Figure out a new title" },
 ] as const;
 
-/** Slide N's start, in the composition's seconds. */
-const at = (n: number) => n * SLIDE;
 /** Under a box, where a note starts. */
 const below = (box: { y: number; height: number }, gap = 44) => box.y + box.height + gap;
 
@@ -158,197 +154,192 @@ function Tag({ x, y, lit, children }: { x: number; y: number; lit?: boolean; chi
 export default function Video() {
   return (
     <Composition fps={30} width={PAGE.width} height={PAGE.height} background={{ type: "color", color: INK }}>
-      {/* Under the footage: the dark cards the pictures sit on. */}
-      <Track id="cards" layout="free">
-        <Layer id="advice-card" start={at(0)} duration={SLIDE} ground>
-          <Frame box={QUOTE_FRAME} />
-        </Layer>
-        <Layer id="list-card" start={at(1)} duration={SLIDE} ground>
-          <Frame box={LIST_FRAME} radius={26} />
-        </Layer>
-        <Layer id="repeat-cards" start={at(2)} duration={SLIDE} ground>
-          {THUMBS.map((box) => (
-            <Frame key={box.x} box={box} />
-          ))}
-        </Layer>
-        <Layer id="result-cards" start={at(3)} duration={SLIDE} ground>
-          <Frame box={RESULT_RAW} />
-          <Frame box={RESULT_SHORT} radius={26} />
-        </Layer>
-        <Layer id="start-card" start={at(4)} duration={SLIDE} ground>
-          <Frame box={QUOTE_FRAME} />
-        </Layer>
-      </Track>
-      {/* The footage: a second of it on each slide, the still taken from its middle. */}
-      <Track id="pictures" layout="free">
-        <Clip
-          id="advice-raw"
-          src="asset:hundred-videos"
-          start={at(0)}
-          in={6.6}
-          out={6.6 + SLIDE}
-          volume={0}
-          {...boxClip(QUOTE_FRAME, WIDE)}
-        />
-        <Clip
-          id="list-short"
-          src="asset:hundred-videos-short"
-          start={at(1)}
-          in={21 - SHORT_FROM}
-          out={21 - SHORT_FROM + SLIDE}
-          volume={0}
-          {...boxClip(LIST_FRAME, TALL, 26)}
-        />
-        <Clip
-          id="hook-short"
-          src="asset:hundred-videos-short"
-          start={at(2)}
-          in={THUMB_AT[0] - SHORT_FROM}
-          out={THUMB_AT[0] - SHORT_FROM + SLIDE}
-          volume={0}
-          {...boxClip(THUMBS[0], TALL)}
-        />
-        <Clip
-          id="points-short"
-          src="asset:hundred-videos-short"
-          start={at(2)}
-          in={THUMB_AT[1] - SHORT_FROM}
-          out={THUMB_AT[1] - SHORT_FROM + SLIDE}
-          volume={0}
-          {...boxClip(THUMBS[1], TALL)}
-        />
-        <Clip
-          id="twist-short"
-          src="asset:hundred-videos-short"
-          start={at(2)}
-          in={THUMB_AT[2] - SHORT_FROM}
-          out={THUMB_AT[2] - SHORT_FROM + SLIDE}
-          volume={0}
-          {...boxClip(THUMBS[2], TALL)}
-        />
-        <Clip
-          id="result-raw"
-          src="asset:hundred-videos"
-          start={at(3)}
-          in={9}
-          out={9 + SLIDE}
-          volume={0}
-          {...boxClip(RESULT_RAW, WIDE)}
-        />
-        <Clip
-          id="result-short"
-          src="asset:hundred-videos-short"
-          start={at(3)}
-          in={9 - SHORT_FROM}
-          out={9 - SHORT_FROM + SLIDE}
-          volume={0}
-          {...boxClip(RESULT_SHORT, TALL, 26)}
-        />
-        <Clip
-          id="start-raw"
-          src="asset:hundred-videos"
-          start={at(4)}
-          in={42}
-          out={42 + SLIDE}
-          volume={0}
-          effects={[{ type: "brightness", amount: -0.2 }]}
-          {...boxClip(QUOTE_FRAME, WIDE)}
-        />
-      </Track>
-      {/* Over the footage: each slide's words, and what it points at. */}
-      <Track id="slides" layout="free">
-        <Layer id="advice" start={at(0)} duration={SLIDE}>
-          <Slide
-            n={1}
-            of={OF}
-            post={POST}
-            title="MrBeast's advice: *make 100 videos*."
-            titleY={130}
-            titleSize={84}
-            note="“Just make a hundred videos, improve something each time, and then talk to me on your hundred-first video.”"
-            noteY={below(QUOTE_FRAME, 36)}
-          >
-            <Source y={below(QUOTE_FRAME, 214)} />
-          </Slide>
-        </Layer>
-        <Layer id="list" start={at(1)} duration={SLIDE}>
-          <Slide
-            n={2}
-            of={OF}
-            post={POST}
-            title="His *list*."
-            note="One thing better in every video. The list never ends."
-            noteY={below(LIST_FRAME, 50)}
-          >
-            <List />
-            <Source y={below(LIST_FRAME, 120)} />
-          </Slide>
-        </Layer>
-        <Layer id="repeat" start={at(2)} duration={SLIDE}>
-          <Slide
-            n={3}
-            of={OF}
-            post={POST}
-            title="AI does the *repeat* work."
-            titleSize={80}
-            note="It reframed this clip, found its six beats, cut on words and captioned it. No timeline touched."
-            noteY={below(THUMBS[0], 40)}
-          >
-            <Parts />
-            {THUMBS.map((box, i) => (
-              <Tag key={box.x} x={box.x} y={box.y - 60} lit>
-                {thumbLabel(i)}
-              </Tag>
-            ))}
-          </Slide>
-        </Layer>
-        <Layer id="result" start={at(3)} duration={SLIDE}>
-          <Slide
-            n={4}
-            of={OF}
-            post={POST}
-            title="You spend it on *his list*."
-            titleSize={76}
-            note="Script, voice, thumbnail, title: the parts only you can improve."
-            noteY={below(RESULT_SHORT, 40)}
-          >
-            <Tag x={RESULT_RAW.x} y={RESULT_RAW.y - 64}>
-              Raw
-            </Tag>
-            <Tag x={RESULT_SHORT.x + 20} y={RESULT_SHORT.y + 20} lit>
-              AI edit
-            </Tag>
-            <div
-              style={{
-                position: "absolute",
-                left: RESULT_RAW.x,
-                top: below(RESULT_RAW, 30),
-                width: RESULT_RAW.width,
-                fontFamily: MONO,
-                fontSize: 24,
-                lineHeight: 1.5,
-                color: SOFT,
-              }}
-            >
-              16:9 · 44 s · 2 cameras
-              <br />→ 9:16 · 6 beats · captions
-            </div>
-          </Slide>
-        </Layer>
-        <Layer id="start" start={at(4)} duration={SLIDE}>
-          <Slide
-            n={5}
-            of={OF}
-            post={POST}
-            title="Video *1* of 100."
-            titleY={130}
-            titleSize={110}
-            note="Start today. Follow for the next one."
-            noteY={below(QUOTE_FRAME, 50)}
-            last
-          />
-        </Layer>
-      </Track>
+      {/* A slide is a second of the video. On each: the dark cards its pictures sit on, the footage, then its words. */}
+      <Slides duration={1}>
+        <Slide id="advice">
+          <Track id="advice-ground" layout="free">
+            <Layer id="advice-card" ground>
+              <Frame box={QUOTE_FRAME} />
+            </Layer>
+          </Track>
+          <Track id="advice-footage" layout="free">
+            <Clip id="advice-raw" src="asset:hundred-videos" in={6.6} volume={0} {...boxClip(QUOTE_FRAME, WIDE)} />
+          </Track>
+          <Track id="advice-text" layout="free">
+            <Layer id="advice-page">
+              <Page
+                post={POST}
+                title="MrBeast's advice: *make 100 videos*."
+                titleY={130}
+                titleSize={84}
+                note="“Just make a hundred videos, improve something each time, and then talk to me on your hundred-first video.”"
+                noteY={below(QUOTE_FRAME, 36)}
+              >
+                <Source y={below(QUOTE_FRAME, 214)} />
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="list">
+          <Track id="list-ground" layout="free">
+            <Layer id="list-card" ground>
+              <Frame box={LIST_FRAME} radius={26} />
+            </Layer>
+          </Track>
+          <Track id="list-footage" layout="free">
+            <Clip
+              id="list-short"
+              src="asset:hundred-videos-short"
+              in={21 - SHORT_FROM}
+              volume={0}
+              {...boxClip(LIST_FRAME, TALL, 26)}
+            />
+          </Track>
+          <Track id="list-text" layout="free">
+            <Layer id="list-page">
+              <Page
+                post={POST}
+                title="His *list*."
+                note="One thing better in every video. The list never ends."
+                noteY={below(LIST_FRAME, 50)}
+              >
+                <List />
+                <Source y={below(LIST_FRAME, 120)} />
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="repeat">
+          <Track id="repeat-ground" layout="free">
+            <Layer id="repeat-cards" ground>
+              {THUMBS.map((box) => (
+                <Frame key={box.x} box={box} />
+              ))}
+            </Layer>
+          </Track>
+          <Track id="repeat-footage" layout="free">
+            <Clip
+              id="hook-short"
+              src="asset:hundred-videos-short"
+              in={THUMB_AT[0] - SHORT_FROM}
+              volume={0}
+              {...boxClip(THUMBS[0], TALL)}
+            />
+            <Clip
+              id="points-short"
+              src="asset:hundred-videos-short"
+              in={THUMB_AT[1] - SHORT_FROM}
+              volume={0}
+              {...boxClip(THUMBS[1], TALL)}
+            />
+            <Clip
+              id="twist-short"
+              src="asset:hundred-videos-short"
+              in={THUMB_AT[2] - SHORT_FROM}
+              volume={0}
+              {...boxClip(THUMBS[2], TALL)}
+            />
+          </Track>
+          <Track id="repeat-text" layout="free">
+            <Layer id="repeat-page">
+              <Page
+                post={POST}
+                title="AI does the *repeat* work."
+                titleSize={80}
+                note="It reframed this clip, found its six beats, cut on words and captioned it. No timeline touched."
+                noteY={below(THUMBS[0], 40)}
+              >
+                <Parts />
+                {THUMBS.map((box, i) => (
+                  <Tag key={box.x} x={box.x} y={box.y - 60} lit>
+                    {thumbLabel(i)}
+                  </Tag>
+                ))}
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="result">
+          <Track id="result-ground" layout="free">
+            <Layer id="result-cards" ground>
+              <Frame box={RESULT_RAW} />
+              <Frame box={RESULT_SHORT} radius={26} />
+            </Layer>
+          </Track>
+          <Track id="result-footage" layout="free">
+            <Clip id="result-raw" src="asset:hundred-videos" in={9} volume={0} {...boxClip(RESULT_RAW, WIDE)} />
+            <Clip
+              id="result-short"
+              src="asset:hundred-videos-short"
+              in={9 - SHORT_FROM}
+              volume={0}
+              {...boxClip(RESULT_SHORT, TALL, 26)}
+            />
+          </Track>
+          <Track id="result-text" layout="free">
+            <Layer id="result-page">
+              <Page
+                post={POST}
+                title="You spend it on *his list*."
+                titleSize={76}
+                note="Script, voice, thumbnail, title: the parts only you can improve."
+                noteY={below(RESULT_SHORT, 40)}
+              >
+                <Tag x={RESULT_RAW.x} y={RESULT_RAW.y - 64}>
+                  Raw
+                </Tag>
+                <Tag x={RESULT_SHORT.x + 20} y={RESULT_SHORT.y + 20} lit>
+                  AI edit
+                </Tag>
+                <div
+                  style={{
+                    position: "absolute",
+                    left: RESULT_RAW.x,
+                    top: below(RESULT_RAW, 30),
+                    width: RESULT_RAW.width,
+                    fontFamily: MONO,
+                    fontSize: 24,
+                    lineHeight: 1.5,
+                    color: SOFT,
+                  }}
+                >
+                  16:9 · 44 s · 2 cameras
+                  <br />→ 9:16 · 6 beats · captions
+                </div>
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="start">
+          <Track id="start-ground" layout="free">
+            <Layer id="start-card" ground>
+              <Frame box={QUOTE_FRAME} />
+            </Layer>
+          </Track>
+          <Track id="start-footage" layout="free">
+            <Clip
+              id="start-raw"
+              src="asset:hundred-videos"
+              in={42}
+              volume={0}
+              effects={[{ type: "brightness", amount: -0.2 }]}
+              {...boxClip(QUOTE_FRAME, WIDE)}
+            />
+          </Track>
+          <Track id="start-text" layout="free">
+            <Layer id="start-page">
+              <Page
+                post={POST}
+                title="Video *1* of 100."
+                titleY={130}
+                titleSize={110}
+                note="Start today. Follow for the next one."
+                noteY={below(QUOTE_FRAME, 50)}
+              />
+            </Layer>
+          </Track>
+        </Slide>
+      </Slides>
     </Composition>
   );
 }

@@ -3,7 +3,7 @@
 // The code on the slides is quoted from `../clip-band.tsx` as it is, and the phones are drawn from its own pieces.
 //
 // Export with `pnpm carousels code-edit`.
-import { Clip, Composition, Layer, Track } from "@uberscene/kit";
+import { Clip, Composition, Layer, Slide, Slides, Track } from "@uberscene/kit";
 
 import { BAND, GRADE, Headline, Words } from "../clip-band";
 import {
@@ -18,10 +18,9 @@ import {
   MONO,
   PAGE,
   PAPER,
+  Page,
   Phone,
   SANS,
-  SLIDE,
-  Slide,
   SOFT,
   type View,
   viewBox,
@@ -32,7 +31,6 @@ import {
 export { sans, serif } from "./parts";
 
 const POST = "code is the new edit";
-const OF = 5;
 const WIDTH = PAGE.width - 2 * MARGIN;
 
 /** The clip band's frame, and where its band sits in it. */
@@ -60,7 +58,6 @@ const RESULT_VIEW: View = { x: (PAGE.width - 700) / 2, y: 640, width: 700, from:
 const BEAST_AT = 7.0;
 const LEX_AT = 13.1;
 
-const at = (n: number) => n * SLIDE;
 const below = (box: Box, gap = 44) => box.y + box.height + gap;
 
 /** A small label over a part of a slide. */
@@ -210,229 +207,234 @@ function Bubble() {
 export default function Video() {
   return (
     <Composition fps={30} width={PAGE.width} height={PAGE.height} background={{ type: "color", color: INK }}>
-      {/* Under the footage: the dark cards and screens the pictures sit on. */}
-      <Track id="cards" layout="free">
-        <Layer id="grade-cards" start={at(2)} duration={SLIDE} ground>
-          <Frame box={AS_SHOT} />
-          <Frame box={GRADED} />
-        </Layer>
-        <Layer id="data-screens" start={at(3)} duration={SLIDE} ground>
-          <Frame box={viewBox(BEAST_VIEW)} />
-          <Frame box={viewBox(LEX_VIEW)} />
-        </Layer>
-        <Layer id="result-screen" start={at(4)} duration={SLIDE} ground>
-          <Frame box={viewBox(RESULT_VIEW)} />
-        </Layer>
-      </Track>
-      {/* The footage: a second of it on each slide, the still taken from its middle. */}
-      <Track id="pictures" layout="free">
-        <Clip
-          id="as-shot"
-          src="asset:hundred-videos"
-          start={at(2)}
-          in={18.5}
-          out={18.5 + SLIDE}
-          volume={0}
-          {...boxClip(AS_SHOT, WIDE)}
-        />
-        <Clip
-          id="graded"
-          src="asset:hundred-videos"
-          start={at(2)}
-          in={18.5}
-          out={18.5 + SLIDE}
-          volume={0}
-          effects={GRADE}
-          {...boxClip(GRADED, WIDE)}
-        />
-        <Clip
-          id="beast-band"
-          src="asset:hundred-videos"
-          start={at(3)}
-          in={BEAST_AT}
-          out={BEAST_AT + SLIDE}
-          volume={0}
-          effects={GRADE}
-          {...boxClip(inView(BEAST_VIEW, BAND_BOX), WIDE, 0)}
-        />
-        <Clip
-          id="lex-band"
-          src="asset:hundred-videos"
-          start={at(3)}
-          in={LEX_AT}
-          out={LEX_AT + SLIDE}
-          volume={0}
-          effects={GRADE}
-          {...boxClip(inView(LEX_VIEW, BAND_BOX), WIDE, 0)}
-        />
-        <Clip
-          id="result-band"
-          src="asset:hundred-videos"
-          start={at(4)}
-          in={BEAST_AT}
-          out={BEAST_AT + SLIDE}
-          volume={0}
-          effects={GRADE}
-          {...boxClip(inView(RESULT_VIEW, BAND_BOX), WIDE, 0)}
-        />
-      </Track>
-      {/* Over the footage: each slide's words, its code, and the phones' words. */}
-      <Track id="slides" layout="free">
-        <Layer id="hook" start={at(0)} duration={SLIDE}>
-          <Slide
-            n={1}
-            of={OF}
-            post={POST}
-            title="In code, *improving* is one line."
-            titleY={130}
-            titleSize={84}
-            note="MrBeast: “improve something each time.” Here's what that looks like when the video is a file →"
-            noteY={below(SHOW_CODE)}
-          >
-            <CodeCard
-              box={SHOW_CODE}
-              file="clip-band.tsx"
-              size={28}
-              lit={[4, 5]}
-              lines={[
-                "export const SHOW = {",
-                '  src: "asset:hundred-videos",',
-                "  from: 1,",
-                "  to: 97,",
-                '  headline: "MrBeast on",',
-                '  highlight: "Making 100 Videos",',
-                "  phrases: [",
-                '    { text: "like us", from: 5, to: 6, big: true },',
-              ]}
+      {/* A slide is a second of the video. On each: the dark cards its pictures sit on, the footage, then its words. */}
+      <Slides duration={1}>
+        <Slide id="hook">
+          <Track id="hook-text" layout="free">
+            <Layer id="hook-page">
+              <Page
+                post={POST}
+                title="In code, *improving* is one line."
+                titleY={130}
+                titleSize={84}
+                note="MrBeast: “improve something each time.” Here's what that looks like when the video is a file →"
+                noteY={below(SHOW_CODE)}
+              >
+                <CodeCard
+                  box={SHOW_CODE}
+                  file="clip-band.tsx"
+                  size={28}
+                  lit={[4, 5]}
+                  lines={[
+                    "export const SHOW = {",
+                    '  src: "asset:hundred-videos",',
+                    "  from: 1,",
+                    "  to: 97,",
+                    '  headline: "MrBeast on",',
+                    '  highlight: "Making 100 Videos",',
+                    "  phrases: [",
+                    '    { text: "like us", from: 5, to: 6, big: true },',
+                  ]}
+                />
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="words">
+          <Track id="words-text" layout="free">
+            <Layer id="words-page">
+              <Page
+                post={POST}
+                title="Cuts land on *words*, not timecodes."
+                titleY={130}
+                titleSize={80}
+                note="Trim the talk, and the cut moves with the words."
+                noteY={below(CLIP_CODE, 36)}
+              >
+                <Label x={TIMELINE.x} y={TIMELINE.y - 58}>
+                  Then: drag to 00:00:12:14
+                </Label>
+                <Timeline />
+                <Label x={CLIP_CODE.x} y={CLIP_CODE.y - 58} lit>
+                  Now: cut on the words
+                </Label>
+                <CodeCard
+                  box={CLIP_CODE}
+                  file="clip-band.tsx"
+                  size={28}
+                  lit={[2, 3]}
+                  lines={[
+                    "<Clip",
+                    "  src={SHOW.src}",
+                    "  in={`word:${SHOW.from}`}",
+                    "  out={`word:${SHOW.to}.end`}",
+                    "/>",
+                  ]}
+                />
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="grade">
+          <Track id="grade-ground" layout="free">
+            <Layer id="grade-cards" ground>
+              <Frame box={AS_SHOT} />
+              <Frame box={GRADED} />
+            </Layer>
+          </Track>
+          <Track id="grade-footage" layout="free">
+            <Clip id="as-shot" src="asset:hundred-videos" in={18.5} volume={0} {...boxClip(AS_SHOT, WIDE)} />
+            <Clip
+              id="graded"
+              src="asset:hundred-videos"
+              in={18.5}
+              volume={0}
+              effects={GRADE}
+              {...boxClip(GRADED, WIDE)}
             />
-          </Slide>
-        </Layer>
-        <Layer id="words" start={at(1)} duration={SLIDE}>
-          <Slide
-            n={2}
-            of={OF}
-            post={POST}
-            title="Cuts land on *words*, not timecodes."
-            titleY={130}
-            titleSize={80}
-            note="Trim the talk, and the cut moves with the words."
-            noteY={below(CLIP_CODE, 36)}
-          >
-            <Label x={TIMELINE.x} y={TIMELINE.y - 58}>
-              Then: drag to 00:00:12:14
-            </Label>
-            <Timeline />
-            <Label x={CLIP_CODE.x} y={CLIP_CODE.y - 58} lit>
-              Now: cut on the words
-            </Label>
-            <CodeCard
-              box={CLIP_CODE}
-              file="clip-band.tsx"
-              size={28}
-              lit={[2, 3]}
-              lines={["<Clip", "  src={SHOW.src}", "  in={`word:${SHOW.from}`}", "  out={`word:${SHOW.to}.end`}", "/>"]}
+          </Track>
+          <Track id="grade-text" layout="free">
+            <Layer id="grade-page">
+              <Page
+                post={POST}
+                title="Change a line, *re‑render*."
+                titleY={130}
+                titleSize={80}
+                note="The look is four numbers. Change one, and every clip that uses it follows."
+                noteY={below(AS_SHOT, 40)}
+              >
+                <CodeCard
+                  box={GRADE_CODE}
+                  file="clip-band.tsx"
+                  size={28}
+                  lit={[1, 2, 3, 4]}
+                  lines={[
+                    "export const GRADE = [",
+                    '  { type: "brightness", amount: -0.18 },',
+                    '  { type: "contrast", amount: 0.12 },',
+                    '  { type: "saturation", amount: -0.25 },',
+                    '  { type: "vignette", amount: 0.5 },',
+                    "] as const;",
+                  ]}
+                />
+                <Label x={AS_SHOT.x} y={AS_SHOT.y - 58}>
+                  As shot
+                </Label>
+                <Label x={GRADED.x} y={GRADED.y - 58} lit>
+                  Graded
+                </Label>
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="data">
+          <Track id="data-ground" layout="free">
+            <Layer id="data-screens" ground>
+              <Frame box={viewBox(BEAST_VIEW)} />
+              <Frame box={viewBox(LEX_VIEW)} />
+            </Layer>
+          </Track>
+          <Track id="data-footage" layout="free">
+            <Clip
+              id="beast-band"
+              src="asset:hundred-videos"
+              in={BEAST_AT}
+              volume={0}
+              effects={GRADE}
+              {...boxClip(inView(BEAST_VIEW, BAND_BOX), WIDE, 0)}
             />
-          </Slide>
-        </Layer>
-        <Layer id="grade" start={at(2)} duration={SLIDE}>
-          <Slide
-            n={3}
-            of={OF}
-            post={POST}
-            title="Change a line, *re‑render*."
-            titleY={130}
-            titleSize={80}
-            note="The look is four numbers. Change one, and every clip that uses it follows."
-            noteY={below(AS_SHOT, 40)}
-          >
-            <CodeCard
-              box={GRADE_CODE}
-              file="clip-band.tsx"
-              size={28}
-              lit={[1, 2, 3, 4]}
-              lines={[
-                "export const GRADE = [",
-                '  { type: "brightness", amount: -0.18 },',
-                '  { type: "contrast", amount: 0.12 },',
-                '  { type: "saturation", amount: -0.25 },',
-                '  { type: "vignette", amount: 0.5 },',
-                "] as const;",
-              ]}
+            <Clip
+              id="lex-band"
+              src="asset:hundred-videos"
+              in={LEX_AT}
+              volume={0}
+              effects={GRADE}
+              {...boxClip(inView(LEX_VIEW, BAND_BOX), WIDE, 0)}
             />
-            <Label x={AS_SHOT.x} y={AS_SHOT.y - 58}>
-              As shot
-            </Label>
-            <Label x={GRADED.x} y={GRADED.y - 58} lit>
-              Graded
-            </Label>
-          </Slide>
-        </Layer>
-        <Layer id="data" start={at(3)} duration={SLIDE}>
-          <Phone view={BEAST_VIEW}>
-            <Headline headline="MrBeast on" highlight="Making 100 Videos" />
-            <Words text="a hundred videos" big />
-          </Phone>
-          <Phone view={LEX_VIEW}>
-            <Headline headline="Lex Fridman on" highlight="The Tricky Part" />
-            <Words text="is the tricky one" big={false} />
-          </Phone>
-          <Slide
-            n={4}
-            of={OF}
-            post={POST}
-            title="Swap the data, get a *new video*."
-            titleY={130}
-            titleSize={80}
-            note="One file, any show."
-            noteY={below(viewBox(BEAST_VIEW), 36)}
-          >
-            <CodeCard
-              box={DATA_CODE}
-              file="clip-band.tsx"
-              size={28}
-              lit={[3, 4]}
-              lines={[
-                '  headline: "MrBeast on",',
-                '  highlight: "Making 100 Videos",',
-                "  // another show, the same file:",
-                '  headline: "Lex Fridman on",',
-                '  highlight: "The Tricky Part",',
-              ]}
+          </Track>
+          <Track id="data-text" layout="free">
+            <Layer id="data-page">
+              <Phone view={BEAST_VIEW}>
+                <Headline headline="MrBeast on" highlight="Making 100 Videos" />
+                <Words text="a hundred videos" big />
+              </Phone>
+              <Phone view={LEX_VIEW}>
+                <Headline headline="Lex Fridman on" highlight="The Tricky Part" />
+                <Words text="is the tricky one" big={false} />
+              </Phone>
+              <Page
+                post={POST}
+                title="Swap the data, get a *new video*."
+                titleY={130}
+                titleSize={80}
+                note="One file, any show."
+                noteY={below(viewBox(BEAST_VIEW), 36)}
+              >
+                <CodeCard
+                  box={DATA_CODE}
+                  file="clip-band.tsx"
+                  size={28}
+                  lit={[3, 4]}
+                  lines={[
+                    '  headline: "MrBeast on",',
+                    '  highlight: "Making 100 Videos",',
+                    "  // another show, the same file:",
+                    '  headline: "Lex Fridman on",',
+                    '  highlight: "The Tricky Part",',
+                  ]}
+                />
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="agent">
+          <Track id="agent-ground" layout="free">
+            <Layer id="result-screen" ground>
+              <Frame box={viewBox(RESULT_VIEW)} />
+            </Layer>
+          </Track>
+          <Track id="agent-footage" layout="free">
+            <Clip
+              id="result-band"
+              src="asset:hundred-videos"
+              in={BEAST_AT}
+              volume={0}
+              effects={GRADE}
+              {...boxClip(inView(RESULT_VIEW, BAND_BOX), WIDE, 0)}
             />
-          </Slide>
-        </Layer>
-        <Layer id="agent" start={at(4)} duration={SLIDE}>
-          <Phone view={RESULT_VIEW}>
-            <Headline headline="MrBeast on" highlight="Making 100 Videos" />
-            <Words text="a hundred videos" big />
-          </Phone>
-          <Slide
-            n={5}
-            of={OF}
-            post={POST}
-            title="You say it. *The agent writes it.*"
-            titleY={130}
-            titleSize={80}
-            note="Open source: *uberscene*. Follow for more."
-            noteY={below(viewBox(RESULT_VIEW), 36)}
-            last
-          >
-            <Bubble />
-            <div
-              style={{
-                position: "absolute",
-                left: MARGIN,
-                top: 560,
-                fontFamily: MONO,
-                fontSize: 26,
-                color: ACCENT,
-              }}
-            >
-              → clip-band.tsx · 28 phrases timed to words
-            </div>
-          </Slide>
-        </Layer>
-      </Track>
+          </Track>
+          <Track id="agent-text" layout="free">
+            <Layer id="agent-page">
+              <Phone view={RESULT_VIEW}>
+                <Headline headline="MrBeast on" highlight="Making 100 Videos" />
+                <Words text="a hundred videos" big />
+              </Phone>
+              <Page
+                post={POST}
+                title="You say it. *The agent writes it.*"
+                titleY={130}
+                titleSize={80}
+                note="Open source: *uberscene*. Follow for more."
+                noteY={below(viewBox(RESULT_VIEW), 36)}
+              >
+                <Bubble />
+                <div
+                  style={{
+                    position: "absolute",
+                    left: MARGIN,
+                    top: 560,
+                    fontFamily: MONO,
+                    fontSize: 26,
+                    color: ACCENT,
+                  }}
+                >
+                  → clip-band.tsx · 28 phrases timed to words
+                </div>
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+      </Slides>
     </Composition>
   );
 }
