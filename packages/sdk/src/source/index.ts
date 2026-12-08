@@ -1,7 +1,15 @@
 import traverseModule from "@babel/traverse";
 import * as t from "@babel/types";
 
-import { COMPONENT_NAMES, ELEMENTS, ENGINE_LAYERS, type Kind, MAIN_TRACK_ID, onMainTrack } from "@uberscene/kit/schema";
+import {
+  COMPONENT_NAMES,
+  defaultIdOf,
+  ELEMENTS,
+  ENGINE_LAYERS,
+  type Kind,
+  MAIN_TRACK_ID,
+  onMainTrack,
+} from "@uberscene/kit/schema";
 
 import type { Json } from "../patches/types";
 import { INTERIOR_PREFIX } from "../resolve/tree";
@@ -263,7 +271,7 @@ export function buildSourceIndex(text: string): SourceIndex {
       if (name === null) return;
       if (/^[a-z]/.test(name)) {
         const host = nearestElement(path);
-        if (host === "Track" || host === "Composition" || host === "Camera")
+        if (host === "Track" || host === "Composition" || host === "Camera" || host === "Slides" || host === "Slide")
           strays.push({ name, range: rangeOf(path.node), parent: host });
         return;
       }
@@ -282,7 +290,15 @@ export function buildSourceIndex(text: string): SourceIndex {
       const { props, locked, bound } = attributesOf(opening, inSchemaFn);
       const idSite = props.get("id");
       // The composition is indexed as "composition" whatever id it is written with, as collect names it.
-      const id = kind === "composition" ? "composition" : typeof idSite?.literal === "string" ? idSite.literal : null;
+      // A kind a composition has one of (the slides) is indexed by its own id when the file writes none.
+      const id =
+        kind === "composition"
+          ? "composition"
+          : typeof idSite?.literal === "string"
+            ? idSite.literal
+            : idSite
+              ? null
+              : (defaultIdOf(kind) ?? null);
       if (id === null) {
         if (idSite?.isExpression && idSite.valueRange)
           dynamic.push({
@@ -583,7 +599,9 @@ function enclosingElementId(path: { parentPath: unknown }): string | null {
           return id.ok && typeof id.value === "string" ? id.value : null;
         }
       }
-      return null;
+      // A kind with an id of its own when the file writes none (the slides) is filed under that.
+      const kind = KIND_BY_NAME.get(jsxName(p.node.openingElement.name) ?? "");
+      return (kind && defaultIdOf(kind)) ?? null;
     }
     p = p.parentPath as typeof p;
   }

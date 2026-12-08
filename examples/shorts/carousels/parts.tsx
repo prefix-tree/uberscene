@@ -1,11 +1,12 @@
 // What the carousels share: the 4:5 page, its type, and the pieces a slide is built from. A carousel is one
-// composition in which slide N fills the second from N to N + 1; `export.ts` takes a still in the middle of each.
+// composition whose `<Slides>` holds a `<Slide>` a page, each a second of the video; `export.ts` takes a still in the
+// middle of each.
 //
 // Pictures are clips (so the frames are the footage, and move when an edit moves), placed with `boxClip`. Everything
-// else is drawn here: the page's chrome and words in `Slide`, the parts of the picture it points at in `Callout`.
+// else is drawn here: the page's chrome and words in `Page`, the parts of the picture it points at in `Callout`.
 import type { CSSProperties, ReactNode } from "react";
 
-import { fontFamily, googleFont } from "@uberscene/kit";
+import { fontFamily, googleFont, useSlide } from "@uberscene/kit";
 
 export const PAGE = { width: 1080, height: 1350 };
 /** The margin nothing but a picture crosses. */
@@ -20,9 +21,6 @@ export const sans = googleFont("Outfit", { weights: [300, 400, 600, 800] });
 export const SERIF = fontFamily(serif, "serif");
 export const SANS = fontFamily(sans, "sans-serif");
 export const MONO = `"JetBrains Mono", ui-monospace, monospace`;
-
-/** How long a slide is, in seconds of the composition. */
-export const SLIDE = 1;
 
 /** A box on the page: where it is and how big. */
 export interface Box {
@@ -61,11 +59,10 @@ const abs = (box: Partial<Box>): CSSProperties => ({
 /**
  * A slide's words and chrome: its number and the post's name along the top, the headline (`title`, big serif
  * capitals; a word in `*stars*` is lit in the accent), a line of plain words under it (`note`), and "swipe" at the
- * foot of every slide but the last. `children` are drawn over the page, at page coordinates.
+ * foot of every slide but the last. `children` are drawn over the page, at page coordinates. The number and the
+ * count are the slide's own, read from the `<Slide>` the page's layer is in.
  */
-export function Slide({
-  n,
-  of,
+export function Page({
   post,
   title,
   titleY = 150,
@@ -74,11 +71,8 @@ export function Slide({
   note,
   noteY,
   noteWidth = PAGE.width - 2 * MARGIN,
-  last = false,
   children,
 }: {
-  n: number;
-  of: number;
   post: string;
   title?: string;
   titleY?: number;
@@ -87,9 +81,12 @@ export function Slide({
   note?: string;
   noteY?: number;
   noteWidth?: number;
-  last?: boolean;
   children?: ReactNode;
 }) {
+  const slide = useSlide();
+  const n = slide?.number ?? 1;
+  const of = slide?.count ?? 1;
+  const last = n === of;
   const chrome: CSSProperties = {
     position: "absolute",
     top: 56,

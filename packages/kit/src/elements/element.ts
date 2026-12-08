@@ -52,6 +52,10 @@ export interface KitElement<K extends Kind, P extends DrawPlane = DrawPlane> {
    */
   readonly sampleTrack?: "free" | "sequence" | "composition";
   /**
+   * The id it has when the file writes none, for a kind a composition holds one of: a `<Slides>` is `slides`.
+   */
+  readonly defaultId?: string;
+  /**
    * Its children in the file are free code, kept whole as its interior for the player to draw, and never read as
    * elements: a layer.
    */

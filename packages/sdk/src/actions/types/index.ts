@@ -63,11 +63,13 @@ export interface TrackActions {
     role?: TrackRole;
     name?: string;
     camera?: boolean;
+    /** The slide to add it to: `position` then counts that slide's tracks, and left out puts it over them. */
+    slide?: Id;
   };
   /** Deletes a track and everything on it. */
   "track/remove": { trackId: Id };
-  /** The undo of track/remove: puts the track back where it was, with its contents. */
-  "track/restore": { trackId: Id; node: NodeSpec; position: number; camera?: boolean };
+  /** The undo of track/remove: puts the track back where it was, with its contents; into its `slide`, when it had one. */
+  "track/restore": { trackId: Id; node: NodeSpec; position: number; camera?: boolean; slide?: Id };
   /**
    * Copies a track and its contents to `position` (below the source by default), named "<name> Copy"; `idMap` names the
    * copies, other ids get a `_<trackId>` suffix, and anchors inside the track follow the copies.
@@ -435,6 +437,30 @@ export interface CameraActions {
   "camera/bakePush": { cameraId: Id };
 }
 
+export interface SlideActions {
+  /**
+   * Adds an empty slide to the composition's `<Slides>`, at `position` among the slides counted from 0 (left out:
+   * after the last). The slides after it start later, and their numbers go up by one. `duration` is its own length in
+   * seconds; left out, it is as long as its `<Slides>` says. A composition with no `<Slides>` gets one, written after
+   * everything else in it. `node` is a whole slide with what it holds, and `slides` the `<Slides>` to make for it and
+   * the child of the composition it goes after: both as the undo of slide/remove gives them.
+   */
+  "slide/add": {
+    slideId: Id;
+    position?: number;
+    duration?: number;
+    node?: NodeSpec;
+    slides?: { node: NodeSpec; after: Id | null };
+  };
+  /**
+   * Deletes a slide and everything on it. The slides after it start earlier, and their numbers go down by one. The
+   * `<Slides>` goes with its last slide.
+   */
+  "slide/remove": { slideId: Id };
+  /** Moves a slide to `position` among the slides, counted from 0, with everything on it. */
+  "slide/reorder": { slideId: Id; position: number };
+}
+
 export interface MarkerActions {
   /** Adds a timeline marker at `start` seconds, with an optional label and colour. */
   "marker/add": { markerId: Id; start: number; label?: string; color?: string };
@@ -511,6 +537,7 @@ export type ActionMap = CompositionActions &
   OverlayActions &
   CaptionActions &
   CameraActions &
+  SlideActions &
   MarkerActions &
   MaskActions &
   MulticamActions &
@@ -569,6 +596,7 @@ export const TARGET_PARAM_KEYS = [
   "captionsId",
   "cutId",
   "markerId",
+  "slideId",
 ] as const;
 
 export function targetIdOf(action: ActionInput): string | null {

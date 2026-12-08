@@ -10,6 +10,7 @@ import {
   siblingBefore,
   uniqueId,
   validateTarget,
+  writtenStart,
 } from "../../actions/handler-kit";
 import type { Handlers } from "../../actions/registry";
 import { type ActionInput, invalid, type NodeSpec, nodeSpecOf, ok } from "../../actions/types";
@@ -55,7 +56,8 @@ function extractionPlan(state: ResolvedState, id: string): { tracks: NodeSpec[];
       if (!p || !rn || p.kind === "gap") continue;
       const startAt = item.range.start.plus(p.range.start);
       if (startAt.isAtOrAfter(item.range.end.minus(EPS))) continue;
-      const start = S(startAt);
+      // The new tracks stand beside the scene's, so in its slide when it is in one.
+      const start = writtenStart(state, item, startAt);
       const room = item.range.end.minus(startAt);
       const limit = S(room);
       const spec = prefixed(nodeSpecOf(rn));

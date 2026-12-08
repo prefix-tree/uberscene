@@ -41,6 +41,14 @@ import { completed, sdkElement } from "../elements";
 import { placeScene, type SceneUse, sceneAssetId, withSceneAssets } from "../elements/clip/scene";
 import type { MadeComposition } from "../elements/element";
 import { hasProp, type TypedPlacement } from "../elements/placement";
+import {
+  eachSlideTrack,
+  layOutSlides,
+  type ResolvedSlide,
+  readSlides,
+  slidesInCamera,
+  slidesStructure,
+} from "../elements/slides/layout";
 import { resolveTimeRef } from "../manifest/timeref";
 import { type AssetEntry, type AssetManifest, lookupAsset } from "../manifest/types";
 import type { PatchLog } from "../patches/types";
@@ -64,6 +72,7 @@ import type { CollectedNode, CollectedTree } from "./tree";
  * `p.parsed` and `p.kind`.
  */
 export type Placement = TypedPlacement;
+export type { ResolvedSlide };
 
 /** The part of an asset a clip or audio plays. `in` and `out` are seconds of the source, `range` the same in ticks. */
 export interface PlacementSource {
@@ -108,6 +117,11 @@ export interface ResolvedTrack {
    * `depthFactor(depth)`. Absent at 0, where the track moves exactly with the camera.
    */
   readonly depth?: number;
+  /**
+   * The `<Slide>` the track is written inside: its elements are timed to that slide, and their placements hold the
+   * video's times, as any track's. Absent for a track outside the slides.
+   */
+  readonly slide?: string;
   /** The main track of a file that writes its clips straight in the composition: no `<Track>` stands for it. */
   readonly implicit?: true;
   readonly items: readonly string[];
@@ -141,6 +155,8 @@ export interface ResolvedState {
   readonly shaders: readonly ShaderDefinition[];
   /** The 3D scenes clips play, by the asset id of their frames (a placement's `source.asset`). Absent when none. */
   readonly scenes?: ReadonlyMap<string, SceneUse>;
+  /** The slides of the file's `<Slides>`, in order, each with its number and when it shows. Absent when it has none. */
+  readonly slides?: readonly ResolvedSlide[];
   /** Every reference between elements: what names what, and the order to work them out in. */
   readonly refs: RefGraph;
 }
@@ -164,6 +180,8 @@ export interface Pending {
     | { kind: "match"; id: string }
     | { kind: "until"; id: string; at?: string }
     | { kind: "fill" }
+    /** To the end of its slide, once its start is known: an anchored element of a slide's track with no length written. */
+    | { kind: "span"; end: Time; most: Time | undefined }
     | undefined;
   start: Time | undefined;
   /** `at` is a word, shot or silence of the anchor's source: the start is where the anchor plays it, plus `offset`. */
@@ -289,6 +307,12 @@ interface SettledTrack {
   readonly markersKey: string;
   readonly composition: Record<string, unknown>;
   readonly shaders: readonly ShaderDefinition[] | undefined;
+  /**
+   * The slide the track was placed in, as the ticks it starts and ends at: a slide's track is placed from its slide's
+   * start and its elements are cut to its end, so it holds only while the slide is where it was. -1 outside the slides.
+   */
+  readonly from: number;
+  readonly to: number;
   readonly pendings: readonly Pending[];
   /** Where the last of them that shows or sounds ends: what the track adds to the video's length. */
   readonly end: Time;
@@ -469,12 +493,21 @@ function withMadeAssets(manifest: AssetManifest, tree: CollectedTree, compositio
  */
 const SAID_WITH_THEIR_WORK: ReadonlySet<string> = new Set(["duck", "push", "link"]);
 
-/** Each track of the composition, those in its camera among them, in the file's order. */
+/** Each track of the composition, those in its camera and in its slides among them, in the file's order. */
 function eachTrack(root: CollectedNode, visit: (track: CollectedNode) => void): void {
   for (const child of root.children) {
     if (child.kind === "track") visit(child);
-    else if (child.kind === "camera") for (const inner of child.children) if (inner.kind === "track") visit(inner);
+    else if (child.kind === "camera") {
+      for (const inner of child.children) if (inner.kind === "track") visit(inner);
+    } else eachSlideTrack(child, visit);
   }
+}
+
+/** The slide a track is placed in, for the placing of its elements: when it shows, and the files they may play. */
+interface SlideSpan {
+  readonly id: string;
+  readonly range: TimeRange;
+  readonly manifest: AssetManifest;
 }
 
 /** Whether a kind's elements are made by the resolver, or are those: a multicam and its clips, captions and a cue. */
@@ -815,6 +848,19 @@ function compute(
 
   const markersKey = markersSignature(markers);
   const shaders = original.shaders;
+  // The slides, each from the end of the one before, and the slide each of their tracks is placed in.
+  const laid = layOutSlides(root, (node) => parseProps(node, [], theme));
+  const slides = laid.slides;
+  const slidesEnd = laid.end;
+  /** The slide each track of a slide is placed in, by the track's node. */
+  const spanOf = new Map<CollectedNode, SlideSpan>();
+  /** The same, by the track's id: for an element that came to its place by waiting on another. */
+  const spanOfTrack = new Map<string, SlideSpan>();
+  for (const [track, slide] of laid.ofTrack) {
+    const span: SlideSpan = { id: slide.id, range: slide.range, manifest };
+    spanOf.set(track, span);
+    spanOfTrack.set(track.id, span);
+  }
   // Two tracks with one id are placed as one, twice: nothing of theirs is kept.
   const settling = !plain && !cachesOff() && (walked !== null || uniqueTracks(root));
   /** Each track's node, in the order of `tracks`. */
@@ -845,12 +891,15 @@ function compute(
       far = Math.max(far, (p.start as Time).ticks + (p.duration as Time).ticks, (stood[i] as TrackCursor).cursor.ticks);
       if (p.settled?.reads) (readers ??= []).push(i);
     }
+    const span = spanOf.get(node);
     const settled: SettledTrack = {
       theme,
       manifest,
       markersKey,
       composition: compParsed,
       shaders,
+      from: span ? span.range.start.ticks : -1,
+      to: span ? span.range.end.ticks : -1,
       pendings,
       end,
       layout,
@@ -884,8 +933,11 @@ function compute(
     const last = lasts?.get(node.id);
     const kids = node.children;
     const n = kids.length;
+    const span = spanOf.get(node);
     if (
       !last ||
+      last.from !== (span ? span.range.start.ticks : -1) ||
+      last.to !== (span ? span.range.end.ticks : -1) ||
       last.theme !== theme ||
       last.manifest !== manifest ||
       last.markersKey !== markersKey ||
@@ -912,7 +964,7 @@ function compute(
       while (from > 0 && (last.stood[from - 1] as TrackCursor).open) from--;
       const scratch = new Map<string, Pending>();
       const mark = entered;
-      const placer = new TrackPlacer(track, scratch, theme, errors);
+      const placer = new TrackPlacer(track, scratch, theme, errors, span);
       if (from > 0) placer.resume(last.stood[from - 1] as TrackCursor);
       const fresh: Pending[] = [];
       const freshStood: TrackCursor[] = [];
@@ -1017,7 +1069,8 @@ function compute(
    */
   const refresh = (node: CollectedNode, taking: { pendings: Pending[]; stood: readonly TrackCursor[] }, i: number) => {
     const track = trackOf.get(node);
-    const before = i > 0 ? (taking.stood[i - 1] as TrackCursor) : STARTING;
+    const span = spanOf.get(node);
+    const before = i > 0 ? (taking.stood[i - 1] as TrackCursor) : startingAt(span);
     if (!track || before.open || !standsAs(taking.stood[i] as TrackCursor, before)) return false;
     const kid = node.children[i] as CollectedNode;
     one.clear();
@@ -1027,7 +1080,7 @@ function compute(
     const p = one.get(kid.id);
     if (!p || p.node !== kid || p.props.duck !== undefined) return false;
     if (p.props.frame && p.source) p.props = framed(p.props, manifest.assets[p.source.asset], compParsed);
-    const placer = new TrackPlacer(track, one, theme, errors);
+    const placer = new TrackPlacer(track, one, theme, errors, span);
     placer.resume(before);
     placer.step(kid);
     if (!standsAs(placer.at(), before)) return false;
@@ -1085,8 +1138,10 @@ function compute(
   // How many elements are given a `Pending`: more than `pending` holds when two share an id.
   entered = 0;
   let order = 0;
-  // A camera's tracks are numbered in place, so the file's order is the drawing order across the camera's edge.
+  // A camera's tracks are numbered in place, so the file's order is the drawing order across the camera's edge; a
+  // slide's tracks are too, across the edge of the slides.
   const addTrack = (child: CollectedNode, camera: string | undefined): void => {
+    const span = spanOf.get(child);
     trackNodes.push(child);
     const p = parseProps(child, errors, theme);
     const written = typeof p.depth === "number" ? p.depth : 0;
@@ -1118,6 +1173,7 @@ function compute(
       ...(typeof p.group === "string" ? { group: p.group } : {}),
       ...(camera !== undefined ? { camera } : {}),
       ...(depth !== 0 ? { depth } : {}),
+      ...(span ? { slide: span.id } : {}),
       ...(child.implicit ? { implicit: true as const } : {}),
       items: childIds(child),
     });
@@ -1125,6 +1181,8 @@ function compute(
     const kept = settling ? settledByTrack.get(child) : undefined;
     if (
       kept &&
+      kept.from === (span ? span.range.start.ticks : -1) &&
+      kept.to === (span ? span.range.end.ticks : -1) &&
       kept.theme === theme &&
       kept.manifest === manifest &&
       kept.markersKey === markersKey &&
@@ -1144,9 +1202,16 @@ function compute(
     for (const item of child.children) intrinsic(item, child.id, pending, manifest, markers, markersKey, theme, errors);
   };
   let camera: CollectedNode | undefined;
+  /** The composition's `<Slides>`: the first one written. */
+  let slidesNode: CollectedNode | undefined;
   for (const child of root.children) {
+    const read = readSlides(child, slidesNode);
     if (child.kind === "track") {
       addTrack(child, undefined);
+    } else if (read) {
+      if (read.holder) slidesNode ??= child;
+      errors.push(...read.errors);
+      for (const track of read.tracks) addTrack(track, undefined);
     } else if (child.kind === "camera") {
       if (camera) {
         errors.push({
@@ -1164,7 +1229,8 @@ function compute(
             message:
               inner.kind === "camera"
                 ? "a <Camera> cannot hold another <Camera>"
-                : `<Camera> holds <Track>s only: put <${inner.kind}> in a <Track>, or outside the camera`,
+                : (slidesInCamera(inner) ??
+                  `<Camera> holds <Track>s only: put <${inner.kind}> in a <Track>, or outside the camera`),
           });
       }
     } else if (sdkElement(child.kind)?.makes?.when === "placed") {
@@ -1225,7 +1291,7 @@ function compute(
     const trackNode = tree ? tree.byId.get(track.id) : trackNodes[i];
     if (!trackNode || taken.has(trackNode)) continue;
     const stood: TrackCursor[] | undefined = settling ? [] : undefined;
-    placeTrack(trackNode, track, pending, theme, errors, stood);
+    placeTrack(trackNode, track, pending, theme, errors, stood, spanOf.get(trackNode));
     if (!stood) continue;
     stoodBy.set(trackNode, stood);
     // Settled when every child is, and is its own: one that shares an id with an element elsewhere is not.
@@ -1258,7 +1324,7 @@ function compute(
         reads.push({ id: p.anchorDep.id, was: pending.get(p.anchorDep.id) });
       const length = p.durationDep;
       if (length?.kind === "fill") filling.add(p);
-      else if (length) reads.push({ id: length.id, was: pending.get(length.id) });
+      else if (length && length.kind !== "span") reads.push({ id: length.id, was: pending.get(length.id) });
       readBy.set(p, reads);
     }
   iterateDependencies(waiting, pending, manifest);
@@ -1271,7 +1337,8 @@ function compute(
   }
   if (made !== before) listMoving();
 
-  let compositionEnd = Time.ZERO;
+  // The video is at least as long as its slides, whatever they hold.
+  let compositionEnd = slidesEnd;
   for (const settled of settledTracks) compositionEnd = later(compositionEnd, settled.end);
   for (const waitingTrack of open.values())
     for (const p of waitingTrack.pendings) {
@@ -1313,6 +1380,12 @@ function compute(
   }
   // An element that matches a filling one could not take its length until now.
   settleMatches(waiting, pending, manifest);
+  // An element of a slide's track that waited (on an anchor, a match, the video's length) has its place only now.
+  if (spanOfTrack.size > 0)
+    for (const p of waiting) {
+      const span = p.track === null ? undefined : spanOfTrack.get(p.track);
+      if (span && p.parent === p.track) pastSlide(p, span);
+    }
   for (const p of moving) {
     if (p.start === undefined || p.duration === undefined) {
       p.errors.push({
@@ -1370,9 +1443,46 @@ function compute(
       }),
     );
   };
+  /** A `<Slides>` or one of its slides, placed over the time it shows. */
+  const structuralSpan = (child: CollectedNode, parent: string, range: TimeRange): void => {
+    const own: ResolveError[] = [];
+    const props = parseProps(child, own, theme);
+    structural.push(
+      asPlacement({
+        id: child.id,
+        kind: child.kind,
+        track: null,
+        parent,
+        children: childIds(child),
+        range,
+        props,
+        editable: child.editable,
+        lockedProps: child.lockedProps,
+        boundProps: child.boundProps,
+        errors: own,
+        ...propsFields(props),
+      }),
+    );
+  };
   for (const child of root.children) {
+    const held = slidesStructure(child);
     if (child.kind === "track") {
       structuralTrack(child, root.id);
+    } else if (held) {
+      // The slides show from the first one's start to the last one's end; each slide, over its own stretch.
+      const rangeOfSlide = (node: CollectedNode | undefined): TimeRange | undefined =>
+        node && slides.find((slide) => slide.id === node.id)?.range;
+      const first = rangeOfSlide(held[0]?.slide);
+      const last = rangeOfSlide(held[held.length - 1]?.slide);
+      structuralSpan(
+        child,
+        root.id,
+        first && last ? rangeOf(first.start, last.end.minus(first.start)) : TimeRange.EMPTY,
+      );
+      for (const { slide, tracks: inner } of held) {
+        structuralSpan(slide, child.id, rangeOfSlide(slide) ?? TimeRange.EMPTY);
+        for (const track of inner) structuralTrack(track, slide.id);
+      }
     } else if (child.kind === "camera") {
       const own: ResolveError[] = [];
       const props = parseProps(child, own, theme);
@@ -1440,7 +1550,7 @@ function compute(
       );
     }
   }
-  let duration = Time.ZERO;
+  let duration = slidesEnd;
   // What the checks after placing find, gathered as each element is placed: an element's own run of placements says
   // all the checks read of it, so a settled element is checked once. It holds while every placement is a new id;
   // when one takes another's place (`fresh` below is then more than `items` has), the checks walk the items instead.
@@ -1691,6 +1801,7 @@ function compute(
     fonts: withPickedFonts(original.fonts ?? [], root.props.$fonts),
     shaders: original.shaders ?? [],
     ...(scenes.size > 0 ? { scenes } : {}),
+    ...(slides.length > 0 ? { slides } : {}),
     refs: refs.graph,
   };
 }
@@ -2422,6 +2533,53 @@ interface TrackCursor {
 /** Where a track's placing starts. */
 const STARTING: TrackCursor = { cursor: Time.ZERO, prevClip: null, intoPrev: Time.ZERO, open: false };
 
+/** Where the placing of a track starts: at the start of its slide, for a slide's track. */
+const startingAt = (slide: SlideSpan | undefined): TrackCursor =>
+  slide ? { cursor: slide.range.start, prevClip: null, intoPrev: Time.ZERO, open: false } : STARTING;
+
+/**
+ * Whether an element of a slide's track lasts to the end of its slide: it writes no length of its own. A length is a
+ * `duration`, and for what plays a file an `out` or a count of passes too. A transition and a gap have their own.
+ */
+function lastsToSlideEnd(p: Pending): boolean {
+  const caps = capabilitiesOf(p.node.kind);
+  if (!caps.timed || caps.sequenceRole !== "item" || sdkElement(p.node.kind)?.makes) return false;
+  if (p.props.duration !== undefined || p.node.props.duration !== undefined || p.durationDep) return false;
+  if (p.source && (p.props.out !== undefined || p.source.loop?.iterationCount !== undefined)) return false;
+  return p.duration !== undefined;
+}
+
+/**
+ * The most an element that lasts to its slide's end can be: what footage or a sound holds from its `in`, since it
+ * cannot show more than it has. None for a still, a looped source and what plays no file: they last to the end.
+ */
+function mostOf(p: Pending, manifest: AssetManifest): Time | undefined {
+  if (!p.source || p.source.loop) return undefined;
+  const asset = lookupAsset(manifest, p.source.asset);
+  return !asset || asset.kind === "image" ? undefined : p.duration;
+}
+
+/** Gives `p`, whose start is known, the length from there to `end`, or `most` when that is less. */
+function lastUntil(p: Pending, end: Time, most: Time | undefined): void {
+  const room = Time.max(Time.ZERO, end.minus(p.start as Time));
+  p.duration = most?.isBefore(room) ? most : room;
+  if (p.source && !p.source.loop)
+    p.source = { ...p.source, out: p.source.in + sourceSpan(p.node, p.duration.toSeconds(), p.source.speed) };
+}
+
+/** Reports an element that ends after its slide does: it would show on the next slide. */
+function pastSlide(p: Pending, slide: SlideSpan): void {
+  if (p.start === undefined || p.duration === undefined || isBetween(p.node.kind)) return;
+  const over = p.start.plusClamped(p.duration).minus(slide.range.end);
+  if (!over.isAfter(Time.ZERO)) return;
+  p.errors.push({
+    code: "INVALID_TIME_RANGE",
+    id: p.node.id,
+    prop: p.node.props.duration !== undefined ? "duration" : "start",
+    message: `"${p.node.id}" ends ${round3(over.toSeconds())} s after <Slide id="${slide.id}"> does (the slide is ${round3(slide.range.duration.toSeconds())} s long): shorten it, or give the slide a longer duration`,
+  });
+}
+
 /** Whether a placing stands where `before` did: the same cursor, the same clip behind it, no transition waiting. */
 function standsAs(at: TrackCursor, before: TrackCursor): boolean {
   return (
@@ -2434,7 +2592,7 @@ function standsAs(at: TrackCursor, before: TrackCursor): boolean {
 
 /** Places a track's children one at a time, in order: `step` for each, then `finish`. */
 class TrackPlacer {
-  private cursor = Time.ZERO;
+  private cursor: Time;
   private prevClip: Pending | null = null;
   private pendingTransition: Pending | null = null;
   /** The length of the transition that leads into `prevClip`, to see that two transitions do not meet inside it. */
@@ -2445,7 +2603,11 @@ class TrackPlacer {
     private readonly pending: Map<string, Pending>,
     private readonly theme: ResolvedTheme,
     private readonly errors: ResolveError[],
-  ) {}
+    /** The slide the track is in: its elements start from the slide's start, and end by its end. */
+    private readonly slide?: SlideSpan,
+  ) {
+    this.cursor = slide ? slide.range.start : Time.ZERO;
+  }
 
   private maker(): Maker {
     return makerFor({ pending: this.pending, errors: this.errors, theme: this.theme, track: this.track });
@@ -2494,10 +2656,22 @@ class TrackPlacer {
           prop: "start",
           message: "anchored elements take offset, not start",
         });
+      // In a slide, with no length written, it lasts to the slide's end from wherever its anchor puts it.
+      if (this.slide && lastsToSlideEnd(p)) {
+        p.durationDep = { kind: "span", end: this.slide.range.end, most: mostOf(p, this.slide.manifest) };
+        p.duration = undefined;
+      }
       return;
     }
     if (!caps.timed) return;
     if (this.track.layout === "free") {
+      if (this.slide) {
+        // In a slide a start is seconds into the slide, and an element that writes none starts with it.
+        p.start = this.slide.range.start.plusClamped(T(lengthOr(p.props.start, 0)));
+        if (lastsToSlideEnd(p)) lastUntil(p, this.slide.range.end, mostOf(p, this.slide.manifest));
+        if (!p.durationDep) pastSlide(p, this.slide);
+        return;
+      }
       // A start the schema refused is already reported; it is not also missing.
       if (typeof p.props.start !== "number" && child.props.start === undefined)
         p.errors.push({
@@ -2576,6 +2750,10 @@ class TrackPlacer {
     this.pendingTransition = null;
     this.intoPrev = into;
     p.start = this.cursor;
+    if (this.slide) {
+      if (lastsToSlideEnd(p)) lastUntil(p, this.slide.range.end, mostOf(p, this.slide.manifest));
+      pastSlide(p, this.slide);
+    }
     if (p.duration !== undefined) this.cursor = this.cursor.plusClamped(p.duration);
     else p.durationDep ??= { kind: "fill" }; // match deps settle later; cursor cannot advance past an unknown length
     if (p.durationDep?.kind === "match" || p.durationDep?.kind === "until") {
@@ -2629,8 +2807,9 @@ function placeTrack(
   errors: ResolveError[],
   /** When given, where the placing stood after each child is added to it. */
   stood?: TrackCursor[],
+  slide?: SlideSpan,
 ): void {
-  const placer = new TrackPlacer(track, pending, theme, errors);
+  const placer = new TrackPlacer(track, pending, theme, errors, slide);
   for (const child of trackNode.children) {
     placer.step(child);
     stood?.push(placer.at());
@@ -2703,6 +2882,11 @@ function iterateDependencies(
           }
           progressed = true;
         }
+      }
+      if (p.durationDep?.kind === "span" && p.start !== undefined) {
+        lastUntil(p, p.durationDep.end, p.durationDep.most);
+        p.durationDep = undefined;
+        progressed = true;
       }
       if (follows(p) && p.duration === undefined) {
         const target = pending.get(p.durationDep.id);

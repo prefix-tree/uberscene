@@ -3,7 +3,7 @@
 // the clip band's own pieces (its band, headline, captions and grade), so a change there shows here.
 //
 // Export with `pnpm carousels clip-anatomy`.
-import { Clip, Composition, Layer, Track } from "@uberscene/kit";
+import { Clip, Composition, Layer, Slide, Slides, Track } from "@uberscene/kit";
 
 import { BAND, GRADE, Headline, SHOW, Words } from "../clip-band";
 import {
@@ -18,10 +18,9 @@ import {
   Outline,
   PAGE,
   PAPER,
+  Page,
   Phone,
   SANS,
-  SLIDE,
-  Slide,
   SOFT,
   type View,
   viewBox,
@@ -31,7 +30,6 @@ import {
 export { sans, serif } from "./parts";
 
 const POST = "anatomy of a clip";
-const OF = 5;
 
 /** The phone's frame, which the clip band is laid out in. */
 const SCREEN = { width: 1080, height: 1920 };
@@ -152,193 +150,202 @@ function WordLine() {
   );
 }
 
-const at = (n: number) => n * SLIDE;
-
 export default function Video() {
   return (
     <Composition fps={30} width={PAGE.width} height={PAGE.height} background={{ type: "color", color: INK }}>
-      {/* Under the footage: each view's black screen. */}
-      <Track id="screens" layout="free">
-        <Layer id="hook-screen" start={at(0)} duration={SLIDE} ground>
-          <Frame box={viewBox(HOOK_VIEW)} />
-        </Layer>
-        <Layer id="headline-screen" start={at(1)} duration={SLIDE} ground>
-          <Frame box={viewBox(VIEW)} />
-        </Layer>
-        <Layer id="voices-screen" start={at(2)} duration={SLIDE} ground>
-          <Frame box={viewBox(VIEW)} />
-        </Layer>
-        <Layer id="grade-screens" start={at(3)} duration={SLIDE} ground>
-          <Frame box={viewBox(RAW_VIEW)} />
-          <Frame box={viewBox(GRADED_VIEW)} />
-        </Layer>
-        <Layer id="timing-screen" start={at(4)} duration={SLIDE} ground>
-          <Frame box={viewBox(TIMING_VIEW)} />
-        </Layer>
-      </Track>
-      {/* Each view's band: the conversation, graded as the clip band grades it (but for the one as shot). */}
-      <Track id="bands" layout="free">
-        <Clip
-          id="hook-band"
-          src="asset:hundred-videos"
-          start={at(0)}
-          in={MOMENTS.hook.at}
-          out={MOMENTS.hook.at + SLIDE}
-          volume={0}
-          effects={GRADE}
-          {...boxClip(inView(HOOK_VIEW, BAND_BOX), WIDE, 0)}
-        />
-        <Clip
-          id="headline-band"
-          src="asset:hundred-videos"
-          start={at(1)}
-          in={MOMENTS.headline.at}
-          out={MOMENTS.headline.at + SLIDE}
-          volume={0}
-          effects={GRADE}
-          {...boxClip(inView(VIEW, BAND_BOX), WIDE, 0)}
-        />
-        <Clip
-          id="voices-band"
-          src="asset:hundred-videos"
-          start={at(2)}
-          in={MOMENTS.voices.at}
-          out={MOMENTS.voices.at + SLIDE}
-          volume={0}
-          effects={GRADE}
-          {...boxClip(inView(VIEW, BAND_BOX), WIDE, 0)}
-        />
-        <Clip
-          id="raw-band"
-          src="asset:hundred-videos"
-          start={at(3)}
-          in={MOMENTS.grade.at}
-          out={MOMENTS.grade.at + SLIDE}
-          volume={0}
-          {...boxClip(inView(RAW_VIEW, BAND_BOX), WIDE, 0)}
-        />
-        <Clip
-          id="graded-band"
-          src="asset:hundred-videos"
-          start={at(3)}
-          in={MOMENTS.grade.at}
-          out={MOMENTS.grade.at + SLIDE}
-          volume={0}
-          effects={GRADE}
-          {...boxClip(inView(GRADED_VIEW, BAND_BOX), WIDE, 0)}
-        />
-        <Clip
-          id="timing-band"
-          src="asset:hundred-videos"
-          start={at(4)}
-          in={MOMENTS.timing.at}
-          out={MOMENTS.timing.at + SLIDE}
-          volume={0}
-          effects={GRADE}
-          {...boxClip(inView(TIMING_VIEW, BAND_BOX), WIDE, 0)}
-        />
-      </Track>
-      {/* Over the footage: the views' words, then each slide's own. */}
-      <Track id="slides" layout="free">
-        <Layer id="hook" start={at(0)} duration={SLIDE}>
-          <Phone view={HOOK_VIEW}>
-            <Screen {...MOMENTS.hook} />
-          </Phone>
-          <Slide
-            n={1}
-            of={OF}
-            post={POST}
-            title="Why every podcast clip looks like *this*."
-            titleY={130}
-            titleSize={80}
-            note="Four choices make it. Swipe for each."
-            noteY={below(HOOK_VIEW)}
-          />
-        </Layer>
-        <Layer id="headline" start={at(1)} duration={SLIDE}>
-          <Phone view={VIEW}>
-            <Screen {...MOMENTS.headline} />
-          </Phone>
-          <Slide
-            n={2}
-            of={OF}
-            post={POST}
-            title="1 · The *headline*"
-            titleY={130}
-            titleSize={72}
-            note="Who, then what. The what is bold and underlined: it's the promise, why you'd keep watching."
-            noteY={below(VIEW)}
-          >
-            <Outline box={inView(VIEW, HEADLINE_BOX)} label="WHO + WHAT" radius={6} />
-          </Slide>
-        </Layer>
-        <Layer id="voices" start={at(2)} duration={SLIDE}>
-          <Phone view={VIEW}>
-            <Screen {...MOMENTS.voices} />
-          </Phone>
-          <Slide
-            n={3}
-            of={OF}
-            post={POST}
-            title="2 · Two *voices*"
-            titleY={130}
-            titleSize={72}
-            note="The point in big serif capitals, a word a line. Everything else small, light, lowercase."
-            noteY={below(VIEW)}
-          >
-            <Outline box={inView(VIEW, BIG_BOX)} label="THE POINT" radius={6} />
-          </Slide>
-        </Layer>
-        <Layer id="grade" start={at(3)} duration={SLIDE}>
-          <Phone view={RAW_VIEW}>
-            <Screen {...MOMENTS.grade} />
-          </Phone>
-          <Phone view={GRADED_VIEW}>
-            <Screen {...MOMENTS.grade} />
-          </Phone>
-          <Slide
-            n={4}
-            of={OF}
-            post={POST}
-            title="3 · The *grade*"
-            titleY={130}
-            titleSize={72}
-            note="Darker, less colour, the edges falling off: white type reads, and it looks like a film."
-            noteY={below(RAW_VIEW, 210)}
-          >
-            <Tag x={RAW_VIEW.x} y={RAW_VIEW.y - 66}>
-              As shot
-            </Tag>
-            <Tag x={GRADED_VIEW.x} y={GRADED_VIEW.y - 66} lit>
-              Graded
-            </Tag>
-            <Numbers view={RAW_VIEW} lines={["the camera's own colour"]} />
-            <Numbers
-              view={GRADED_VIEW}
-              lines={["brightness  −0.18", "contrast    +0.12", "saturation  −0.25", "vignette     0.5"]}
+      {/* A slide is a second of the video. On each: the dark cards its pictures sit on, the footage, then its words. */}
+      <Slides duration={1}>
+        <Slide id="hook">
+          <Track id="hook-ground" layout="free">
+            <Layer id="hook-screen" ground>
+              <Frame box={viewBox(HOOK_VIEW)} />
+            </Layer>
+          </Track>
+          <Track id="hook-footage" layout="free">
+            <Clip
+              id="hook-band"
+              src="asset:hundred-videos"
+              in={MOMENTS.hook.at}
+              volume={0}
+              effects={GRADE}
+              {...boxClip(inView(HOOK_VIEW, BAND_BOX), WIDE, 0)}
             />
-          </Slide>
-        </Layer>
-        <Layer id="timing" start={at(4)} duration={SLIDE}>
-          <Phone view={TIMING_VIEW}>
-            <Screen {...MOMENTS.timing} />
-          </Phone>
-          <Slide
-            n={5}
-            of={OF}
-            post={POST}
-            title="4 · *Timing*"
-            titleY={130}
-            titleSize={72}
-            note="Each phrase shows only while it's said. It's one file: *make yours.*"
-            noteY={below(TIMING_VIEW, 200)}
-            last
-          >
-            <Outline box={inView(TIMING_VIEW, SMALL_BOX)} label="WHILE IT'S SAID" radius={6} />
-            <WordLine />
-          </Slide>
-        </Layer>
-      </Track>
+          </Track>
+          <Track id="hook-text" layout="free">
+            <Layer id="hook-page">
+              <Phone view={HOOK_VIEW}>
+                <Screen {...MOMENTS.hook} />
+              </Phone>
+              <Page
+                post={POST}
+                title="Why every podcast clip looks like *this*."
+                titleY={130}
+                titleSize={80}
+                note="Four choices make it. Swipe for each."
+                noteY={below(HOOK_VIEW)}
+              />
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="headline">
+          <Track id="headline-ground" layout="free">
+            <Layer id="headline-screen" ground>
+              <Frame box={viewBox(VIEW)} />
+            </Layer>
+          </Track>
+          <Track id="headline-footage" layout="free">
+            <Clip
+              id="headline-band"
+              src="asset:hundred-videos"
+              in={MOMENTS.headline.at}
+              volume={0}
+              effects={GRADE}
+              {...boxClip(inView(VIEW, BAND_BOX), WIDE, 0)}
+            />
+          </Track>
+          <Track id="headline-text" layout="free">
+            <Layer id="headline-page">
+              <Phone view={VIEW}>
+                <Screen {...MOMENTS.headline} />
+              </Phone>
+              <Page
+                post={POST}
+                title="1 · The *headline*"
+                titleY={130}
+                titleSize={72}
+                note="Who, then what. The what is bold and underlined: it's the promise, why you'd keep watching."
+                noteY={below(VIEW)}
+              >
+                <Outline box={inView(VIEW, HEADLINE_BOX)} label="WHO + WHAT" radius={6} />
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="voices">
+          <Track id="voices-ground" layout="free">
+            <Layer id="voices-screen" ground>
+              <Frame box={viewBox(VIEW)} />
+            </Layer>
+          </Track>
+          <Track id="voices-footage" layout="free">
+            <Clip
+              id="voices-band"
+              src="asset:hundred-videos"
+              in={MOMENTS.voices.at}
+              volume={0}
+              effects={GRADE}
+              {...boxClip(inView(VIEW, BAND_BOX), WIDE, 0)}
+            />
+          </Track>
+          <Track id="voices-text" layout="free">
+            <Layer id="voices-page">
+              <Phone view={VIEW}>
+                <Screen {...MOMENTS.voices} />
+              </Phone>
+              <Page
+                post={POST}
+                title="2 · Two *voices*"
+                titleY={130}
+                titleSize={72}
+                note="The point in big serif capitals, a word a line. Everything else small, light, lowercase."
+                noteY={below(VIEW)}
+              >
+                <Outline box={inView(VIEW, BIG_BOX)} label="THE POINT" radius={6} />
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="grade">
+          <Track id="grade-ground" layout="free">
+            <Layer id="grade-screens" ground>
+              <Frame box={viewBox(RAW_VIEW)} />
+              <Frame box={viewBox(GRADED_VIEW)} />
+            </Layer>
+          </Track>
+          <Track id="grade-footage" layout="free">
+            <Clip
+              id="raw-band"
+              src="asset:hundred-videos"
+              in={MOMENTS.grade.at}
+              volume={0}
+              {...boxClip(inView(RAW_VIEW, BAND_BOX), WIDE, 0)}
+            />
+            <Clip
+              id="graded-band"
+              src="asset:hundred-videos"
+              in={MOMENTS.grade.at}
+              volume={0}
+              effects={GRADE}
+              {...boxClip(inView(GRADED_VIEW, BAND_BOX), WIDE, 0)}
+            />
+          </Track>
+          <Track id="grade-text" layout="free">
+            <Layer id="grade-page">
+              <Phone view={RAW_VIEW}>
+                <Screen {...MOMENTS.grade} />
+              </Phone>
+              <Phone view={GRADED_VIEW}>
+                <Screen {...MOMENTS.grade} />
+              </Phone>
+              <Page
+                post={POST}
+                title="3 · The *grade*"
+                titleY={130}
+                titleSize={72}
+                note="Darker, less colour, the edges falling off: white type reads, and it looks like a film."
+                noteY={below(RAW_VIEW, 210)}
+              >
+                <Tag x={RAW_VIEW.x} y={RAW_VIEW.y - 66}>
+                  As shot
+                </Tag>
+                <Tag x={GRADED_VIEW.x} y={GRADED_VIEW.y - 66} lit>
+                  Graded
+                </Tag>
+                <Numbers view={RAW_VIEW} lines={["the camera's own colour"]} />
+                <Numbers
+                  view={GRADED_VIEW}
+                  lines={["brightness  −0.18", "contrast    +0.12", "saturation  −0.25", "vignette     0.5"]}
+                />
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+        <Slide id="timing">
+          <Track id="timing-ground" layout="free">
+            <Layer id="timing-screen" ground>
+              <Frame box={viewBox(TIMING_VIEW)} />
+            </Layer>
+          </Track>
+          <Track id="timing-footage" layout="free">
+            <Clip
+              id="timing-band"
+              src="asset:hundred-videos"
+              in={MOMENTS.timing.at}
+              volume={0}
+              effects={GRADE}
+              {...boxClip(inView(TIMING_VIEW, BAND_BOX), WIDE, 0)}
+            />
+          </Track>
+          <Track id="timing-text" layout="free">
+            <Layer id="timing-page">
+              <Phone view={TIMING_VIEW}>
+                <Screen {...MOMENTS.timing} />
+              </Phone>
+              <Page
+                post={POST}
+                title="4 · *Timing*"
+                titleY={130}
+                titleSize={72}
+                note="Each phrase shows only while it's said. It's one file: *make yours.*"
+                noteY={below(TIMING_VIEW, 200)}
+              >
+                <Outline box={inView(TIMING_VIEW, SMALL_BOX)} label="WHILE IT'S SAID" radius={6} />
+                <WordLine />
+              </Page>
+            </Layer>
+          </Track>
+        </Slide>
+      </Slides>
     </Composition>
   );
 }

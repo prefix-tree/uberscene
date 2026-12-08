@@ -16,6 +16,8 @@ import { marker } from "./marker";
 import { angle, cut, multicam } from "./multicam";
 import { nested } from "./nested";
 import { shape } from "./shape";
+import { slide } from "./slide";
+import { slides } from "./slides";
 import { sticker } from "./sticker";
 import { svg } from "./svg";
 import { title } from "./title";
@@ -47,6 +49,8 @@ export const SDK_ELEMENTS: { readonly [K in MigratedKind]: SdkElement<K> } = {
   multicam,
   angle,
   cut,
+  slides,
+  slide,
 };
 
 /**

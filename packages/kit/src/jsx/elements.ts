@@ -22,6 +22,8 @@ import {
   type MulticamElement,
   type NestedElement,
   type ShapeElement,
+  type SlideElement,
+  type SlidesElement,
   type StickerElement,
   type SvgElement,
   type TitleElement,
@@ -61,6 +63,10 @@ const trackTag: TagOf<TrackElement> = tag(KIT_ELEMENTS.track);
 export const Track = trackTag;
 const cameraTag: TagOf<CameraElement> = tag(KIT_ELEMENTS.camera);
 export const Camera = cameraTag;
+const slidesTag: TagOf<SlidesElement> = tag(KIT_ELEMENTS.slides);
+export const Slides = slidesTag;
+const slideTag: TagOf<SlideElement> = tag(KIT_ELEMENTS.slide);
+export const Slide = slideTag;
 const clipTag: TagOf<ClipElement> = tag(KIT_ELEMENTS.clip);
 export const Clip = clipTag as unknown as WithEffects<TagOf<ClipElement>>;
 const audioTag: TagOf<AudioElement> = tag(KIT_ELEMENTS.audio);
@@ -261,6 +267,8 @@ export type Elements = {
   readonly Angle: typeof Angle;
   readonly Cut: typeof Cut;
   readonly Layer: typeof Layer;
+  readonly Slide: typeof Slide;
+  readonly Slides: typeof Slides;
 };
 
 export const ELEMENTS: Elements = {
@@ -285,6 +293,8 @@ export const ELEMENTS: Elements = {
   Angle,
   Cut,
   Layer,
+  Slide,
+  Slides,
 };
 
 /**

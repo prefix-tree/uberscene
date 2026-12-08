@@ -19,7 +19,7 @@ head cut out of a real interview, with captions and cards timed by the words of 
 
 ## Carousels
 
-Slide posts for a feed, at 1080x1350, in `carousels/`: one composition each, a slide a second, exported as PNGs with
+Slide posts for a feed, at 1080x1350, in `carousels/`: one composition each, a `<Slide>` a page inside `<Slides>` (a second each), exported as PNGs with
 `pnpm carousels` (or `pnpm carousels ai-edit`) into `out/carousel-<post>-<n>.png`. The pieces they share (the page,
 its type, frames, outlines, an editor window) are in `carousels/parts.tsx`.
 

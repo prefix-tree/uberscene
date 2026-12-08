@@ -81,6 +81,8 @@ export const EDITOR_ELEMENTS: { readonly [K in MigratedKind]: EditorElement<K> }
   multicam: { kind: "multicam", icon: Shapes },
   angle: { kind: "angle", icon: Shapes },
   cut: { kind: "cut", icon: Shapes },
+  slides: { kind: "slides", icon: Shapes },
+  slide: { kind: "slide", icon: Shapes },
 };
 
 /** A kind's icon in the layers list. */

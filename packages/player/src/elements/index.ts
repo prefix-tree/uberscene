@@ -18,6 +18,8 @@ import { marker } from "./marker";
 import { angle, cut, multicam } from "./multicam";
 import { nested } from "./nested";
 import { shape } from "./shape";
+import { slide } from "./slide";
+import { slides } from "./slides";
 import { sticker } from "./sticker";
 import { svg } from "./svg";
 import { title } from "./title";
@@ -45,6 +47,8 @@ export const PLAYER_ELEMENTS: { readonly [K in MigratedKind]: PlayerElement<K> }
   multicam,
   angle,
   cut,
+  slides,
+  slide,
 };
 
 function sizeAs<K extends MigratedKind>(

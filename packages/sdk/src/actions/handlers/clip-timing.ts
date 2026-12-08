@@ -16,7 +16,7 @@ import { lookupAsset } from "../../manifest/types";
 import type { Json } from "../../patches/types";
 import { isKeyList } from "../../resolve/expand";
 import type { Placement as ResolvedPlacement, ResolvedState } from "../../resolve/resolve";
-import { endSeconds, S, secondsSinceStart, startSeconds, T } from "../../time";
+import { endSeconds, S, secondsSinceStart, T } from "../../time";
 import { carry, carryRemoval, carrySplit, carryTrim } from "../carry";
 import {
   define,
@@ -33,6 +33,7 @@ import {
   siblingBefore,
   validateTarget,
   writePath,
+  writtenStart,
 } from "../handler-kit";
 import type { ActionHandler, Handlers } from "../registry";
 import {
@@ -102,7 +103,7 @@ function trimProps(
     }
     if (moveStart || layout === "anchored") {
       const delta = typeof value === "number" ? T(S(T(value).minus(T(item.source.in))) / item.source.speed) : Time.ZERO;
-      if (moveStart) props.start = S(item.range.start.plus(delta));
+      if (moveStart) props.start = writtenStart(state, item, item.range.start.plus(delta));
       else props.offset = S(T(Number(rawProp(state, item.id, "offset") ?? 0)).plus(delta));
     }
     return props;
@@ -113,7 +114,7 @@ function trimProps(
 
   const delta = at.minus(item.range.start);
   const props: Record<string, Json | undefined> = { duration: S(item.range.duration.minus(delta)) };
-  if (moveStart) props.start = value;
+  if (moveStart) props.start = writtenStart(state, item, at);
   if (layout === "anchored") props.offset = S(T(Number(rawProp(state, item.id, "offset") ?? 0)).plus(delta));
   return props;
 }
@@ -184,7 +185,8 @@ function trimHandler<T extends TrimType>(type: T): ActionHandler<T> {
           if (!after) return;
           const delta = after.range.duration.minus(item.range.duration);
           if (delta.equals(Time.ZERO)) return;
-          for (const follower of later) setProps(log, follower.id, { start: S(follower.range.start.plus(delta)) });
+          for (const follower of later)
+            setProps(log, follower.id, { start: writtenStart(state, follower, follower.range.start.plus(delta)) });
         },
         invert: (a, before) => {
           const id = a.params.id;
@@ -388,7 +390,7 @@ export const clipTimingHandlers = {
             props.out = item.source.out;
             props.duration = undefined;
           }
-          if (layout === "free") props.start = a.params.at;
+          if (layout === "free") props.start = writtenStart(state, item, T(a.params.at));
           if (layout === "anchored") props.offset = movedOffset(state, item, a.params.at);
           setProps(log, item.id, props);
         }
@@ -396,7 +398,7 @@ export const clipTimingHandlers = {
         setProps(log, item.id, { duration: S(T(a.params.at).minus(item.range.start)) });
       } else {
         const props: Record<string, Json | undefined> = { duration: S(item.range.end.minus(T(a.params.at))) };
-        if (layout === "free") props.start = a.params.at;
+        if (layout === "free") props.start = writtenStart(state, item, T(a.params.at));
         if (layout === "anchored") props.offset = movedOffset(state, item, a.params.at);
         setProps(log, item.id, props);
       }
@@ -483,9 +485,12 @@ export const clipTimingHandlers = {
       setProps(log, next!.id, {
         in: ns.in + d * ns.speed,
         duration: undefined,
-        ...(layoutOf(state, next!) === "free" ? { start: S(next!.range.start.plus(T(d))) } : {}),
+        ...(layoutOf(state, next!) === "free"
+          ? { start: writtenStart(state, next!, next!.range.start.plus(T(d))) }
+          : {}),
       });
-      if (layoutOf(state, item) === "free") setProps(log, item.id, { start: S(item.range.start.plus(T(d))) });
+      if (layoutOf(state, item) === "free")
+        setProps(log, item.id, { start: writtenStart(state, item, item.range.start.plus(T(d))) });
     },
     invert: (a, before) => {
       const item = before.items.get(a.params.id)!;
@@ -544,7 +549,9 @@ export const clipTimingHandlers = {
       setProps(log, right.id, {
         in: right.source!.in + d * right.source!.speed,
         duration: undefined,
-        ...(layoutOf(state, right) === "free" ? { start: S(right.range.start.plus(T(d))) } : {}),
+        ...(layoutOf(state, right) === "free"
+          ? { start: writtenStart(state, right, right.range.start.plus(T(d))) }
+          : {}),
       });
     },
     invert: (a, before) => [restoreTiming(before, a.params.leftId), restoreTiming(before, a.params.rightId)],
@@ -606,7 +613,7 @@ export const clipTimingHandlers = {
             leftProps.duration = atRel;
             rightProps.duration = S(item.range.duration.minus(into));
           }
-          if (layout === "free") rightProps.start = tidySeconds(a.params.at);
+          if (layout === "free") rightProps.start = tidySeconds(writtenStart(state, item, T(a.params.at)));
           if (layout === "anchored") rightProps.offset = movedOffset(state, item, a.params.at);
           setProps(log, item.id, leftProps);
           const cleaned = Object.fromEntries(Object.entries(rightProps).filter(([, v]) => v !== undefined));
@@ -663,14 +670,16 @@ export const clipTimingHandlers = {
           log.append({ op: "remove", id: item.id });
           if (layoutOf(state, item) !== "free") return;
           for (const later of laterOnTrack(state, item))
-            setProps(log, later.id, { start: S(later.range.start.minus(item.range.duration)) });
+            setProps(log, later.id, {
+              start: writtenStart(state, later, later.range.start.minus(item.range.duration)),
+            });
         },
         invert: (a, before) => {
           const item = before.items.get(a.params.id)!;
           const node = rawNode(before, item.id)!;
           const affected =
             layoutOf(before, item) === "free"
-              ? laterOnTrack(before, item).map((l) => ({ id: l.id, start: startSeconds(l) }))
+              ? laterOnTrack(before, item).map((l) => ({ id: l.id, start: writtenStart(before, l, l.range.start) }))
               : [];
           return {
             type: "clip/rippleRestore",
@@ -752,9 +761,9 @@ export const clipTimingHandlers = {
       );
       const shift = item.range.start.minus(prevEnd);
       if (!shift.isAfter(Time.ZERO)) return;
-      setProps(log, item.id, { start: S(prevEnd) });
+      setProps(log, item.id, { start: writtenStart(state, item, prevEnd) });
       for (const later of laterOnTrack(state, item))
-        setProps(log, later.id, { start: S(later.range.start.minus(shift)) });
+        setProps(log, later.id, { start: writtenStart(state, later, later.range.start.minus(shift)) });
     },
     invert: (a, before) => {
       const item = before.items.get(a.params.id)!;
@@ -771,7 +780,10 @@ export const clipTimingHandlers = {
           },
         };
       }
-      const positions = [item, ...laterOnTrack(before, item)].map((i) => ({ id: i.id, start: startSeconds(i) }));
+      const positions = [item, ...laterOnTrack(before, item)].map((i) => ({
+        id: i.id,
+        start: writtenStart(before, i, i.range.start),
+      }));
       return { type: "track/restorePositions", params: { trackId: item.track as string, positions } };
     },
     fold: () => [],

@@ -20,7 +20,7 @@ The video: frame rate, size, background and theme. It ends where its content end
 | `theme` | { extends, palette, fonts, radius, motion, styles } |  |  | The video's look: palette, fonts, radius, motion style and element presets. Elements use it through `$tokens` and `style`. |
 | `motionBlur` | { shutterAngle, samples } |  |  | A film camera's blur on everything that moves: each frame averages `samples` moments across the time its shutter is open, `shutterAngle` degrees of the frame (180 is half the frame, the film default). Drawn by the browser export, which a file with it uses on its own, and by the preview: paused as the export draws it, playing with at most 3 samples. |
 
-Children: `track`, `camera`, `marker`, `captions`. [All elements](https://uberscene.prefixtree.xyz/reference/elements/)
+Children: `track`, `camera`, `slides`, `marker`, `captions`. [All elements](https://uberscene.prefixtree.xyz/reference/elements/)
 
 ## `<Track>`
 
@@ -142,6 +142,32 @@ A named point on the timeline.
 | `color` | string |  |  | Its colour on the ruler. |
 
 No children. [All elements](https://uberscene.prefixtree.xyz/reference/elements/)
+
+## `<Slides>`
+
+The pages of a carousel, one after another: each `<Slide>` in it is a stretch of the video, as long as `duration` says, and what a slide holds is timed to it. Tracks written beside it show on every slide. A composition has one, or none.
+
+### Props
+
+| prop | type | default | required | description |
+|---|---|---|---|---|
+| `id` | string | `"slides"` |  | Its name in the file; actions refer to it by this. Left out, it is `slides`. |
+| `duration` | number (> 0) | `1` |  | How long each slide is, in seconds: a slide with no `duration` of its own lasts this long. |
+
+Children: `slide`. [All elements](https://uberscene.prefixtree.xyz/reference/elements/)
+
+## `<Slide>`
+
+One page of a `<Slides>`: it starts where the slide before it ends. An element on its tracks with no `start` starts with the slide, and with no `duration` lasts to the slide's end; a `start` is seconds into the slide. Its number is its place among the slides.
+
+### Props
+
+| prop | type | default | required | description |
+|---|---|---|---|---|
+| `id` | string |  | yes | The slide's name in the file; actions refer to it by this. |
+| `duration` | number (> 0) |  |  | How long this slide is, in seconds. Left out, it is as long as its `<Slides>` says. |
+
+Children: `track`. [All elements](https://uberscene.prefixtree.xyz/reference/elements/)
 
 ## `<Layer>`
 

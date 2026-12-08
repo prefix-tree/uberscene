@@ -4,6 +4,7 @@
 import { capabilitiesOf, framesUntil, isBetween, type Kind, type Rate, round3 } from "@uberscene/kit/schema";
 
 import { isCue } from "../elements";
+import { slideStillTime } from "../elements/slide/still";
 import type { ResolveError } from "../resolve/errors";
 import { derivedOrigin } from "../resolve/expand";
 import { followOf } from "../resolve/follow";
@@ -118,7 +119,11 @@ export interface TimelineRows {
     readonly camera?: string;
     /** How far behind the camera's focal plane the track sits: the camera's move reaches it times `1 / (1 + depth)`. */
     readonly depth?: number;
+    /** The slide the track is written in: its elements are timed to that slide. */
+    readonly slide?: string;
   }[];
+  /** The slides of a carousel, in order. Absent for a file with no `<Slides>`. */
+  readonly slides?: readonly SlideRow[];
   readonly elements: readonly ElementRow[];
   readonly effects: readonly EffectRow[];
   readonly keyframes: readonly KeyframeRow[];
@@ -131,6 +136,22 @@ export interface TimelineRows {
   /** Every beat of that music, at the time it plays. */
   readonly beats: readonly BeatRow[];
   readonly errors: readonly ResolveError[];
+}
+
+/** One slide of a carousel: its place, when it shows, and the moment its still is taken. */
+export interface SlideRow {
+  readonly id: string;
+  /** Its place among the slides, from 1. */
+  readonly number: number;
+  readonly start: number;
+  readonly end: number;
+  readonly duration: number;
+  readonly startFrame: number;
+  readonly endFrame: number;
+  /** When its still is taken: the start of the frame in its middle (`slideStillTime`). */
+  readonly still: number;
+  /** The tracks written in it, in the file's order. */
+  readonly tracks: readonly string[];
 }
 
 /** A generator on a value: what it is, where, and its params (a wiggle's seed filled in). */
@@ -251,7 +272,23 @@ export function timelineRows(state: ResolvedState): TimelineRows {
       locked: t.locked,
       ...(t.camera !== undefined ? { camera: t.camera } : {}),
       ...(t.depth !== undefined ? { depth: t.depth } : {}),
+      ...(t.slide !== undefined ? { slide: t.slide } : {}),
     })),
+    ...(state.slides
+      ? {
+          slides: state.slides.map((slide) => ({
+            id: slide.id,
+            number: slide.number,
+            start: round3(startSeconds(slide)),
+            end: round3(endSeconds(slide)),
+            duration: round3(lengthSeconds(slide)),
+            startFrame: frame(startSeconds(slide)),
+            endFrame: frame(endSeconds(slide)),
+            still: round3(slideStillTime(slide, rate)),
+            tracks: state.tracks.filter((t) => t.slide === slide.id).map((t) => t.id),
+          })),
+        }
+      : {}),
     elements,
     effects,
     keyframes: keyframes.sort((a, b) => a.at - b.at),

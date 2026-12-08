@@ -4,7 +4,7 @@ editLink: false
 
 # Actions
 
-Generated from the registered handlers (102). Do not edit by hand; run `pnpm docs:gen`.
+Generated from the registered handlers (105). Do not edit by hand; run `pnpm docs:gen`.
 
 Every action has `validate`, `apply`, `invert` and `fold`; the inverse is never null. Each runs as `{ type, params }`; the params and notes here are read from `packages/sdk/src/actions/types/index.ts`.
 
@@ -179,6 +179,14 @@ Every action has `validate`, `apply`, `invert` and `fold`; the inverse is never 
 |---|---|---|
 | `nested/extract` | `{ id }` | Replaces a &lt;Nested> scene by its contents: one free track per inner track, inserted below, every item at the time it played; on a sequence a &lt;Gap> keeps its slot. |
 
+## `slide/`
+
+| action | params | what it does |
+|---|---|---|
+| `slide/add` | `{ slideId, position?, duration?, node?, slides? }` | Adds an empty slide to the composition's `<Slides>`, at `position` among the slides counted from 0 (left out: after the last). The slides after it start later, and their numbers go up by one. `duration` is its own length in seconds; left out, it is as long as its `<Slides>` says. A composition with no `<Slides>` gets one, written after everything else in it. `node` is a whole slide with what it holds, and `slides` the `<Slides>` to make for it and the child of the composition it goes after: both as the undo of slide/remove gives them. |
+| `slide/remove` | `{ slideId }` | Deletes a slide and everything on it. The slides after it start earlier, and their numbers go down by one. The `<Slides>` goes with its last slide. |
+| `slide/reorder` | `{ slideId, position }` | Moves a slide to `position` among the slides, counted from 0, with everything on it. |
+
 ## `source/`
 
 | action | params | what it does |
@@ -203,13 +211,13 @@ Every action has `validate`, `apply`, `invert` and `fold`; the inverse is never 
 
 | action | params | what it does |
 |---|---|---|
-| `track/add` | `{ trackId, position?, layout?, role?, name?, camera? }` | Adds an empty track at `position` (last by default), with an optional layout, role and name. Positions count the composition's rows in file order, a camera's tracks in the camera's place. The track lands after the row below it and in that row's parent, so above one of the camera's tracks it is the camera's too; `camera` decides at the camera's edge (true: inside, false: outside). |
+| `track/add` | `{ trackId, position?, layout?, role?, name?, camera?, slide? }` | Adds an empty track at `position` (last by default), with an optional layout, role and name. Positions count the composition's rows in file order, a camera's tracks in the camera's place. The track lands after the row below it and in that row's parent, so above one of the camera's tracks it is the camera's too; `camera` decides at the camera's edge (true: inside, false: outside). |
 | `track/consolidate` | `{ trackId }` | Free tracks only: packs every element from 0 with no gaps, keeping their order. |
 | `track/duplicate` | `{ sourceTrackId, trackId, idMap, position?, camera? }` | Copies a track and its contents to `position` (below the source by default), named "&lt;name> Copy"; `idMap` names the copies, other ids get a `_<trackId>` suffix, and anchors inside the track follow the copies. |
 | `track/remove` | `{ trackId }` | Deletes a track and everything on it. |
 | `track/rename` | `{ trackId, name }` | Sets the track's name. |
 | `track/reorder` | `{ trackId, position, camera?, depth? }` | Moves the track to `position` in the stack, counted as in track/add. Moved above one of the camera's tracks it joins the camera, and moved away it leaves; `camera` decides at the camera's edge. A track that leaves the camera loses its `depth`, which only a camera reads; `depth` gives one to a track that lands inside (an undo puts it back). |
-| `track/restore` | `{ trackId, node, position, camera? }` | The undo of track/remove: puts the track back where it was, with its contents. |
+| `track/restore` | `{ trackId, node, position, camera?, slide? }` | The undo of track/remove: puts the track back where it was, with its contents; into its `slide`, when it had one. |
 | `track/restorePositions` | `{ trackId, positions }` | Sets the `start` of several elements at once; the undo of track/consolidate and of clip/closeGapBefore on a free track. |
 | `track/setFlag` | `{ trackId, flag, value }` | Turns one track flag on or off: `locked`, `hidden`, `muted` or `solo`. |
 | `track/setGroup` | `{ trackId, group? }` | Puts the track in a group, or takes it out when `group` is omitted. |

@@ -1,7 +1,6 @@
 import { kindsWhere, kindTakes } from "@uberscene/kit/schema";
 
 import type { Json } from "../../patches/types";
-import { startSeconds } from "../../time";
 import { define, makePropHandler, placementProps, rawProp } from "../handler-kit";
 import type { Handlers } from "../registry";
 import { invalid, ok } from "../types";
@@ -91,10 +90,14 @@ export const clipPropsHandlers = {
         if (p.anchor === undefined) {
           const item = state.items.get(p.id);
           const free = item !== undefined && state.tracks.find((t) => t.id === item.track)?.layout === "free";
-          return placementProps(free ? { start: startSeconds(item) } : { after: null });
+          return placementProps(
+            free ? { start: item.range.start.toSeconds() } : { after: null },
+            state,
+            item?.track ?? null,
+          );
         }
         return {
-          ...placementProps({ anchor: p.anchor, offset: p.offset ?? 0 }),
+          ...placementProps({ anchor: p.anchor, offset: p.offset ?? 0 }, state, null),
           ...(p.anchor !== rawProp(state, p.id, "anchor") ? { at: undefined } : {}),
         };
       },

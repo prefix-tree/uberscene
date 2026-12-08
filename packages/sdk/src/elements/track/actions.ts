@@ -18,7 +18,7 @@ import type { Handlers } from "../../actions/registry";
 import { type ActionInput, invalid, type NodeSpec, nodeSpecOf, ok } from "../../actions/types";
 import type { PatchLog } from "../../patches/types";
 import type { Placement, ResolvedState } from "../../resolve/resolve";
-import { S, startSeconds, T } from "../../time";
+import { S, T } from "../../time";
 import { makesOnTrack } from "..";
 import { gapNode } from "../gap";
 
@@ -47,7 +47,51 @@ function trackIndex(state: Tree, trackId: string): number {
 
 /** Whether a track is written inside the camera. */
 function inCamera(state: Tree, trackId: string): boolean {
-  return rawNode(state, trackId)?.parent !== state.tree.root.id;
+  return rawNode(state, rawNode(state, trackId)?.parent ?? "")?.kind === "camera";
+}
+
+type Node = NonNullable<ReturnType<typeof rawNode>>;
+
+/** The slide a track is written in: none for a track of the composition or of the camera. */
+function slideOf(state: Tree, trackId: string): Node | undefined {
+  const parent = rawNode(state, rawNode(state, trackId)?.parent ?? "");
+  return parent?.kind === "slide" ? parent : undefined;
+}
+
+/** The slide named `id`, or undefined when no slide has that id. */
+function slideNamed(state: Tree, id: string): Node | undefined {
+  const node = rawNode(state, id);
+  return node?.kind === "slide" ? node : undefined;
+}
+
+/** The tracks a slide holds, in the file's order: positions inside a slide count these. */
+const slideTracks = (slide: Node): string[] => slide.children.filter((c) => c.kind === "track").map((c) => c.id);
+
+/** Where a track goes to stand at `position` among a slide's tracks, `without` the track being moved. */
+function slidePlace(
+  slide: Node,
+  position: number | undefined,
+  without?: string,
+): { parent: string; after: string | null } {
+  const list = slideTracks(slide).filter((id) => id !== without);
+  const at = Math.max(0, Math.min(position ?? list.length, list.length));
+  return { parent: slide.id, after: at === 0 ? null : (list[at - 1] as string) };
+}
+
+/** Where a track stands among the tracks of its slide. */
+const slideIndex = (slide: Node, trackId: string): number => slideTracks(slide).indexOf(trackId);
+
+/** What `validate` says of a `slide` param that names no slide; null when it is left out or names one. */
+function unknownSlide(state: Tree, slide: string | undefined) {
+  return slide === undefined || slideNamed(state, slide)
+    ? null
+    : invalid({ code: "ELEMENT_NOT_FOUND", message: `slide "${slide}" does not exist` });
+}
+
+/** Where a track's times are counted from: the start of its slide, or the start of the video. */
+function originOf(state: ResolvedState, trackId: string): Time {
+  const slide = state.tracks.find((t) => t.id === trackId)?.slide;
+  return state.slides?.find((s) => s.id === slide)?.range.start ?? Time.ZERO;
 }
 
 /**
@@ -100,7 +144,9 @@ function betweenTransitions(state: ResolvedState, trackId: string): Placement[] 
 
 function toFree(log: PatchLog, state: ResolvedState, trackId: string): void {
   setProps(log, trackId, { layout: "free" });
-  for (const item of sequenced(state, trackId)) setProps(log, item.id, { start: startSeconds(item) });
+  // In a slide a start is seconds into the slide.
+  const origin = originOf(state, trackId);
+  for (const item of sequenced(state, trackId)) setProps(log, item.id, { start: S(item.range.start.minus(origin)) });
   for (const x of betweenTransitions(state, trackId))
     setProps(log, x.id, { on: (x.between as readonly [string, string])[0], edge: "out" });
   for (const gap of gapsOf(state, trackId)) log.append({ op: "remove", id: gap.id });
@@ -129,7 +175,8 @@ function undoToFree(before: ResolvedState, trackId: string): ActionInput[] {
 function plannedGaps(state: ResolvedState, trackId: string): { spec: NodeSpec; nextId: string }[] {
   const out: { spec: NodeSpec; nextId: string }[] = [];
   const taken = new Set<string>();
-  let cursor = Time.ZERO;
+  // A slide's track is placed from the start of its slide.
+  let cursor = originOf(state, trackId);
   for (const item of sequenced(state, trackId)) {
     const hole = item.range.start.minus(cursor);
     if (hole.isAfter(EPS)) {
@@ -198,16 +245,20 @@ export const trackHandlers = {
     validate: (a, state) =>
       state.items.has(a.params.trackId) || state.tree.byId.has(a.params.trackId)
         ? invalid({ code: "DUPLICATE_ID", message: `"${a.params.trackId}" exists` })
-        : ok,
+        : (unknownSlide(state, a.params.slide) ?? ok),
     apply: (a, log, ctx) => {
       const tracks = rows(ctx.before).filter((c) => c.kind === "track");
-      const { parent, after } = trackPlace(
-        ctx.before,
-        tracks,
-        a.params.position ?? tracks.length,
-        // A track added without a position goes on top of the stack, over the camera and not in it.
-        a.params.camera ?? (a.params.position === undefined ? false : undefined),
-      );
+      const slide = a.params.slide === undefined ? undefined : slideNamed(ctx.before, a.params.slide);
+      // In a slide, a position counts the slide's own tracks, and a track with none goes on top of them.
+      const { parent, after } = slide
+        ? slidePlace(slide, a.params.position)
+        : trackPlace(
+            ctx.before,
+            tracks,
+            a.params.position ?? tracks.length,
+            // A track added without a position goes on top of the stack, over the camera and not in it.
+            a.params.camera ?? (a.params.position === undefined ? false : undefined),
+          );
       const props: Record<string, never> = { id: a.params.trackId } as never;
       const p = props as Record<string, unknown>;
       if (a.params.layout) p.layout = a.params.layout;
@@ -227,15 +278,20 @@ export const trackHandlers = {
             ? ok
             : invalid({ code: "ELEMENT_NOT_FOUND", message: `track "${a.params.trackId}" does not exist` }),
         apply: (a, log) => log.append({ op: "remove", id: a.params.trackId }),
-        invert: (a, before) => ({
-          type: "track/restore",
-          params: {
-            trackId: a.params.trackId,
-            node: nodeSpecOf(rawNode(before, a.params.trackId)!),
-            position: trackIndex(before, a.params.trackId),
-            ...(inCamera(before, a.params.trackId) ? { camera: true } : {}),
-          },
-        }),
+        invert: (a, before) => {
+          const slide = slideOf(before, a.params.trackId);
+          return {
+            type: "track/restore",
+            params: {
+              trackId: a.params.trackId,
+              node: nodeSpecOf(rawNode(before, a.params.trackId)!),
+              // A slide's track goes back into its slide, where it stood among that slide's tracks.
+              position: slide ? slideIndex(slide, a.params.trackId) : trackIndex(before, a.params.trackId),
+              ...(slide ? { slide: slide.id } : {}),
+              ...(inCamera(before, a.params.trackId) ? { camera: true } : {}),
+            },
+          };
+        },
         fold: () => [],
       },
       // A duck under the track and a camera's push for what is on it go with it.
@@ -247,9 +303,12 @@ export const trackHandlers = {
     validate: (a, state) =>
       rawNode(state, a.params.trackId)
         ? invalid({ code: "DUPLICATE_ID", message: `"${a.params.trackId}" exists` })
-        : ok,
+        : (unknownSlide(state, a.params.slide) ?? ok),
     apply: (a, log, ctx) => {
-      const { parent, after } = trackPlace(ctx.before, rows(ctx.before), a.params.position, a.params.camera ?? false);
+      const slide = a.params.slide === undefined ? undefined : slideNamed(ctx.before, a.params.slide);
+      const { parent, after } = slide
+        ? slidePlace(slide, a.params.position)
+        : trackPlace(ctx.before, rows(ctx.before), a.params.position, a.params.camera ?? false);
       insertNode(log, parent, after, a.params.node);
     },
     invert: (a) => ({ type: "track/remove", params: { trackId: a.params.trackId } }),
@@ -285,8 +344,12 @@ export const trackHandlers = {
         ),
         children: (spec.children ?? []).map(copy),
       });
-      const pos = a.params.position ?? trackIndex(ctx.before, source.id) + 1;
-      const { parent, after } = trackPlace(ctx.before, rows(ctx.before), pos, a.params.camera);
+      // A copy of a slide's track stays in that slide: a position counts the slide's own tracks.
+      const slide = slideOf(ctx.before, source.id);
+      const pos = a.params.position ?? (slide ? slideIndex(slide, source.id) : trackIndex(ctx.before, source.id)) + 1;
+      const { parent, after } = slide
+        ? slidePlace(slide, pos)
+        : trackPlace(ctx.before, rows(ctx.before), pos, a.params.camera);
       const spec = copy(nodeSpecOf(source));
       // A copy that lands outside the camera leaves its depth behind: only a camera reads one.
       const { depth: _depth, ...kept } = spec.props;
@@ -332,6 +395,12 @@ export const trackHandlers = {
         ? ok
         : invalid({ code: "ELEMENT_NOT_FOUND", message: "track does not exist" }),
     apply: (a, log, ctx) => {
+      // A slide's track moves among the tracks of its slide, and stays in it: a position counts those.
+      const slide = slideOf(ctx.before, a.params.trackId);
+      if (slide) {
+        log.append({ op: "move", id: a.params.trackId, ...slidePlace(slide, a.params.position, a.params.trackId) });
+        return;
+      }
       const siblings = rows(ctx.before).filter((c) => c.id !== a.params.trackId);
       const pos = Math.max(0, Math.min(a.params.position, siblings.length));
       const { parent, after } = trackPlace(ctx.before, siblings, pos, a.params.camera);
@@ -343,6 +412,12 @@ export const trackHandlers = {
       else if (!outside && a.params.depth !== undefined) setProps(log, a.params.trackId, { depth: a.params.depth });
     },
     invert: (a, before) => {
+      const slide = slideOf(before, a.params.trackId);
+      if (slide)
+        return {
+          type: "track/reorder",
+          params: { trackId: a.params.trackId, position: slideIndex(slide, a.params.trackId) },
+        };
       const depth = before.tracks.find((t) => t.id === a.params.trackId)?.depth;
       return {
         type: "track/reorder",
@@ -378,7 +453,11 @@ export const trackHandlers = {
       type: "track/restorePositions",
       params: {
         trackId: a.params.trackId,
-        positions: orderedItems(before, a.params.trackId).map((i) => ({ id: i.id, start: startSeconds(i) })),
+        // As each start is written: in a slide, seconds into the slide.
+        positions: orderedItems(before, a.params.trackId).map((i) => ({
+          id: i.id,
+          start: S(i.range.start.minus(originOf(before, a.params.trackId))),
+        })),
       },
     }),
     fold: () => [],

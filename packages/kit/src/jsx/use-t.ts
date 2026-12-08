@@ -3,6 +3,16 @@
  * Player installs an implementation. Fixtures and the resolver never call
  * them: Layer interiors are opaque and are not expanded.
  */
+/** The slide a layer is on: what a page number or a row of dots reads. */
+export interface LayerSlide {
+  /** The slide's id. */
+  readonly id: string;
+  /** Its number among the slides, from 1. */
+  readonly number: number;
+  /** How many slides the composition has. */
+  readonly count: number;
+}
+
 export interface LayerClock {
   /** 0..1 progress through the layer. */
   readonly t: number;
@@ -16,6 +26,8 @@ export interface LayerClock {
   readonly time: number;
   /** The composition's frame rate. */
   readonly fps: number;
+  /** The slide the layer is on, when its track is written in a `<Slide>`. */
+  readonly slide?: LayerSlide;
 }
 
 /**
@@ -42,6 +54,14 @@ export function useT(): number {
     throw new Error("useT() needs a Player. The kit does not render; install one with installLayerClock().");
   }
   return impl().t;
+}
+
+/**
+ * The slide the enclosing `<Layer>` is on, with its number and the count of slides; `useLayer().slide`. Undefined on a
+ * track outside the slides.
+ */
+export function useSlide(): LayerSlide | undefined {
+  return useLayer().slide;
 }
 
 export function installLayerClock(fn: (() => LayerClock) | null): void {

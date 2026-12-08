@@ -316,8 +316,17 @@ export function formatTimeline(file: string, rows: TimelineRows): string {
     return `  ${parts.join("  ")}`;
   };
 
+  // A carousel's slides, each with when it shows and the moment its still is taken.
+  if (rows.slides) {
+    lines.push("slides");
+    for (const slide of rows.slides)
+      lines.push(
+        `  ${String(slide.number).padStart(2, "0")}  ${slide.id}  ${seconds(slide.start)}–${seconds(slide.end)}  still at ${seconds(slide.still)}${slide.tracks.length > 0 ? `  tracks: ${slide.tracks.join(", ")}` : ""}`,
+      );
+  }
   for (const track of [...rows.tracks].sort((a, b) => a.order - b.order)) {
     const flags = [
+      track.slide !== undefined && `slide ${track.slide}`,
       track.hidden && "hidden",
       track.muted && "muted",
       track.solo && "solo",
@@ -331,7 +340,12 @@ export function formatTimeline(file: string, rows: TimelineRows): string {
     );
     for (const e of rows.elements) if (e.track === track.id && e.parent === track.id) lines.push(line(e));
   }
-  const loose = rows.elements.filter((e) => e.track === null && !isCue(e.kind));
+  // The slides are listed above, so they and what holds them are not listed again under the composition.
+  const slideIds = new Set(rows.slides?.map((slide) => slide.id));
+  const slideHolders = new Set(rows.elements.filter((e) => slideIds.has(e.id)).map((e) => e.parent));
+  const loose = rows.elements.filter(
+    (e) => e.track === null && !isCue(e.kind) && !slideIds.has(e.id) && !slideHolders.has(e.id),
+  );
   if (loose.length > 0) {
     lines.push("composition");
     for (const e of loose) {

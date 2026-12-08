@@ -114,6 +114,65 @@ describe("Editor", () => {
     await m.unmount();
   });
 
+  it("shows a file with slides: each slide's elements are listed under its tracks, and a slide can be selected", async () => {
+    const slides = `import { Composition, Slide, Slides, Title, Track } from "@uberscene/kit";
+export default function Video() {
+  return (
+    <Composition fps={30} width={640} height={360}>
+      <Track id="chrome" layout="free">
+        <Title id="brand" start={0} duration="fill">Brand</Title>
+      </Track>
+      <Slides duration={1}>
+        <Slide id="one">
+          <Track id="one-words" layout="free">
+            <Title id="one-title">One</Title>
+          </Track>
+        </Slide>
+        <Slide id="two">
+          <Track id="two-words" layout="free">
+            <Title id="two-title">Two</Title>
+          </Track>
+        </Slide>
+      </Slides>
+    </Composition>
+  );
+}
+`;
+    const executor = new Executor({ tree: collectModule(loadModule(slides) as never), manifest: { assets: {} } });
+    function AddSlide() {
+      const edit = useEdit();
+      return (
+        <button
+          type="button"
+          id="add"
+          onClick={() => edit.execute({ type: "slide/add", params: { slideId: "three" } })}
+        />
+      );
+    }
+    const m = await mount(
+      <Editor.Root executor={executor} media={{}} coreOptions={coreOptions()}>
+        <Editor.Preview />
+        <Editor.Layers />
+        <Editor.Timeline />
+        <AddSlide />
+      </Editor.Root>,
+    );
+    const under = (track: string) =>
+      [...m.container.querySelectorAll<HTMLElement>(`[data-editor-track="${track}"] [data-editor-layer]`)].map(
+        (b) => b.dataset.editorLayer,
+      );
+    expect(under("chrome")).toEqual(["brand"]);
+    expect(under("one-words")).toEqual(["one-title"]);
+    expect(under("two-words")).toEqual(["two-title"]);
+    // The slides themselves are rows with no track.
+    expect(under("")).toEqual(["slides", "one", "two"]);
+    await m.click('[data-editor-layer="two"]');
+    expect(m.$('[data-editor-layer="two"]')!.getAttribute("aria-pressed")).toBe("true");
+    await m.click("#add");
+    expect(under("")).toEqual(["slides", "one", "two", "three"]);
+    await m.unmount();
+  });
+
   it("useEdit throws in a read-only editor", async () => {
     const state = fixtureState();
     function Bad() {
