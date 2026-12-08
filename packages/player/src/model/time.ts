@@ -1,4 +1,4 @@
-import type { LayerClock } from "@uberscene/kit";
+import type { LayerClock, LayerSlide } from "@uberscene/kit";
 import {
   frameAtSeconds,
   frameStartSeconds,
@@ -49,10 +49,18 @@ export function localT(p: Placement, t: number): number {
 }
 
 /** What `useLayer()` returns inside a Layer: progress plus real seconds. */
-export function layerClock(p: Placement, t: number, fps: number): LayerClock {
+export function layerClock(p: Placement, t: number, fps: number, slide?: LayerSlide): LayerClock {
   const duration = Math.max(0, lengthSeconds(p));
   const elapsed = Math.min(duration, Math.max(0, secondsSinceStart(p, t)));
-  return { t: localT(p, t), elapsed, remaining: duration - elapsed, duration, time: t, fps };
+  return {
+    t: localT(p, t),
+    elapsed,
+    remaining: duration - elapsed,
+    duration,
+    time: t,
+    fps,
+    ...(slide ? { slide } : {}),
+  };
 }
 
 /**

@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import { layerEngine } from "@uberscene/kit/schema";
-import { secondsSinceStart } from "@uberscene/sdk/resolver";
+import { secondsSinceStart, slideOfTrack } from "@uberscene/sdk/resolver";
 
 import { layerClock } from "../../model/time";
 import { dataAttrs, type ElementProps, overlayStyle } from "../../overlays/layout";
@@ -26,7 +26,7 @@ export function Layer(p: ElementPropsOf<"layer"> & { readonly interior: ReactNod
   const comp = p.state.composition;
   const { size } = overlaySize(p.state, p.placement, p.children, secondsSinceStart(p.placement, p.time));
   const style = overlayStyle(p, size);
-  const clock = layerClock(p.placement, p.time, comp.fps);
+  const clock = layerClock(p.placement, p.time, comp.fps, slideOfTrack(p.state, p.placement.track));
   const ref = useRef<HTMLDivElement>(null);
   // Every render, not only when time moves: an interior that mounts new CSS animations must not let them run free.
   useLayoutEffect(() => {
