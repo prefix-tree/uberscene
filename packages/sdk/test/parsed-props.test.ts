@@ -1,12 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import { SCHEMAS_BY_KIND, schemaFor } from "@uberscene/kit/schema";
-import { type AssetManifest, type Placement, resolve } from "@uberscene/sdk";
+import { type Placement, resolve } from "@uberscene/sdk";
 
-import { CORPUS, type CorpusFile, treeOf } from "./editing/corpus";
+import { CORPUS, type CorpusFile, folder, treeOf } from "./editing/corpus";
 import { propsOf } from "./helpers";
 
 // A placement typed by its kind says its props are what its schema parses to. This holds the resolver to it, on every
@@ -20,17 +17,11 @@ const schemaOf = (p: Placement) => schemaFor(p.kind, p.props) ?? SCHEMAS_BY_KIND
 const plain = (value: unknown): unknown =>
   JSON.parse(JSON.stringify(value, (_key, v) => (typeof v === "function" ? "[function]" : v)));
 
-/** The guide's small films too: each shows one thing the resolver makes items for (a link's keys, a follow, shape keys). */
-const showcase = join(import.meta.dirname, "..", "..", "..", "examples", "showcase");
-const GUIDE: CorpusFile[] = readdirSync(join(showcase, "guide"))
-  .filter((f) => f.endsWith(".tsx"))
-  .sort()
-  .map((f) => ({
-    name: join("examples/showcase/guide", f),
-    text: readFileSync(join(showcase, "guide", f), "utf8"),
-    manifest: JSON.parse(readFileSync(join(showcase, "uberscene.json"), "utf8")) as AssetManifest,
-    files: {},
-  }));
+/**
+ * The guide's small films too: each shows one thing the resolver makes items for (a link's keys, a follow, shape
+ * keys), read with the modules it imports (a file nested in another).
+ */
+const GUIDE: CorpusFile[] = folder("examples/showcase", ["guide"]).filter((file) => file.name.includes("/guide/"));
 
 describe("parsed props", () => {
   for (const file of [...CORPUS, ...GUIDE]) {
