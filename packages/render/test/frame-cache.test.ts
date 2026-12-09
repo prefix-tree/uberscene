@@ -392,3 +392,47 @@ export default function Video() {
     expect(ping[0]).not.toBe(looped[0]);
   });
 });
+
+describe("a nested file", () => {
+  const band = (colour: string) =>
+    `import { Composition, Shape, Track } from "@uberscene/kit";
+export default function Band({ size = 40 }: { size?: number }) {
+  return (
+    <Composition fps={24} width={100} height={200}>
+      <Track id="t" layout="free"><Shape id="dot" type="circle" start={0} duration={1} width={size} height={size} fill="${colour}" /></Track>
+    </Composition>
+  );
+}`;
+  const outer = (props: string) => `
+import { Clip, Composition, Nested, Track } from "@uberscene/kit";
+import Band from "./band";
+${MANIFEST}
+export default function Video() {
+  return (
+    <Composition fps={30} width={640} height={360}>
+      <Track id="main"><Clip id="first" src="asset:a" in={0} out={2} /></Track>
+      <Track id="over" layout="free"><Nested id="band" of={Band} ${props} start={1} duration={0.5} /></Track>
+    </Composition>
+  );
+}`;
+  // Frame 6: the clip alone. Frame 36: the nested file over it.
+  const frames = [6, 36];
+
+  it("keys the frames it is on by the `props` its scene is called with", async () => {
+    writeFileSync(join(dir, "band.tsx"), band("#ffffff"));
+    const [small, big] = [
+      await keysOf(outer("props={{ size: 40 }}"), frames),
+      await keysOf(outer("props={{ size: 80 }}"), frames),
+    ];
+    expect(await keysOf(outer("props={{ size: 40 }}"), frames)).toEqual(small);
+    expect(frames.filter((_, i) => small[i] !== big[i])).toEqual([36]);
+  });
+
+  it("keys the frames it is on by the text of the file it imports", async () => {
+    writeFileSync(join(dir, "band.tsx"), band("#ffffff"));
+    const white = await keysOf(outer(""), frames);
+    writeFileSync(join(dir, "band.tsx"), band("#ff0000"));
+    const red = await keysOf(outer(""), frames);
+    expect(frames.filter((_, i) => white[i] !== red[i])).toEqual([36]);
+  });
+});

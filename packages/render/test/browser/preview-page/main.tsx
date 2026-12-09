@@ -1,5 +1,6 @@
 // The preview as a page shows it: the real <Player>, not the export's, for the browser tests of what the preview
-// draws (motion blur paused and playing). The test serves the file's source and its media; the page plays it.
+// draws (motion blur paused and playing, a nested composition). The test serves the file's source and its media; the
+// page plays it.
 import "@uberscene/player/fonts.css";
 
 import { createRef } from "react";
@@ -17,6 +18,13 @@ export interface PreviewApi {
     from: number,
     ms: number,
   ): Promise<{ readonly png: string; readonly frameMs: readonly number[]; readonly paintMs: readonly number[] }>;
+  /**
+   * Pauses at `t` and, once that frame is drawn, says where the composition is on the page, for a screenshot of what
+   * the player shows there: its canvases and the overlays over them.
+   */
+  still(
+    t: number,
+  ): Promise<{ readonly x: number; readonly y: number; readonly width: number; readonly height: number }>;
   /** Whether the player shows a blurred frame now. */
   blurShown(): boolean;
   /** Moves the play head to `t` and says at once whether a blurred frame is still shown. */
@@ -33,8 +41,16 @@ declare global {
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 async function start(): Promise<void> {
-  const job = (await (await fetch("/job.json")).json()) as { source: string; manifest: AssetManifest };
-  const mod = loadModule(job.source, { imports: installFreeCodeLibraries() });
+  const job = (await (await fetch("/job.json")).json()) as {
+    source: string;
+    manifest: AssetManifest;
+    /** The local files the file imports, by path, when it imports any. */
+    files?: Record<string, string>;
+  };
+  const mod = loadModule(job.source, {
+    imports: installFreeCodeLibraries(),
+    ...(job.files ? { files: job.files } : {}),
+  });
   const props = { ...(mod.defaults ?? {}) };
   const state = resolve(collectModule(mod as never, props), job.manifest);
   const media = {
@@ -90,6 +106,13 @@ async function start(): Promise<void> {
       core.pause();
       off();
       return { png, frameMs, paintMs };
+    },
+    async still(t) {
+      await core.seekTo(t);
+      // Two frames of the page: the overlays React drew for this time are laid out and painted.
+      for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+      const { x, y, width, height } = shown().getBoundingClientRect();
+      return { x, y, width, height };
     },
     blurShown: () => core.blurShown,
     async seekShown(t) {
