@@ -118,26 +118,43 @@ function PageNumber() {
 
 ## Exporting the pages
 
-After a file resolves, `state.slides` lists the slides in order: each one's `id`, its `number`, and the `range` of
-the video it fills. `slideStillTime` gives the moment to take a slide's still: the start of the frame in the middle
-of the slide.
+`--slides` writes one image per slide:
+
+```sh
+npx uberscene carousel.tsx --slides
+```
+
+The images are `out/carousel-1.png`, `out/carousel-2.png` and so on: the file's name, then the slide's number.
+`--out <folder>` names another folder, and `--format jpg` writes JPEGs. Each image is the frame in the middle of its
+slide, at the composition's size.
+
+A slide that plays a file made elsewhere, such as a video another export rendered, takes it with `--asset`:
+
+```sh
+npx uberscene carousel.tsx --slides --asset demo-short=renders/demo.webm
+```
+
+`--asset <id>=<file>` gives the file for one asset over the media folder. It works with every export, and may be
+written more than once.
+
+From a script, `renderSlides` does the same with one browser for all the slides:
 
 ```ts
-import { directoryResolver, loadVideo, renderStill } from "@uberscene/render";
-import { slideStillTime } from "@uberscene/sdk";
+import { directoryResolver, loadVideo, renderSlides } from "@uberscene/render";
 
 const video = await loadVideo("carousel.tsx");
-const media = directoryResolver("media", video.manifest);
-for (const slide of video.state.slides ?? []) {
-  await renderStill({
-    state: video.state,
-    media,
-    out: `out/page-${slide.number}.png`,
-    time: slideStillTime(slide, video.state.composition.rate),
-    source: video.source,
-  });
-}
+await renderSlides({
+  state: video.state,
+  source: video.source,
+  media: directoryResolver("media", video.manifest, { "demo-short": "renders/demo.webm" }),
+  dir: "out",
+  name: "page",
+});
 ```
+
+After a file resolves, `state.slides` lists the slides in order: each one's `id`, its `number`, and the `range` of
+the video it fills. `slideStillTime` (from `@uberscene/sdk`) gives the moment a slide's still is taken: the start of
+the frame in the middle of the slide.
 
 `uberscene inspect` lists the slides with the seconds each fills, its still's moment and its tracks. In its JSON, a
 track's row says its `slide`.

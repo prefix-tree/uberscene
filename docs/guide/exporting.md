@@ -65,6 +65,7 @@ npx uberscene queue jobs.json
 | `video.webm` | VP9 video and Opus sound. |
 | `sound.mp3`, `sound.wav` | The soundtrack alone. |
 | `poster.png`, `poster.jpg` with `--still 2` | One frame, at 2 seconds. |
+| a folder with `--slides` | One image per [slide](./slides#exporting-the-pages). |
 
 `--codec av1` writes AV1 video in either container. With the [native codecs](#native-codecs-experimental) on,
 `--codec prores` writes ProRes to a `.mov`.
