@@ -49,7 +49,7 @@ The elements a file is written in: the timeline (clips, tracks, transitions, cap
 ## Structure
 
 <div class="cc-cards">
-<PreviewCard code title="<Nested>" link="/reference/elements/nested" src="previews/elements/nested" text="A sequence written once as a component and placed like a clip. Inside it, overlays draw above its footage, and a mask, feather, vignette, grain, shader effect or shader transition on the Nested applies to its footage, not its overlays." />
+<PreviewCard code title="<Nested>" link="/reference/elements/nested" src="previews/elements/nested" text="A sequence written once as a component and placed like a clip, or another file's whole composition (its default export), drawn at its own size and frame rate and fitted like a clip of that size. Inside it, overlays draw above its footage, and a mask, feather, vignette, grain, shader effect or shader transition on the Nested applies to its footage, not its overlays." />
 <PreviewCard code title="<Multicam>" link="/reference/elements/multicam" src="previews/elements/multicam" text="Several camera angles of one take; <Cut>s pick which one shows." />
 <PreviewCard code title="<Angle>" link="/reference/elements/angle" src="previews/elements/multicam" text="One camera of a <Multicam>: its asset and sync offset." />
 <PreviewCard code title="<Cut>" link="/reference/elements/cut" src="previews/elements/multicam" text="Switches a <Multicam> to an angle at a moment." />

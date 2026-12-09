@@ -46,6 +46,7 @@ const GUIDE = [
   "white-balance",
   "colour-grade",
   "effect-order",
+  "nested-file",
 ];
 /** The reference's demos, one per built-in effect and transition, written by `pnpm docs:gen`. */
 const DEMOS = ["effects", "transitions", "components"].flatMap((dir) =>
@@ -55,9 +56,9 @@ const DEMOS = ["effects", "transitions", "components"].flatMap((dir) =>
 );
 
 /** A file evaluated as the CLI evaluates it: with its own modules (a block it placed) read from the project. */
-function load(source: string): ReturnType<typeof loadModule> {
+function load(source: string, folder = root): ReturnType<typeof loadModule> {
   const files = gatherLocalFiles(source, (path) =>
-    existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined,
+    existsSync(join(folder, path)) ? readFileSync(join(folder, path), "utf8") : undefined,
   );
   return loadModule(source, { files });
 }
@@ -92,7 +93,8 @@ it("draws three.js or Motion in the four new examples", () => {
 describe.each(GUIDE)("guide/%s.tsx", (name) => {
   it("resolves without errors and lints clean", () => {
     const source = readFileSync(join(root, "guide", `${name}.tsx`), "utf8");
-    const state = resolve(collectModule(loadModule(source) as never, {}), manifest);
+    // With its own modules: one of them nests another showcase file.
+    const state = resolve(collectModule(load(source, join(root, "guide")) as never, {}), manifest);
     expect(state.errors).toEqual([]);
     expect(lint(source, { manifest }).map((d) => `${d.rule}: ${d.message}`)).toEqual([]);
   });

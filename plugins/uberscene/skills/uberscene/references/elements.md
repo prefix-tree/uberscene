@@ -511,7 +511,7 @@ No children. [All elements](https://uberscene.prefixtree.xyz/reference/elements/
 
 ## `<Nested>`
 
-A sequence written once as a component and placed like a clip. Inside it, overlays draw above its footage, and a mask, feather, vignette, grain, shader effect or shader transition on the Nested applies to its footage, not its overlays.
+A sequence written once as a component and placed like a clip, or another file's whole composition (its default export), drawn at its own size and frame rate and fitted like a clip of that size. Inside it, overlays draw above its footage, and a mask, feather, vignette, grain, shader effect or shader transition on the Nested applies to its footage, not its overlays.
 
 ### Props
 
@@ -529,7 +529,8 @@ A sequence written once as a component and placed like a clip. Inside it, overla
 | `blend` | "normal" \| "multiply" \| "screen" \| "overlay" \| "darken" \| … 13 more |  |  | How it mixes with what is under it, as CSS `mix-blend-mode` does. |
 | `effects` | { type, enabled }[] |  |  | Effects drawn on it, in order: each `{ type, ...params }`, a param written as keys to animate it. |
 | `blendOpacity` | number (0..1) |  |  | How strongly it blends: multiplied into its opacity. |
-| `of` | any \| string |  | yes | A pure helper component returning tracks, or a file reference. Validated at collect time. |
+| `of` | any |  | yes | The scene: a component that returns tracks, drawn in this composition's frame, or one that returns a whole `<Composition>` (another file's default export), drawn at its own size and frame rate and fitted like a clip. |
+| `props` | object |  |  | What the scene is called with. Left out, it is called with this element's own props, without `of` and `id`. |
 | `in` | number (0..∞) \| string |  |  | Where in the nested sequence it starts, in its own seconds. |
 | `out` | number (0..∞) \| string |  |  | Where in the nested sequence it ends, as `in`. |
 | `loop` | true \| { iterationCount, direction } |  |  | Plays the scene pass after pass, in CSS's animation words: `true` repeats it for as long as the element lasts; `{ iterationCount, direction }` says how many passes (left out, as long as the element lasts) and which way each plays. One pass is `in` to `out` (or the scene's end). |

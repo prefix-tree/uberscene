@@ -180,6 +180,43 @@ pure: no state or effects, and no hooks other than `useT()` and `useLayer()`. Th
 Components that only draw, inside a `<Layer>`, can use any hooks they like.
 :::
 
+## A whole file inside another {#nested-file}
+
+A helper returns elements for this file's frame. Another file is a whole video: its own frame size, its own frame
+rate, its own props. `<Nested>` places either. Import the other file's default export and give it as `of`:
+
+<Example src="previews/guide/nested-file" alt="Two rounded pictures of the same vertical short on a dark page: the whole short on the left with amber type, and the middle of it on the right with teal type, a moment later">
+
+<<< @/../examples/showcase/guide/nested-file.tsx
+
+</Example>
+
+- **Its own size.** The other file is drawn at the width and height its `<Composition>` says, footage and overlays
+  alike, and the result is placed like a clip of that size: `box` says where, `fit` how it fills the box (`contain`
+  when left out), `transform` turns it, rounds its corners and fades it.
+- **A part of it.** `transform.crop` shows a part of its frame, in fractions of its width and height from its top
+  left, as it does for a clip. A crop of the middle half of a 9:16 short fits a box nearly square.
+- **Its own rate.** `in`, `out` and its length are in the other file's seconds. A file at 24 frames a second inside
+  one at 60 holds each of its frames, as a 24 frame clip does.
+- **Its props.** `props` is what the other file's function is called with. The file's `defaults` are not added:
+  write every prop it needs. Without `props`, the function is called with the nested element's own props, without
+  `of` and `id`, as a helper given to `of` always was.
+- **Its sound.** It plays, under the nested element's `volume`. Write `volume={0}` for a silent picture.
+- **Its media.** Its assets are read from this file's manifest, so they must be in it under the same ids.
+
+When `of` returns tracks and no `<Composition>`, nothing changes: the tracks are drawn in this file's frame, at its
+rate.
+
+What does not work:
+
+- `of="file:..."`. A path is not read. The resolver says so and names the fix: import the default export.
+- `nested/extract` on a whole file. Its elements are placed in another frame, so the action is refused and says why.
+- Fonts the other file declares with `font()` or `googleFont()` are found among a file's exports, and `of` takes
+  only the default one. Export them from the file that nests it too: `export { serif } from "./band"`.
+- The layout check does not look inside a nested element.
+
+Its `theme` and `background` are its own and stay inside it.
+
 ## Next
 
 - [Timing](./time): every way to say when.

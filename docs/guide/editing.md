@@ -161,7 +161,8 @@ range the cut resolved to. A cut that ran past its source is cut short where the
 
 **`nested/extract`** writes a scene's tracks into the file: one free track per inner track, inserted after the nested
 element's track, every item at the time it played. On a sequence track a `<Gap>` keeps the slot. A nested element
-with `in`, `out` or a transform is refused, as are scenes with transitions.
+with `in`, `out` or a transform is refused, as are scenes with transitions. So is a scene that is a whole file
+([a `<Composition>` of its own](./the-file#nested-file)): its elements are placed in another frame.
 
 ## Lint
 
