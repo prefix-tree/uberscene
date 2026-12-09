@@ -7,6 +7,7 @@ draws a sheet of its frames to look at, adds media to the manifest, and makes th
 npm install uberscene
 npx uberscene <file.tsx> --out <video.mp4|.webm|.mp3|.wav> [--draft] [options]
 npx uberscene <file.tsx> --still <seconds> --out <image.png|.jpg> [options]
+npx uberscene <file.tsx> --slides [--out <folder>] [--format png|jpg] [options]
 npx uberscene <file.tsx> --check-layout [--safe-zone <zone>] [--subject <x,y,w,h>] [--json] [options]
 npx uberscene <file.tsx> --check-motion [--min <s>] [--step <s>] [--from <s> --to <s>] [--json] [options]
 npx uberscene <file.tsx> --srt <captions.srt> | --vtt <captions.vtt> [--from <s> --to <s>]
@@ -51,9 +52,11 @@ moves it), checked against the hash the package carries. See [Native codecs](htt
 |---|---|
 | `--out <file>` | Where to write. `.mp4` gives H.264 and AAC, `.webm` VP9 and Opus. `.mp3` and `.wav` hold the soundtrack alone. `.mov` gives ProRes, with the [native encoder](https://uberscene.prefixtree.xyz/guide/native-codecs) on. |
 | `--still <s>` | Write the frame at this time instead, to a `.png` or `.jpg` `--out`. It is kept in [the frame cache](#the-frame-cache); `--no-cache` draws it again. |
+| `--slides` | Write one image per [slide](https://uberscene.prefixtree.xyz/guide/slides#exporting-the-pages) instead: `<name>-<n>.png` in the `--out` folder (default `out`), `<name>` the file's name and `n` the slide's number. `--format jpg` writes JPEGs. A file with no slides is an error. Kept in the frame cache like `--still`. |
 | `--srt <file>` `--vtt <file>` | Also write the captions the cut plays as SRT or WebVTT, timed like the export. Without `--out`, write only them ([Subtitle files](https://uberscene.prefixtree.xyz/guide/captions-and-sound#subtitle-files)). |
 | `--manifest <file>` | The asset manifest. Without it, see [Where the manifest and the media are found](#where-the-manifest-and-the-media-are-found). |
 | `--media <dir>` | One file per asset id, with or without an extension (`podcast.webm`, `podcast`). Without it, the same section says where they are looked for. |
+| `--asset <id>=<file>` | The file to read for one asset, over the media folder, repeatable. For an asset that is made elsewhere, such as another export's video. |
 | `--props <json>` | Props for the file's component, over its `defaults`. |
 | `--from <s>` `--to <s>` | Render only this part of the composition. |
 | `--draft` | A render for watching, not keeping: every second frame, each shown twice as long, at half the width and height and the `low` quality preset. Written beside `--out` as `<name>.draft.<ext>` ([A draft](https://uberscene.prefixtree.xyz/guide/exporting#a-draft)). Not with `--still`, `--check-layout`, `--copy` or `look`. |

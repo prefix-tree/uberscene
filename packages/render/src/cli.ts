@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 
 import { isCue, MOMENT_FORMS, subtitles } from "@uberscene/sdk";
@@ -24,7 +24,7 @@ import { formatQueue, readQueue, runQueue } from "./queue";
 import { draftPath, type RenderOptions, renderVideo } from "./renderer";
 import { installSkills } from "./skills";
 import { soundCommand } from "./sounds/cli";
-import { renderStill } from "./still";
+import { renderSlides, renderStill } from "./still";
 import { checkSync, formatSync } from "./sync-check";
 import { CHROME_MILESTONE, cachedChrome, installChrome } from "./web/chrome";
 import { formatWhere, whereThings } from "./where";
@@ -34,6 +34,7 @@ const EXIT_LAYOUT_ISSUES = 3;
 
 const USAGE = `Usage: uberscene <file.tsx> --out <video.mp4|.webm|.mp3|.wav> [--draft] [options]
        uberscene <file.tsx> --still <seconds> --out <image.png|.jpg> [options]
+       uberscene <file.tsx> --slides [--out <folder>] [--format png|jpg] [options]
        uberscene <file.tsx> --check-layout [--safe-zone <zone>] [--subject <x,y,w,h>] [--json] [options]
        uberscene <file.tsx> --check-motion [--min <s>] [--step <s>] [--from <s> --to <s>] [--json] [options]
        uberscene <file.tsx> --srt <captions.srt> | --vtt <captions.vtt> [--from <s> --to <s>]
@@ -161,6 +162,9 @@ const USAGE = `Usage: uberscene <file.tsx> --out <video.mp4|.webm|.mp3|.wav> [--
   --out <file>          where to write; the extension picks the container: .mp4 (H.264 and AAC), .webm (VP9 and
                         Opus), .mov (ProRes, native encoder only), or .mp3/.wav for the soundtrack alone
   --still <s>           write the frame at this time as a PNG or JPEG instead of a video
+  --slides              write one image per <Slide>, as <name>-<n>.png in the --out folder (default: out)
+  --format <png|jpg>    (slides) the kind of image; default png
+  --asset <id>=<file>   the file to read for one asset, over the media folder; repeatable
   --check-layout        print every overlay that leaves the frame or the safe zone, or covers captions or the
                         subject: where it is in the file, when, and how to fix it, as a compiler does; writes no
                         file, and exits 3 when it finds issues
@@ -274,6 +278,9 @@ async function main(): Promise<number> {
       bitrate: { type: "string" },
       quality: { type: "string" },
       still: { type: "string" },
+      slides: { type: "boolean" },
+      format: { type: "string" },
+      asset: { type: "string", multiple: true },
       "check-layout": { type: "boolean" },
       fix: { type: "boolean" },
       json: { type: "boolean" },
@@ -349,6 +356,7 @@ async function main(): Promise<number> {
     ...(values.props ? { props: JSON.parse(values.props) as Record<string, unknown> } : {}),
     ...(values.import ? { imports: Object.fromEntries(values.import.map(readImport)) } : {}),
   };
+  const assets = Object.fromEntries((values.asset ?? []).map(readAsset));
   if (positionals[0] === "queue") {
     if (!positionals[1] || positionals.length > 2) {
       process.stderr.write(USAGE);
@@ -469,7 +477,7 @@ async function main(): Promise<number> {
     const result = await renderLook({
       state: video.state,
       source: video.source,
-      media: directoryResolver(mediaIn(values.media, target, video.manifestPath), video.manifest),
+      media: directoryResolver(mediaIn(values.media, target, video.manifestPath), video.manifest, assets),
       out: resolve(values.out ?? "look.png"),
       fonts: (values.font ?? []).map(readFont),
       onLog: (m: string) => process.stderr.write(`${m}\n`),
@@ -508,7 +516,7 @@ async function main(): Promise<number> {
     const result = await whereThings({
       state: video.state,
       source: video.source,
-      media: directoryResolver(mediaIn(values.media, target, video.manifestPath), video.manifest),
+      media: directoryResolver(mediaIn(values.media, target, video.manifestPath), video.manifest, assets),
       at: values.at,
       fonts: (values.font ?? []).map(readFont),
       onLog: (m: string) => process.stderr.write(`${m}\n`),
@@ -524,13 +532,13 @@ async function main(): Promise<number> {
   const [file] = positionals;
   const checking = Boolean(values["check-layout"] || values["check-motion"] || values["check-sync"]);
   const subtitlesOnly = !values.out && !checking && Boolean(values.srt || values.vtt);
-  if (values.help || !file || (!values.out && !checking && !subtitlesOnly)) {
+  if (values.help || !file || (!values.out && !checking && !subtitlesOnly && !values.slides)) {
     process.stderr.write(USAGE);
     return values.help ? 0 : 2;
   }
   const loaded = await loadVideo(file, loadOptions);
   for (const e of loaded.state.errors) process.stderr.write(`warning: ${e.id ?? "?"}: ${e.message}\n`);
-  const media = directoryResolver(mediaIn(values.media, file, loaded.manifestPath), loaded.manifest);
+  const media = directoryResolver(mediaIn(values.media, file, loaded.manifestPath), loaded.manifest, assets);
   // Subtitles first: they need no rendering, and a long export should not be the thing that delays them.
   for (const [format, path] of [
     ["srt", values.srt],
@@ -595,7 +603,33 @@ async function main(): Promise<number> {
     process.stdout.write(values.json ? `${JSON.stringify(result, null, 2)}\n` : formatLayout(result));
     return result.issues.length > 0 ? EXIT_LAYOUT_ISSUES : 0;
   }
-  const out = values.out as string; // the usage check above: only the checks run without --out
+  if (values.format !== undefined && !values.slides) throw new Error("--format goes with --slides");
+  if (values.slides) {
+    if (values.still !== undefined || values.draft || values.copy)
+      throw new Error(
+        `--slides writes one image per slide; leave out ${values.still !== undefined ? "--still" : values.draft ? "--draft" : "--copy"}`,
+      );
+    const format = values.format ?? "png";
+    if (format !== "png" && format !== "jpg") throw new Error(`--format wants png or jpg, got "${values.format}"`);
+    if ((loaded.state.slides ?? []).length === 0)
+      throw new Error(`${file} has no slides: --slides writes one image per <Slide> in <Slides>`);
+    const stills = await renderSlides({
+      ...common,
+      dir: resolve(values.out ?? "out"),
+      name: basename(file, extname(file)),
+      format,
+      ...(values.continue ? { onAssetError: "continue" as const } : {}),
+      ...(values["no-cache"] ? {} : { cacheDir: cacheDirOf(file) }),
+    });
+    for (const still of stills) {
+      for (const w of still.warnings) process.stderr.write(`warning: ${w}\n`);
+      process.stderr.write(
+        `${still.out}: slide ${still.number} (${still.id}), ${still.width}x${still.height}${still.cached ? " (from the cache)" : ""}\n`,
+      );
+    }
+    return 0;
+  }
+  const out = values.out as string; // the usage check above: only the checks and --slides run without --out
   if (values.still !== undefined) {
     const time = Number(values.still);
     if (!Number.isFinite(time)) throw new Error(`--still wants seconds, got "${values.still}"`);
@@ -708,10 +742,12 @@ async function queue(
     json?: boolean | undefined;
     media?: string | undefined;
     font?: string[] | undefined;
+    asset?: string[] | undefined;
   },
   loadOptions: LoadOptions,
   frameTimeout: { frameTimeout?: number },
 ): Promise<number> {
+  const assets = Object.fromEntries((values.asset ?? []).map(readAsset));
   const jobs = readQueue(path);
   const flags = exportFlags(values);
   const fonts = (values.font ?? []).map(readFont);
@@ -728,7 +764,7 @@ async function queue(
       const common = {
         state: loaded.state,
         source: loaded.source,
-        media: directoryResolver(mediaIn(values.media, job.file, loaded.manifestPath), loaded.manifest),
+        media: directoryResolver(mediaIn(values.media, job.file, loaded.manifestPath), loaded.manifest, assets),
         fonts,
         onLog: (m: string) => process.stderr.write(`${m}\n`),
         ...frameTimeout,
@@ -942,6 +978,13 @@ function readFont(spec: string): FontFile {
 }
 
 /** `three` offers the package under its own name; `name=specifier` offers a package or a file under the name the cut imports. */
+/** `id=file`: the file one asset is read from, over the media folder. */
+function readAsset(spec: string): [string, string] {
+  const eq = spec.indexOf("=");
+  if (eq < 1 || eq === spec.length - 1) throw new Error(`--asset wants id=file, got "${spec}"`);
+  return [spec.slice(0, eq), resolve(spec.slice(eq + 1))];
+}
+
 function readImport(spec: string): [string, string] {
   const eq = spec.indexOf("=");
   if (eq === 0) throw new Error(`--import wants name or name=specifier, got "${spec}"`);

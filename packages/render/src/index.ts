@@ -81,7 +81,14 @@ export {
 } from "./skills";
 export { makeSound, SOUND_KIT, type SoundSpec } from "./sounds/kit";
 export { wav as soundWav } from "./sounds/synth";
-export { renderStill, type StillOptions, type StillResult } from "./still";
+export {
+  renderSlides,
+  renderStill,
+  type SlideStill,
+  type SlidesOptions,
+  type StillOptions,
+  type StillResult,
+} from "./still";
 export {
   STRUDEL_LICENCE,
   STRUDEL_PACKAGES,

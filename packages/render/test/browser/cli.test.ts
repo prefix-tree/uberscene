@@ -53,6 +53,47 @@ describe("uberscene", () => {
     expect(probe(out)).toMatchObject({ codec: "h264", frames: 15, audioStreams: 0 });
   });
 
+  it("writes one image per slide, named by the file, and reads an asset from the file --asset gives", () => {
+    const file = join(dir, "deck.tsx");
+    const page = (id: string, color: string) =>
+      `<Slide id="${id}"><Track id="${id}-t" layout="free"><Shape id="${id}-s" type="rectangle" fill={{ type: "solid", color: "${color}" }} box={{ x: 0, y: 0, width: 320, height: 180 }} /></Track></Slide>`;
+    writeFileSync(
+      file,
+      `import { Clip, Composition, Shape, Slide, Slides, Track } from "@uberscene/kit";
+export const manifest = { assets: { film: { id: "film", kind: "video", duration: 10, fps: 30, width: 640, height: 360 } } };
+export default function Deck() {
+  return (
+    <Composition fps={30} width={320} height={180}>
+      <Slides>
+        ${page("red", "#ff0000")}
+        ${page("blue", "#0000ff")}
+        <Slide id="film"><Track id="film-t"><Clip id="film-c" src="asset:film" in={0} /></Track></Slide>
+      </Slides>
+    </Composition>
+  );
+}
+`,
+    );
+    const out = join(dir, "pages");
+    // No media folder holds "film": only --asset says where it is.
+    const args = [file, "--media", dir, "--slides", "--out", out, "--asset", `film=${join(mediaDir, "bars.webm")}`];
+    const r = run(...args);
+    expect(r.stderr).toContain("slide 1 (red), 320x180");
+    expect(r.stderr).toContain("slide 3 (film), 320x180");
+    expect(r.status).toBe(0);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    for (const n of [1, 2, 3]) expect(readFileSync(join(out, `deck-${n}.png`)).subarray(0, 4)).toEqual(png);
+    expect(readFileSync(join(out, "deck-1.png")).equals(readFileSync(join(out, "deck-2.png")))).toBe(false);
+    const again = run(...args);
+    expect(again.stderr).toContain("slide 2 (blue), 320x180 (from the cache)");
+    const jpg = run(...args, "--format", "jpg");
+    expect(jpg.status).toBe(0);
+    expect(readFileSync(join(out, "deck-3.jpg")).subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+    const missing = run(file, "--media", dir, "--slides", "--out", out, "--no-cache");
+    expect(missing.stderr).toContain('no media file for asset "film"');
+    expect(missing.status).toBe(1);
+  });
+
   it("writes a still, and refuses a quality preset alongside a bitrate", () => {
     const out = join(dir, "frame.jpg");
     const r = run(composition, "--media", mediaDir, "--still", "1", "--out", out);

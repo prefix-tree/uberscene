@@ -277,6 +277,22 @@ Draws one frame the way `renderVideo` does, to a PNG or a JPEG.
 
 `StillResult` has `frame`, `width`, `height` and `warnings`.
 
+### renderSlides
+
+`renderSlides(options: SlidesOptions): Promise<SlideStill[]>`
+
+Writes one image per [slide](/guide/slides) of the composition, each the frame in the middle of its slide, with one
+browser for all of them. A composition with no slides is an error.
+
+| Option | Type | Default | |
+|---|---|---|---|
+| `dir` | `string` | | The folder the images are written to. It is made when it is missing. |
+| `name` | `string` | | Each image is `<name>-<n>.<format>`, `n` the slide's number from 1. |
+| `format` | `"png" \| "jpg"` | `"png"` | The kind of image. |
+
+It takes the other options of `renderStill` but `out` and `time`. Each `SlideStill` is a `StillResult` with the
+slide's `id` and `number` and the image written, `out`.
+
 ### checkLayout
 
 `checkLayout(options: LayoutCheckOptions): Promise<LayoutCheckResult>`
@@ -1624,7 +1640,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/render`
 
-119 exports.
+122 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1707,6 +1723,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `renderLook` | function | Draws the moments asked for, or the ones an editor would skim, onto one sheet. |
 | `RenderOptions` | interface |  |
 | `RenderResult` | interface |  |
+| `renderSlides` | function | Writes one image per `<Slide>` of the composition, each drawn at the slide's still moment (`slideStillTime`), with one browser for all of them. |
 | `renderStill` | function | Draws one frame of the composition, as the export draws it, to a PNG or JPEG. |
 | `renderStrudel` | function | Renders a score to samples. |
 | `renderVideo` | function | Exports the composition. |
@@ -1717,6 +1734,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `SKILL` | const | The skills this package ships. |
 | `SkillInstallOptions` | interface |  |
 | `SkillInstallResult` | interface |  |
+| `SlidesOptions` | interface |  |
+| `SlideStill` | interface |  |
 | `snippetOf` | function | The element that plays the asset, to paste into the video. |
 | `SOUND_KIT` | const |  |
 | `SoundSpec` | interface |  |
