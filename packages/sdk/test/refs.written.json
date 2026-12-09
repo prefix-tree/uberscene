@@ -291,6 +291,7 @@
     "meter link width=dial.transform.rotation"
   ],
   "examples/showcase/guide/motion-blur.tsx": [],
+  "examples/showcase/guide/nested-file.tsx": [],
   "examples/showcase/guide/shader-effect.tsx": [],
   "examples/showcase/guide/shader-transition.tsx": [],
   "examples/showcase/guide/shape-curves.tsx": [],

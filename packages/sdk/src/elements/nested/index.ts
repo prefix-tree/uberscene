@@ -5,7 +5,7 @@ import { nestedAsset, nestedAssetId, sceneOf } from "./scene";
 
 export const nested: SdkElement<"nested"> = {
   kind: "nested",
-  // Its scene is its source: a scene read from a file (`of="file:…"`) has no loader yet, so it has none.
+  // Its scene is its source, at the scene's own size and rate when the scene is a whole composition.
   madeSource: {
     id: (node) => (sceneOf(node) ? nestedAssetId(node.id) : undefined),
     asset: nestedAsset,

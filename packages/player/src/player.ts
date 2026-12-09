@@ -136,8 +136,8 @@ export class PlayerCore {
   /** The moment each overlay's picture was drawn at, once the canvas has painted it. */
   private readonly pictureTimes = new Map<string, number>();
   /**
-   * Resolves the scene a `<Nested of>` draws, once per scene: what the compositor paints its footage from, and what
-   * the DOM layer draws its overlays from, so both read the same state object.
+   * Resolves the scene a `<Nested of>` draws, once per scene and the `props` it is called with: what the compositor
+   * paints its footage from, and what the DOM layer draws its overlays from, so both read the same state object.
    */
   readonly resolveNested: ResolveNested;
   /** The time the overlays are drawn at: the play head, or a moment inside its frame while a blurred frame is made. */

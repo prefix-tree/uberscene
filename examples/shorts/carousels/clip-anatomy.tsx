@@ -1,11 +1,13 @@
 // Carousel: "Anatomy of a viral podcast clip". Five slides that take the clip band (`../clip-band.tsx`) apart: the
-// band, the headline, the two voices of type, the grade, the timing. Each slide draws a phone with the format on it from
-// the clip band's own pieces (its band, headline, captions and grade), so a change there shows here.
+// band, the headline, the two voices of type, the grade, the timing. Each slide shows the clip band itself, the file
+// as it plays, at a moment of its own: `<Nested of={ClipBand}>` draws it at its own 1080x1920 and fits the part the
+// slide shows into a box on the page, so a change there shows here. Only the ungraded picture on the grade slide is
+// put together by hand, from the clip band's pieces, since the file has no switch for its grade.
 //
 // Export with `pnpm carousels clip-anatomy`.
-import { Clip, Composition, Layer, Slide, Slides, Track } from "@uberscene/kit";
+import { Clip, Composition, Layer, Nested, Slide, Slides, Track } from "@uberscene/kit";
 
-import { BAND, GRADE, Headline, SHOW, Words } from "../clip-band";
+import ClipBand, { BAND, Headline, SHOW, Words } from "../clip-band";
 import {
   ACCENT,
   type Box,
@@ -24,6 +26,7 @@ import {
   SOFT,
   type View,
   viewBox,
+  viewPlace,
   WIDE,
 } from "./parts";
 
@@ -53,23 +56,17 @@ const GRADED_VIEW: View = { x: MARGIN + PAIR_WIDTH + 36, y: 330, width: PAIR_WID
 /** Under a view, where a note starts. */
 const below = (view: View, gap = 44) => viewBox(view).y + viewBox(view).height + gap;
 
-// The moments of the excerpt each view shows, and the phrase on it.
-const MOMENTS = {
-  hook: { at: 7.0, text: "a hundred videos", big: true },
-  headline: { at: 4.2, text: "and backgrounds", big: false },
-  voices: { at: 13.95, text: "how do you", big: true },
-  grade: { at: 18.5, text: "the script", big: true },
-  timing: { at: 13.1, text: "is the tricky one", big: false },
-} as const;
+// A slide is a second long and its still is taken in the middle of it, so what plays on one starts this long before
+// the moment it shows.
+const LEAD = 0.5;
+// The moment of the clip band each slide shows, in the clip band's own seconds: the phrase on it is the one said then.
+const MOMENTS = { hook: 7.08, headline: 4.28, voices: 13.52, grade: 18.08, timing: 12.68 } as const;
+// The grade slide's ungraded picture: the same moment in the footage's seconds, and the phrase the clip band has there.
+const RAW = { at: 18.5, text: "the script", big: true } as const;
 
-/** The phone's words over its band: the headline and one phrase. */
-function Screen({ text, big }: { text: string; big: boolean }) {
-  return (
-    <>
-      <Headline headline={SHOW.headline} highlight={SHOW.highlight} />
-      <Words text={text} big={big} />
-    </>
-  );
+/** The clip band as it plays, silent, showing its moment `at`: the part of it a view shows, in the view's box. */
+function Band({ id, at, view }: { id: string; at: number; view: View }) {
+  return <Nested id={id} of={ClipBand} props={{ music: false }} in={at - LEAD} volume={0} {...viewPlace(view)} />;
 }
 
 /** The grade as numbers, under a view. */
@@ -153,7 +150,7 @@ function WordLine() {
 export default function Video() {
   return (
     <Composition fps={30} width={PAGE.width} height={PAGE.height} background={{ type: "color", color: INK }}>
-      {/* A slide is a second of the video. On each: the dark cards its pictures sit on, the footage, then its words. */}
+      {/* A slide is a second of the video. On each: the dark cards its pictures sit on, the clip band, then its words. */}
       <Slides duration={1}>
         <Slide id="hook">
           <Track id="hook-ground" layout="free">
@@ -162,20 +159,10 @@ export default function Video() {
             </Layer>
           </Track>
           <Track id="hook-footage" layout="free">
-            <Clip
-              id="hook-band"
-              src="asset:hundred-videos"
-              in={MOMENTS.hook.at}
-              volume={0}
-              effects={GRADE}
-              {...boxClip(inView(HOOK_VIEW, BAND_BOX), WIDE, 0)}
-            />
+            <Band id="hook-band" at={MOMENTS.hook} view={HOOK_VIEW} />
           </Track>
           <Track id="hook-text" layout="free">
             <Layer id="hook-page">
-              <Phone view={HOOK_VIEW}>
-                <Screen {...MOMENTS.hook} />
-              </Phone>
               <Page
                 post={POST}
                 title="Why every podcast clip looks like *this*."
@@ -194,20 +181,10 @@ export default function Video() {
             </Layer>
           </Track>
           <Track id="headline-footage" layout="free">
-            <Clip
-              id="headline-band"
-              src="asset:hundred-videos"
-              in={MOMENTS.headline.at}
-              volume={0}
-              effects={GRADE}
-              {...boxClip(inView(VIEW, BAND_BOX), WIDE, 0)}
-            />
+            <Band id="headline-band" at={MOMENTS.headline} view={VIEW} />
           </Track>
           <Track id="headline-text" layout="free">
             <Layer id="headline-page">
-              <Phone view={VIEW}>
-                <Screen {...MOMENTS.headline} />
-              </Phone>
               <Page
                 post={POST}
                 title="1 · The *headline*"
@@ -228,20 +205,10 @@ export default function Video() {
             </Layer>
           </Track>
           <Track id="voices-footage" layout="free">
-            <Clip
-              id="voices-band"
-              src="asset:hundred-videos"
-              in={MOMENTS.voices.at}
-              volume={0}
-              effects={GRADE}
-              {...boxClip(inView(VIEW, BAND_BOX), WIDE, 0)}
-            />
+            <Band id="voices-band" at={MOMENTS.voices} view={VIEW} />
           </Track>
           <Track id="voices-text" layout="free">
             <Layer id="voices-page">
-              <Phone view={VIEW}>
-                <Screen {...MOMENTS.voices} />
-              </Phone>
               <Page
                 post={POST}
                 title="2 · Two *voices*"
@@ -266,26 +233,17 @@ export default function Video() {
             <Clip
               id="raw-band"
               src="asset:hundred-videos"
-              in={MOMENTS.grade.at}
+              in={RAW.at - LEAD}
               volume={0}
               {...boxClip(inView(RAW_VIEW, BAND_BOX), WIDE, 0)}
             />
-            <Clip
-              id="graded-band"
-              src="asset:hundred-videos"
-              in={MOMENTS.grade.at}
-              volume={0}
-              effects={GRADE}
-              {...boxClip(inView(GRADED_VIEW, BAND_BOX), WIDE, 0)}
-            />
+            <Band id="graded-band" at={MOMENTS.grade} view={GRADED_VIEW} />
           </Track>
           <Track id="grade-text" layout="free">
             <Layer id="grade-page">
               <Phone view={RAW_VIEW}>
-                <Screen {...MOMENTS.grade} />
-              </Phone>
-              <Phone view={GRADED_VIEW}>
-                <Screen {...MOMENTS.grade} />
+                <Headline headline={SHOW.headline} highlight={SHOW.highlight} />
+                <Words text={RAW.text} big={RAW.big} />
               </Phone>
               <Page
                 post={POST}
@@ -317,20 +275,10 @@ export default function Video() {
             </Layer>
           </Track>
           <Track id="timing-footage" layout="free">
-            <Clip
-              id="timing-band"
-              src="asset:hundred-videos"
-              in={MOMENTS.timing.at}
-              volume={0}
-              effects={GRADE}
-              {...boxClip(inView(TIMING_VIEW, BAND_BOX), WIDE, 0)}
-            />
+            <Band id="timing-band" at={MOMENTS.timing} view={TIMING_VIEW} />
           </Track>
           <Track id="timing-text" layout="free">
             <Layer id="timing-page">
-              <Phone view={TIMING_VIEW}>
-                <Screen {...MOMENTS.timing} />
-              </Phone>
               <Page
                 post={POST}
                 title="4 · *Timing*"

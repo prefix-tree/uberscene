@@ -10,16 +10,27 @@ export function nestedAssetId(id: string): string {
   return `nested:${id}`;
 }
 
-/** The scene a nested sequence calls, or undefined for one read from a file (`of="file:…"`, which has no loader yet). */
+/** The scene a nested sequence calls, or undefined when `of` is not a component (a schema error says the fix). */
 export function sceneOf(node: CollectedNode): SceneFn | undefined {
   const of = node.props.of;
   return typeof of === "function" ? (of as SceneFn) : undefined;
 }
 
-/** A scene's length, by scene and by the props it was called with (it may read them), and the composition it is in. */
-const lengths = new WeakMap<SceneFn, Map<string, number>>();
+/** What a scene plays as: its length, and the frame size and rate it is drawn at. */
+interface SceneFacts {
+  readonly duration: number;
+  readonly fps: number;
+  readonly width: number;
+  readonly height: number;
+}
 
-/** The asset a nested sequence plays: a video as long as its scene, at the composition's size and rate. */
+/** A scene's facts, by scene and by the props it was called with (it may read them), and the composition it is in. */
+const facts = new WeakMap<SceneFn, Map<string, SceneFacts>>();
+
+/**
+ * The asset a nested sequence plays: a video as long as its scene, at the size and rate the scene is drawn at. That
+ * is the outer composition's for a scene of tracks, and the scene's own for one that is a whole `<Composition>`.
+ */
 export function nestedAsset(
   node: CollectedNode,
   composition: MadeComposition,
@@ -28,13 +39,13 @@ export function nestedAsset(
   const scene = sceneOf(node);
   if (!scene) return undefined;
   const key = JSON.stringify([composition, node.props], (_, v: unknown) => (typeof v === "function" ? undefined : v));
-  let known = lengths.get(scene);
-  if (!known) lengths.set(scene, (known = new Map()));
-  let duration = known.get(key);
-  if (duration === undefined) {
-    duration = resolveScene(scene, node.props, composition, manifest).composition.duration;
-    known.set(key, duration);
+  let known = facts.get(scene);
+  if (!known) facts.set(scene, (known = new Map()));
+  let fact = known.get(key);
+  if (!fact) {
+    const { duration, fps, width, height } = resolveScene(scene, node.props, composition, manifest).composition;
+    fact = { duration, fps, width, height };
+    known.set(key, fact);
   }
-  const id = nestedAssetId(node.id);
-  return { id, kind: "video", duration, fps: composition.fps, width: composition.width, height: composition.height };
+  return { id: nestedAssetId(node.id), kind: "video", ...fact };
 }

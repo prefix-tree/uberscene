@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ActionInput } from "@uberscene/sdk";
 
-import { fixtureExecutor, serialize } from "../helpers";
+import { fixtureExecutor, fixtureTree, serialize } from "../helpers";
 
 // One create, update and remove for every kind that sits on a track and is not media: what used to be a copy of each
 // per kind (text/, shape/, svg/, sticker/, adjustment/, nested/). Each undoes to the state it started from.
@@ -77,7 +77,8 @@ const KINDS: readonly { kind: string; id: string; create: ActionInput; update: A
         kind: "nested",
         trackId: "main",
         place: { after: "c3" },
-        props: { of: "file:outro.tsx", duration: 2 },
+        // A scene is a component, which no action written as JSON holds: in memory a patch carries it as it is.
+        props: { of: fixtureTree().byId.get("n1")?.props.of as never, duration: 2 },
       },
     },
     update: { type: "element/update", params: { id: "n1", props: { volume: 0.5 } } },

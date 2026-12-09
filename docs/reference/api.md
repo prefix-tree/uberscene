@@ -1028,7 +1028,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk`
 
-311 exports.
+314 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1138,6 +1138,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `invalid` | function |  |
 | `isCaptions` | function | Whether a kind is the video's captions. |
 | `isCue` | function | Whether a kind is one cue of captions, written or made from a transcript. |
+| `isOwnComposition` | function | Whether a scene `resolveScene` gave is a whole composition (the scene returned a `<Composition>`), with a frame size and rate of its own, rather than tracks put in the outer composition's frame. |
 | `isResolveError` | function |  |
 | `isSceneAsset` | function | Whether an asset id is a scene's. |
 | `isTimeRefString` | function |  |
@@ -1281,6 +1282,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `rules` | const |  |
 | `sameAsset` | function |  |
 | `samePlacement` | function | Whether two placements would render and edit the same; used to hand back the previous object. |
+| `sceneArgs` | function | What a `<Nested>`'s scene is called with. |
+| `sceneElement` | function | What the scene of a `<Nested>` with these props returns, called as `resolveScene` calls it; null when `of` is not a component. |
 | `SceneFn` | type |  |
 | `SceneUse` | interface | A scene a clip plays, and the moments the clip hands in, in scene seconds. |
 | `SDK_ELEMENTS` | const | The SDK's part of each kind that has a folder of its own. |
@@ -1346,7 +1349,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk/resolver`
 
-156 exports.
+159 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1391,6 +1394,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `INTERIOR_PREFIX` | const | Prop keys under this prefix address a Layer's handles rather than the Layer's own props. |
 | `isCaptions` | function | Whether a kind is the video's captions. |
 | `isCue` | function | Whether a kind is one cue of captions, written or made from a transcript. |
+| `isOwnComposition` | function | Whether a scene `resolveScene` gave is a whole composition (the scene returned a `<Composition>`), with a frame size and rate of its own, rather than tracks put in the outer composition's frame. |
 | `isResolveError` | function |  |
 | `isSceneAsset` | function | Whether an asset id is a scene's. |
 | `isTimeRefString` | function |  |
@@ -1481,6 +1485,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `sameAsset` | function |  |
 | `sameLoop` | function | Whether two loops are the same. |
 | `samePlacement` | function | Whether two placements would render and edit the same; used to hand back the previous object. |
+| `sceneArgs` | function | What a `<Nested>`'s scene is called with. |
+| `sceneElement` | function | What the scene of a `<Nested>` with these props returns, called as `resolveScene` calls it; null when `of` is not a component. |
 | `SceneFn` | type |  |
 | `SceneUse` | interface | A scene a clip plays, and the moments the clip hands in, in scene seconds. |
 | `secondsSinceStart` | const | Seconds from a placement's start to `t` (seconds), worked out exactly. |
@@ -1592,7 +1598,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `FrameSourceInfo` | interface |  |
 | `GainPoint` | type | A gain breakpoint in composition seconds. |
 | `isVisibleAt` | function | Whether a placement shows at `t`. |
-| `makeNestedResolver` | function | Resolves `<Nested of={Helper}>` through the kit's `resolveScene`, once per helper. |
+| `makeNestedResolver` | function | Resolves `<Nested of={Scene}>` through the SDK's `resolveScene`, once per scene and the `props` it is called with. |
 | `ManualClock` | class |  |
 | `mediabunnyFrameSourceFactory` | function |  |
 | `MediabunnyInputs` | class | One mediabunny `Input` per asset, shared by the video and audio sources of that asset. |

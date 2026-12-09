@@ -1,4 +1,5 @@
-// A `<Nested>`: a sequence written once as a component, placed and painted like a clip.
+// A `<Nested>`: a sequence written once as a component, or another file's whole composition, placed and painted like
+// a clip.
 import type { KitElement } from "../element";
 import { FOOTAGE_CHILDREN, ITEM, planeTraits } from "../traits";
 import { nestedSchema } from "./schema";
@@ -11,7 +12,7 @@ export interface NestedElement extends KitElement<"nested", "canvas"> {
 export const nested: NestedElement = {
   kind: "nested",
   summary:
-    "A sequence written once as a component and placed like a clip. Inside it, overlays draw above its footage, and a mask, feather, vignette, grain, shader effect or shader transition on the Nested applies to its footage, not its overlays.",
+    "A sequence written once as a component and placed like a clip, or another file's whole composition (its default export), drawn at its own size and frame rate and fitted like a clip of that size. Inside it, overlays draw above its footage, and a mask, feather, vignette, grain, shader effect or shader transition on the Nested applies to its footage, not its overlays.",
   group: "Structure",
   schema: nestedSchema,
   traits: planeTraits("canvas", {

@@ -16,7 +16,7 @@ import type { Handlers } from "../../actions/registry";
 import { type ActionInput, invalid, type NodeSpec, nodeSpecOf, ok } from "../../actions/types";
 import type { Json } from "../../patches/types";
 import type { Placement, ResolvedState } from "../../resolve/resolve";
-import { resolveScene, type SceneFn } from "../../resolve/scene";
+import { isOwnComposition, resolveScene } from "../../resolve/scene";
 import { lengthSeconds, S, T } from "../../time";
 import { placed } from "../placement";
 
@@ -27,7 +27,7 @@ const EXTRACT_BLOCKERS = ["in", "out", "loop", "transform", "fit", "blend", "ble
 
 function sceneOf(state: ResolvedState, item: Placement): ResolvedState {
   const nested = placed(item, "nested");
-  return resolveScene(nested?.props.of as SceneFn, item.props, state.composition, state.manifest);
+  return resolveScene(nested ? nested.props.of : () => null, item.props, state.composition, state.manifest);
 }
 
 function extractionPlan(state: ResolvedState, id: string): { tracks: NodeSpec[]; gap: NodeSpec | null } {
@@ -122,6 +122,13 @@ export const nestedHandlers = {
           message: `"${a.params.id}.${blocker}" would re-time or re-draw the scene; remove it before extracting`,
         });
       const scene = sceneOf(state, item);
+      if (isOwnComposition(scene)) {
+        const { width, height, fps } = scene.composition;
+        return invalid({
+          code: "INVALID_PARAMS",
+          message: `the scene of "${a.params.id}" is a composition of its own (${width}x${height} at ${fps} fps): its elements are placed in that frame and timed at that rate, so they cannot be written into this one`,
+        });
+      }
       if (scene.errors.length > 0)
         return invalid({
           code: "INVALID_PARAMS",

@@ -104,7 +104,7 @@ describe("element schemas", () => {
     expect(ELEMENTS.Audio.schema.safeParse({ id: "a", src: "asset:a", volume: { link: "talk.volume" } }).success).toBe(
       true,
     );
-    expect(ELEMENTS.Nested.schema.safeParse({ id: "n", of: "file:x", volume: { link: "c.volume" } }).success).toBe(
+    expect(ELEMENTS.Nested.schema.safeParse({ id: "n", of: () => null, volume: { link: "c.volume" } }).success).toBe(
       true,
     );
   });
