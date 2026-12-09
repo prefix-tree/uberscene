@@ -5,7 +5,8 @@
 // The show is `SHOW`, at the top: the clip, its first and last word, the headline, and the phrases with the words each
 // spans. This one cuts the MrBeast excerpt (`media/hundred-videos.webm`); another show is a copy of this file with its
 // own `SHOW` (a constant, not props, so the editor can name every phrase). The carousel about the format
-// (`carousels/clip-anatomy.tsx`) draws its pieces from here. A phrase is timed by its words
+// (`carousels/clip-anatomy.tsx`) nests this file on its slides; `carousels/code-edit.tsx` draws its pieces from here.
+// A phrase is timed by its words
 // (`anchor="band" at="word:N"`, until `word:M.end`), so it shows exactly while they are said.
 
 import { z } from "zod";

@@ -393,6 +393,18 @@ export function inView(view: View, box: Box): Box {
   return { x: view.x + box.x * s, y: view.y + (box.y - view.from) * s, width: box.width * s, height: box.height * s };
 }
 
+/**
+ * Where a `<Nested>` of a 1080x1920 file shows a view of it: the rows from `from` to `to`, in the view's box on the
+ * page, its corners rounded as a phone's are.
+ */
+export function viewPlace(view: View) {
+  return {
+    box: viewBox(view),
+    transform: { crop: { y: view.from / 1920, height: (view.to - view.from) / 1920 }, borderRadius: 18 },
+  } as const;
+}
+
+/** A view drawn by hand: `children`, laid out at the phone's own size, scaled and cut to the view's box. */
 export function Phone({ view, children }: { view: View; children?: ReactNode }) {
   return (
     <div style={{ ...abs(viewBox(view)), overflow: "hidden", borderRadius: 18 }}>
