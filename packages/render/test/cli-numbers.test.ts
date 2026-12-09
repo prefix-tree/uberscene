@@ -85,3 +85,26 @@ describe("a number flag", () => {
     expect(res.stderr).not.toMatch(/wants/);
   });
 });
+
+describe("--slides", () => {
+  it("refuses a file with no slides, a format it does not write, and --format alone", () => {
+    const none = run(video, "--slides");
+    expect(none.stderr).toContain("has no slides");
+    expect(none.status).toBe(1);
+    const format = run(video, "--slides", "--format", "gif");
+    expect(format.stderr).toContain('--format wants png or jpg, got "gif"');
+    expect(format.status).toBe(1);
+    const alone = run(video, "--out", "a.mp4", "--format", "jpg");
+    expect(alone.stderr).toContain("--format goes with --slides");
+    expect(alone.status).toBe(1);
+    const still = run(video, "--slides", "--still", "1");
+    expect(still.stderr).toContain("leave out --still");
+    expect(still.status).toBe(1);
+  });
+
+  it("refuses an --asset that is not id=file", () => {
+    const r = run(video, "--out", "a.mp4", "--asset", "short");
+    expect(r.stderr).toContain('--asset wants id=file, got "short"');
+    expect(r.status).toBe(1);
+  });
+});
