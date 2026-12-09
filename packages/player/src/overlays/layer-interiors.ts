@@ -1,7 +1,7 @@
 import { Children, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
 
 import { isVocabulary, keepsInterior } from "@uberscene/kit/schema";
-import { hasProp, type Placement } from "@uberscene/sdk/resolver";
+import { hasProp, type Placement, sceneElement } from "@uberscene/sdk/resolver";
 
 /**
  * Walk the file's element tree the way the kit's `collect` does (fragments,
@@ -19,7 +19,7 @@ const NONE: ReadonlyMap<string, ReactNode> = new Map();
 
 /**
  * The `<Layer>` interiors of the scene a placement draws inside itself (`<Nested of={Scene}>`): the scene's own element
- * tree, made by calling it with the placement's props as `resolveScene` does, keyed by the scene's own ids. Each
+ * tree, made by calling it as `resolveScene` does (`sceneArgs`), keyed by the scene's own ids. Each
  * placement has a map of its own, so two instances of a scene never share one. Empty for an element that places no
  * scene written as a function.
  */
@@ -27,15 +27,12 @@ export function sceneInteriors(p: Placement): ReadonlyMap<string, ReactNode> {
   if (!hasProp(p, "of")) return NONE;
   const hit = byProps.get(p.props);
   if (hit) return hit;
-  const { of, ...rest } = p.props;
   let out = NONE;
-  if (typeof of === "function") {
-    try {
-      const tree = of(rest);
-      if (isValidElement(tree)) out = indexLayerInteriors(tree);
-    } catch {
-      // A scene that throws was already reported when it was resolved.
-    }
+  try {
+    const tree = sceneElement(p.props);
+    if (isValidElement(tree)) out = indexLayerInteriors(tree);
+  } catch {
+    // A scene that throws was already reported when it was resolved.
   }
   byProps.set(p.props, out);
   return out;
