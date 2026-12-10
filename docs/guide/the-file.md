@@ -135,9 +135,44 @@ Everything drawn over the footage can be free code: put it in a `<Layer>` and an
 `hook`, `broll`, `title`. A drag on the timeline finds its element by id, and the edit it makes names the same id.
 The player puts `data-el="hook"` on what it draws, so an editor can select things in the preview too.
 
-- An id written as an expression, like ``id={`clip-${i}`}``, can't be found that way, so the lint reports it
+- An id written as an expression, like ``id={"clip-" + n}``, can't be found that way, so the lint reports it
   (`literal-ids`). Inside a [helper](#helpers) that makes several elements, a generated pattern is fine.
 - Ids must be unique among timeline elements. An `id` on a `<div>` inside a Layer is ordinary HTML and doesn't count.
+- Elements that differ only by data can be written once, in a `.map` over a list of literals
+  ([Repeated elements](#repeated-elements)).
+
+### Repeated elements
+
+Three clips that differ only in id, source time and box can be written once. Declare the list at the top of the file
+as `const` with `as const`, each entry an object of literals, and read the id from a field of the entry:
+
+```tsx
+const THUMBS = [
+  { id: "hook-short", at: 1.6 },
+  { id: "points-short", at: 19 },
+  { id: "twist-short", at: 33 },
+] as const;
+
+// in the default export:
+<Track id="thumbs" layout="free">
+  {THUMBS.map((thumb, i) => (
+    <Clip key={thumb.id} id={thumb.id} src="asset:short" in={thumb.at} volume={0} box={BOXES[i]} />
+  ))}
+</Track>
+```
+
+Each entry makes an element the editor finds by its id, as if it were written out. The id is a field
+(`id={thumb.id}`) or a template literal of fields (``id={`thumb-${thumb.key}`}``), and each field it reads is a
+string or a number in every entry. Other props may read anything, the index too.
+
+The lint warns about any other `.map` in the default export that makes elements, and says what it lacks: a list that
+is not `as const`, one declared inside a function or imported, an entry that is not literal, an id from the index
+`i` or from a computed value, a field one entry lacks. Those elements play, but the editor can't address them. Two
+entries that give the same id are a `unique-ids` error at the second entry.
+
+An edit writes into the list when it can: a trim of `in={thumb.at}` changes that entry's `at`. Anything else (a
+prop the map writes once for every entry, a computed prop, a delete, a move, a split) first writes the map out as
+one element per entry, then makes the edit there ([Editing](./editing#elements-a-map-makes)).
 
 ## Everything about an element is a prop
 

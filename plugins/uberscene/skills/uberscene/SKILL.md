@@ -269,7 +269,11 @@ export default function Video({ product, who }: z.infer<typeof schema>) {
 ## Rules the editor relies on
 
 1. **Every element has a literal, unique `id`**, a short noun (`hook`, `broll`, `lt`). Edits find elements by id. An
-   id written as an expression cannot be edited.
+   id written as an expression cannot be edited. One exception: elements that differ only by data may be written
+   once, in a `.map` over a list declared at the top of the file as `const SHOTS = [{ id: "hook", at: 2 }, …] as const`
+   (entries of literals), with the id read from a field (`id={shot.id}` or ``id={`shot-${shot.key}`}``), never from
+   the index. Each entry is then an element the editor edits: a prop that reads the entry is written into it, any other
+   edit writes the map out first (`source/unroll` does that on purpose).
 2. **Timing props are literals or schema props.** `in`, `out`, `duration`, `start`, `offset`, `anchor` and `at` are
    numbers, strings, time references, or a plain schema prop (`out={closeOut}`). A computed value (`start + 2`) is
    locked in the editor.

@@ -1028,7 +1028,7 @@ Every name each entry exports, read from the code. The sections above explain th
 
 ### `@uberscene/sdk`
 
-314 exports.
+315 exports.
 
 | Export | Kind | |
 |---|---|---|
@@ -1269,6 +1269,7 @@ Every name each entry exports, read from the code. The sections above explain th
 | `removedElement` | function | What became of `<Keyframe>`, `<Effect>`, `<SpeedKey>` and `<Freeze>`, told from the props of an element whose component is undefined. |
 | `renameProp` | function | Gives a prop a new name. |
 | `renameValue` | function | Respells a string value. |
+| `RepeatSite` | interface | How a vocabulary element written once in a `.map` stands for one entry of the list. |
 | `resolve` | function | Absolute placements for every element, computed from the tree, the manifests and the patch log. |
 | `ResolvedSlide` | interface | One `<Slide>` of the file's `<Slides>`. |
 | `ResolvedState` | interface |  |
