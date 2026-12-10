@@ -20,7 +20,7 @@ const LINES = [
   { id: "agent", text: "MADE BY YOUR AGENT", start: 7.3, end: 8.55 },
   { id: "hand", text: "EDITED BY HAND", start: 8.55, end: 9.8 },
   { id: "code", text: "OWNED AS CODE", start: 9.8, end: 11.35 },
-];
+] as const;
 const H = 720;
 
 export default function Video() {

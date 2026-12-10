@@ -46,9 +46,14 @@ const THUMB_WIDTH = (THUMB_HEIGHT * 9) / 16;
 const THUMB_GAP = (WIDTH - 3 * THUMB_WIDTH) / 2;
 const thumb = (i: number) => tallBox(MARGIN + i * (THUMB_WIDTH + THUMB_GAP), 520, THUMB_HEIGHT);
 const THUMBS = [thumb(0), thumb(1), thumb(2)] as const;
-/** The parts the three frames are from (by index in `PARTS`), and the moment of the excerpt each shows. */
+/** The parts the three frames are from (by index in `PARTS`). */
 const THUMB_PARTS = [0, 3, 4] as const;
-const THUMB_AT = [1.6, 19, 33] as const;
+/** The three frames of the short, one under each thumb, and the moment of the excerpt each shows. */
+const THUMB_CLIPS = [
+  { id: "hook-short", at: 1.6 },
+  { id: "points-short", at: 19 },
+  { id: "twist-short", at: 33 },
+] as const;
 /** The name of the part a frame is from. */
 const thumbLabel = (i: number) => PARTS[THUMB_PARTS[i] ?? 0]?.label ?? "";
 // Slide 4: the raw footage small, the short large.
@@ -218,27 +223,16 @@ export default function Video() {
             </Layer>
           </Track>
           <Track id="repeat-footage" layout="free">
-            <Clip
-              id="hook-short"
-              src="asset:hundred-videos-short"
-              in={THUMB_AT[0] - SHORT_FROM}
-              volume={0}
-              {...boxClip(THUMBS[0], TALL)}
-            />
-            <Clip
-              id="points-short"
-              src="asset:hundred-videos-short"
-              in={THUMB_AT[1] - SHORT_FROM}
-              volume={0}
-              {...boxClip(THUMBS[1], TALL)}
-            />
-            <Clip
-              id="twist-short"
-              src="asset:hundred-videos-short"
-              in={THUMB_AT[2] - SHORT_FROM}
-              volume={0}
-              {...boxClip(THUMBS[2], TALL)}
-            />
+            {THUMB_CLIPS.map((clip, i) => (
+              <Clip
+                key={clip.id}
+                id={clip.id}
+                src="asset:hundred-videos-short"
+                in={clip.at - SHORT_FROM}
+                volume={0}
+                {...boxClip(THUMBS[i]!, TALL)}
+              />
+            ))}
           </Track>
           <Track id="repeat-text" layout="free">
             <Layer id="repeat-page">

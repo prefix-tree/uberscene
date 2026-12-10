@@ -20,52 +20,55 @@ const HORIZON = 600;
 
 /** Stars: where each sits, and how big it is. */
 const STARS = [
-  [40, 90, 6],
-  [210, 190, 4],
-  [330, 60, 5],
-  [520, 150, 7],
-  [700, 80, 4],
-  [860, 210, 5],
-  [1010, 110, 6],
-  [1180, 60, 4],
-  [1290, 170, 7],
-  [1420, 90, 5],
+  { id: "star-0", x: 40, y: 90, size: 6 },
+  { id: "star-1", x: 210, y: 190, size: 4 },
+  { id: "star-2", x: 330, y: 60, size: 5 },
+  { id: "star-3", x: 520, y: 150, size: 7 },
+  { id: "star-4", x: 700, y: 80, size: 4 },
+  { id: "star-5", x: 860, y: 210, size: 5 },
+  { id: "star-6", x: 1010, y: 110, size: 6 },
+  { id: "star-7", x: 1180, y: 60, size: 4 },
+  { id: "star-8", x: 1290, y: 170, size: 7 },
+  { id: "star-9", x: 1420, y: 90, size: 5 },
 ] as const;
 
-/** A row of buildings: each one's left edge, its width and its height above the horizon. */
+/**
+ * A row of buildings: each one's left edge, its width and its height above the horizon. The nearer row makes two
+ * elements of each building, its wall and its window, so it numbers them.
+ */
 const FAR_ROW = [
-  [-60, 150, 190],
-  [120, 110, 260],
-  [260, 170, 170],
-  [470, 120, 300],
-  [620, 190, 210],
-  [850, 130, 270],
-  [1010, 160, 180],
-  [1200, 120, 310],
-  [1350, 180, 200],
-  [1560, 140, 250],
+  { id: "far-0", x: -60, width: 150, height: 190 },
+  { id: "far-1", x: 120, width: 110, height: 260 },
+  { id: "far-2", x: 260, width: 170, height: 170 },
+  { id: "far-3", x: 470, width: 120, height: 300 },
+  { id: "far-4", x: 620, width: 190, height: 210 },
+  { id: "far-5", x: 850, width: 130, height: 270 },
+  { id: "far-6", x: 1010, width: 160, height: 180 },
+  { id: "far-7", x: 1200, width: 120, height: 310 },
+  { id: "far-8", x: 1350, width: 180, height: 200 },
+  { id: "far-9", x: 1560, width: 140, height: 250 },
 ] as const;
 const MID_ROW = [
-  [-100, 220, 230],
-  [180, 160, 360],
-  [400, 240, 190],
-  [700, 170, 330],
-  [930, 260, 240],
-  [1250, 180, 380],
-  [1490, 230, 210],
-  [1780, 190, 300],
+  { n: 0, x: -100, width: 220, height: 230 },
+  { n: 1, x: 180, width: 160, height: 360 },
+  { n: 2, x: 400, width: 240, height: 190 },
+  { n: 3, x: 700, width: 170, height: 330 },
+  { n: 4, x: 930, width: 260, height: 240 },
+  { n: 5, x: 1250, width: 180, height: 380 },
+  { n: 6, x: 1490, width: 230, height: 210 },
+  { n: 7, x: 1780, width: 190, height: 300 },
 ] as const;
 
 /** Tufts of grass in front: each one's centre and its height. */
 const TUFTS = [
-  [80, 150],
-  [420, 210],
-  [760, 130],
-  [1130, 230],
-  [1500, 160],
-  [1870, 220],
-  [2240, 140],
-  [2600, 200],
+  { id: "tuft-0", x: 80, height: 150 },
+  { id: "tuft-1", x: 420, height: 210 },
+  { id: "tuft-2", x: 760, height: 130 },
+  { id: "tuft-3", x: 1130, height: 230 },
+  { id: "tuft-4", x: 1500, height: 160 },
+  { id: "tuft-5", x: 1870, height: 220 },
+  { id: "tuft-6", x: 2240, height: 140 },
+  { id: "tuft-7", x: 2600, height: 200 },
 ] as const;
 
 export default function Video() {
@@ -104,54 +107,54 @@ export default function Video() {
             fill={STAR}
             box={{ x: 1060, y: 250, origin: "center" }}
           />
-          {STARS.map(([x, y, size], i) => (
+          {STARS.map((star) => (
             <Shape
-              key={`star-${x}`}
-              id={`star-${i}`}
+              key={star.id}
+              id={star.id}
               type="circle"
               start={0}
               duration={6}
-              width={size}
-              height={size}
+              width={star.size}
+              height={star.size}
               fill={STAR}
-              box={{ x, y, origin: "center" }}
+              box={{ x: star.x, y: star.y, origin: "center" }}
             />
           ))}
         </Track>
         {/* Two rows of buildings, the farther one slower: a third and a half of the move. */}
         <Track id="far-row" layout="free" depth={2}>
-          {FAR_ROW.map(([x, width, height], i) => (
+          {FAR_ROW.map((building) => (
             <Shape
-              key={`far-${x}`}
-              id={`far-${i}`}
+              key={building.id}
+              id={building.id}
               type="rectangle"
               start={0}
               duration={6}
-              width={width}
-              height={height + 140}
+              width={building.width}
+              height={building.height + 140}
               fill={FAR}
-              box={{ x, y: HORIZON - height, origin: "topLeft" }}
+              box={{ x: building.x, y: HORIZON - building.height, origin: "topLeft" }}
             />
           ))}
         </Track>
         <Track id="mid-row" layout="free" depth={1}>
-          {MID_ROW.map(([x, width, height], i) => (
+          {MID_ROW.map((building) => (
             <Shape
-              key={`mid-${x}`}
-              id={`mid-${i}`}
+              key={building.n}
+              id={`mid-${building.n}`}
               type="rectangle"
               start={0}
               duration={6}
-              width={width}
-              height={height + 140}
+              width={building.width}
+              height={building.height + 140}
               fill={MID}
-              box={{ x, y: HORIZON - height, origin: "topLeft" }}
+              box={{ x: building.x, y: HORIZON - building.height, origin: "topLeft" }}
             />
           ))}
-          {MID_ROW.map(([x, width, height], i) => (
+          {MID_ROW.map((building) => (
             <Shape
-              key={`window-${x}`}
-              id={`window-${i}`}
+              key={building.n}
+              id={`window-${building.n}`}
               type="rectangle"
               start={0}
               duration={6}
@@ -159,7 +162,7 @@ export default function Video() {
               height={34}
               cornerRadius={4}
               fill={LIT}
-              box={{ x: x + width / 2, y: HORIZON - height + 60, origin: "center" }}
+              box={{ x: building.x + building.width / 2, y: HORIZON - building.height + 60, origin: "center" }}
             />
           ))}
         </Track>
@@ -196,17 +199,17 @@ export default function Video() {
             fill={GRASS}
             box={{ x: -300, y: 610, origin: "topLeft" }}
           />
-          {TUFTS.map(([x, height], i) => (
+          {TUFTS.map((tuft) => (
             <Shape
-              key={`tuft-${x}`}
-              id={`tuft-${i}`}
+              key={tuft.id}
+              id={tuft.id}
               type="ellipse"
               start={0}
               duration={6}
               width={130}
-              height={height}
+              height={tuft.height}
               fill={BLADE}
-              box={{ x, y: 630, origin: "center" }}
+              box={{ x: tuft.x, y: 630, origin: "center" }}
             />
           ))}
         </Track>

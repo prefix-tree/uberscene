@@ -54,9 +54,16 @@ const LEX_VIEW: View = { x: MARGIN + PAIR_WIDTH + 36, y: 700, width: PAIR_WIDTH,
 // Slide 5: what is asked, what is written, and what it makes.
 const RESULT_VIEW: View = { x: (PAGE.width - 700) / 2, y: 640, width: 700, from: 400, to: 1200 };
 
-/** The moments of the excerpt the pictures are from: MrBeast saying "a hundred videos", Lex "is the tricky one". */
-const BEAST_AT = 7.0;
-const LEX_AT = 13.1;
+/**
+ * Slide 4's two bands, side by side, and the moment of the excerpt each is from: MrBeast saying "a hundred videos",
+ * Lex "is the tricky one". Slide 5 plays MrBeast's again.
+ */
+const DATA_BANDS = [
+  { id: "beast-band", at: 7.0 },
+  { id: "lex-band", at: 13.1 },
+] as const;
+const DATA_VIEWS = [BEAST_VIEW, LEX_VIEW] as const;
+const BEAST_AT = DATA_BANDS[0].at;
 
 const below = (box: Box, gap = 44) => box.y + box.height + gap;
 
@@ -335,22 +342,17 @@ export default function Video() {
             </Layer>
           </Track>
           <Track id="data-footage" layout="free">
-            <Clip
-              id="beast-band"
-              src="asset:hundred-videos"
-              in={BEAST_AT}
-              volume={0}
-              effects={GRADE}
-              {...boxClip(inView(BEAST_VIEW, BAND_BOX), WIDE, 0)}
-            />
-            <Clip
-              id="lex-band"
-              src="asset:hundred-videos"
-              in={LEX_AT}
-              volume={0}
-              effects={GRADE}
-              {...boxClip(inView(LEX_VIEW, BAND_BOX), WIDE, 0)}
-            />
+            {DATA_BANDS.map((band, i) => (
+              <Clip
+                key={band.id}
+                id={band.id}
+                src="asset:hundred-videos"
+                in={band.at}
+                volume={0}
+                effects={GRADE}
+                {...boxClip(inView(DATA_VIEWS[i]!, BAND_BOX), WIDE, 0)}
+              />
+            ))}
           </Track>
           <Track id="data-text" layout="free">
             <Layer id="data-page">
