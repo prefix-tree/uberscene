@@ -519,6 +519,11 @@ export interface LayerActions {
 export interface SourceActions {
   /** Marks a generated element so the next fold writes it and its children as literals; undo is a file revert. */
   "source/bake": { id: Id };
+  /**
+   * Marks an element a `.map` over a top-level `as const` list makes, so the next fold unrolls that map into one
+   * written-out element per entry; undo is a file revert.
+   */
+  "source/unroll": { id: Id };
   /** Writes one literal prop on any element; the inspector's generic write. */
   "source/setProp": { id: Id; prop: string; value: Json | undefined };
   /** Several literal props at once; the inverse of every prop-writing action. */

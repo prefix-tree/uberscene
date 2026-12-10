@@ -3,6 +3,7 @@ import { capabilitiesOf, isEmptyTime, kindsWithProp, MAIN_TRACK_ID } from "@uber
 import { isCaptions } from "../../../elements";
 import { lookupAsset } from "../../../manifest/types";
 import type { ElementSite, SourceIndex } from "../../index";
+import { ACCEPTED_MAP } from "../../repeat";
 import type { Diagnostic, LintOptions } from "../index";
 import { boxPlacement } from "./box";
 import { deprecatedProps, oldThemeVariables } from "./deprecated";
@@ -25,12 +26,22 @@ const TIMING_PROPS = ["in", "out", "duration", "start", "offset", "anchor", "at"
 const literalIds: Rule = {
   name: "literal-ids",
   check: (index) =>
-    index.anonymous.map((a) => ({
-      rule: "literal-ids",
-      severity: "error",
-      message: `<${a.kind}>: ${a.reason}; every element needs a literal id so the editor can address it`,
-      range: a.range,
-    })),
+    index.anonymous.map((a) =>
+      a.repeat
+        ? {
+            // What a `.map` makes plays, but the editor cannot address it or write an edit back: said, not refused.
+            rule: "literal-ids",
+            severity: "warning",
+            message: `<${a.kind}>: ${a.reason}, so the editor cannot address or edit what it makes; ${ACCEPTED_MAP}`,
+            range: a.range,
+          }
+        : {
+            rule: "literal-ids",
+            severity: "error",
+            message: `<${a.kind}>: ${a.reason}; every element needs a literal id so the editor can address it`,
+            range: a.range,
+          },
+    ),
 };
 
 const uniqueIds: Rule = {
@@ -104,7 +115,8 @@ const expressionLocked: Rule = {
     for (const site of index.elements.values()) {
       for (const prop of TIMING_PROPS) {
         const p = site.props.get(prop);
-        if (p?.isExpression && p.binding === undefined)
+        // An element a `.map` makes locks nothing: an edit to it unrolls the map, then writes the value.
+        if (p?.isExpression && p.binding === undefined && site.lockedProps.includes(prop))
           out.push({
             rule: "expression-locked",
             severity: "warning",

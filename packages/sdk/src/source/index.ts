@@ -1,4 +1,4 @@
-import traverseModule from "@babel/traverse";
+import traverseModule, { type NodePath } from "@babel/traverse";
 import * as t from "@babel/types";
 
 import {
@@ -14,6 +14,20 @@ import {
 import type { Json } from "../patches/types";
 import { INTERIOR_PREFIX } from "../resolve/tree";
 import { parseSource, type Range, rangeOf } from "./parse";
+import {
+  analyzeMap,
+  entryField,
+  evalWith,
+  fieldRange,
+  idsOf,
+  type MapInfo,
+  mapCallOf,
+  type RepeatSite,
+  repeatSite,
+  topLevelLists,
+} from "./repeat";
+
+export type { RepeatSite } from "./repeat";
 
 // @babel/traverse ships a CommonJS default that bundlers surface differently.
 const traverse = ((traverseModule as unknown as { default?: typeof traverseModule }).default ??
@@ -39,6 +53,11 @@ export interface PropSite {
    * its keys, so only those keys lock (`style.font`) and the rest stay editable.
    */
   readonly entries?: readonly PropEntry[];
+  /**
+   * On an element a `.map` makes: the field of the entry this prop is a plain read of (`in={t.at}` reads `at`). Its
+   * `literal` is then that entry's value and its `valueRange` the value in the entry, where an edit writes.
+   */
+  readonly entryField?: string;
 }
 
 /** One key of an object literal prop. */
@@ -96,6 +115,12 @@ export interface ElementSite {
    * runs from the first of those clips to the last, and the tags are empty. `wrapMainTrack` writes the tag.
    */
   readonly implicit?: true;
+  /**
+   * Set on an element a `.map` over a top-level `as const` list makes, one site per entry. Its tags and ranges are the
+   * element written once in the map; `id`, `parent`, `siblingIndex`, `text` and the props that read the entry are this
+   * entry's. Its props lock nothing: an edit writes into the entry, or unrolls the map first.
+   */
+  readonly repeat?: RepeatSite;
 }
 
 export interface HelperCallSite {
@@ -106,6 +131,8 @@ export interface HelperCallSite {
   readonly parent: string | null;
   readonly siblingIndex: number;
   readonly indent: string;
+  /** Set on a call written once in a `.map` over a top-level `as const` list: one site per entry. */
+  readonly repeat?: RepeatSite;
 }
 
 export interface HelperSite {
@@ -128,8 +155,16 @@ export interface SourceIndex {
   readonly hasSchema: boolean;
   readonly hasDefaultExport: boolean;
   readonly compositionId: string | null;
-  /** Vocabulary elements without a literal id, for the lint. */
-  readonly anonymous: readonly { readonly kind: string; readonly range: Range; readonly reason: string }[];
+  /**
+   * Vocabulary elements without a literal id, for the lint. One a `.map` in the default export makes, other than an
+   * accepted one, is a warning (`repeat`): the reason says what keeps it from being one.
+   */
+  readonly anonymous: readonly {
+    readonly kind: string;
+    readonly range: Range;
+    readonly reason: string;
+    readonly repeat?: true;
+  }[];
   /** Every vocabulary element's literal `id` attribute, in source order, duplicates included. */
   readonly idSites: readonly { readonly id: string; readonly range: Range }[];
   /** HTML (`<div>`, `<span>`…) placed straight in a `<Track>` or `<Composition>`, where nothing draws it. */
@@ -149,7 +184,7 @@ export function buildSourceIndex(text: string): SourceIndex {
   const elements = new Map<string, ElementSite>();
   const calls: HelperCallSite[] = [];
   const helpers = new Map<string, HelperSite>();
-  const anonymous: { kind: string; range: Range; reason: string }[] = [];
+  const anonymous: { kind: string; range: Range; reason: string; repeat?: true }[] = [];
   const dynamic: { kind: string; range: Range; idText: string }[] = [];
   const idSites: { id: string; range: Range }[] = [];
   const strays: { name: string; range: Range; parent: string }[] = [];
@@ -211,6 +246,50 @@ export function buildSourceIndex(text: string): SourceIndex {
       }
     }
   }
+
+  // The lists a `.map` may expand, and what each `.map` met in the JSX is, by its call.
+  const lists = topLevelLists(ast.program);
+  const maps = new Map<t.Node, ReturnType<typeof analyzeMap>>();
+  /** The `.map` whose callback this JSX is the nearest function of, analyzed; null when it sits in no `.map`. */
+  const mapAround = (path: NodePath): ReturnType<typeof analyzeMap> | null => {
+    const fn = path.getFunctionParent();
+    const call = fn ? mapCallOf(fn) : null;
+    if (!call) return null;
+    let found = maps.get(call.node);
+    if (!found) {
+      found = analyzeMap(call, lists, schemaFn !== null && call.getFunctionParent()?.node === schemaFn);
+      maps.set(call.node, found);
+    }
+    return found;
+  };
+  /** How many elements a JSX child stands for among its siblings: an accepted `.map` one per entry. */
+  const childCount = (child: t.Node, at: NodePath): number => {
+    if (t.isJSXElement(child)) return 1;
+    if (!t.isJSXExpressionContainer(child) || !t.isCallExpression(child.expression)) return 0;
+    const fn = child.expression.arguments[0];
+    if (!t.isArrowFunctionExpression(fn) || !t.isJSXElement(fn.body)) return 0;
+    const result = maps.get(child.expression);
+    if (result) return result.ok ? result.info.list.entries.length : 0;
+    // Not met yet (it stands after this element): analyzed from a path inside it.
+    const inner = at.parentPath?.get("children");
+    const container = Array.isArray(inner) ? inner.find((p) => p.node === child) : undefined;
+    const body = container?.get("expression.arguments.0.body");
+    const analyzed = body && !Array.isArray(body) ? mapAround(body) : null;
+    return analyzed?.ok ? analyzed.info.list.entries.length : 0;
+  };
+  /** The place among its siblings of the element at `path`, counting each accepted `.map` as its entries. */
+  const siblingIndexOf = (path: NodePath): number => {
+    const parent = path.parentPath?.node;
+    if (!parent || !(t.isJSXElement(parent) || t.isJSXFragment(parent))) return 0;
+    let i = 0;
+    for (const child of parent.children) {
+      if (child === path.node) return i;
+      i += childCount(child, path);
+    }
+    return i;
+  };
+  // Calls with the key that orders them as the resolver meets them: a call in an accepted `.map` once per entry.
+  const callOrder = new Map<HelperCallSite, readonly [number, number, number]>();
 
   traverse(ast, {
     ExportNamedDeclaration(path) {
@@ -275,17 +354,54 @@ export function buildSourceIndex(text: string): SourceIndex {
           strays.push({ name, range: rangeOf(path.node), parent: host });
         return;
       }
+      const map = mapAround(path);
+      const accepted = map?.ok ? map.info : null;
       const parent = enclosingElementId(path);
       const siblingIndex = siblingIndexOf(path);
       const indent = indentOf(text, path.node.start ?? 0);
       // A helper of the file's own, or one of the kit's ready-made components (a helper the file imports).
       if ((helperNames.has(name) || COMPONENT_NAMES.has(name)) && !KIND_BY_NAME.has(name)) {
-        const callIndex = calls.filter((c) => c.helper === name).length;
-        calls.push({ helper: name, callIndex, range: rangeOf(path.node), parent, siblingIndex, indent });
+        const start = path.node.start ?? 0;
+        if (accepted) {
+          // Called once per entry: one site each, in the order the resolver calls them.
+          const mapStart = accepted.container.start ?? 0;
+          const root = path.node === accepted.body;
+          accepted.list.entries.forEach((_, k) => {
+            const env = envOf(accepted, k);
+            const site: HelperCallSite = {
+              helper: name,
+              callIndex: -1,
+              range: rangeOf(path.node),
+              parent: enclosingElementId(path, env),
+              siblingIndex: root
+                ? siblingIndexOf(path.parentPath.parentPath?.parentPath as NodePath) + k
+                : siblingIndex,
+              indent,
+              repeat: repeatSite(accepted, k),
+            };
+            calls.push(site);
+            callOrder.set(site, [mapStart, k, start]);
+          });
+          return;
+        }
+        const site: HelperCallSite = {
+          helper: name,
+          callIndex: -1,
+          range: rangeOf(path.node),
+          parent,
+          siblingIndex,
+          indent,
+        };
+        calls.push(site);
+        callOrder.set(site, [start, 0, 0]);
         return;
       }
       const kind = KIND_BY_NAME.get(name);
       if (!kind) return;
+      if (accepted) {
+        indexRepeated(path as NodePath<t.JSXElement>, kind, name, accepted);
+        return;
+      }
       const inSchemaFn = schemaFn !== null && path.getFunctionParent()?.node === schemaFn;
       const { props, locked, bound } = attributesOf(opening, inSchemaFn);
       const idSite = props.get("id");
@@ -306,12 +422,16 @@ export function buildSourceIndex(text: string): SourceIndex {
             range: rangeOf(path.node),
             idText: text.slice(idSite.valueRange[0], idSite.valueRange[1]),
           });
-        // Inside a helper, `id={id}` is the generated-element pattern: ids come from the call site.
+        // Inside a helper, `id={id}` is the generated-element pattern: ids come from the call site. A `.map` in the
+        // default export is not a helper: its elements are the file's own, and only an accepted one gives them ids.
         const fn = path.getFunctionParent();
         const inHelper = Boolean(
           fn && !fn.isExportDefaultDeclaration() && !fn.parentPath?.isExportDefaultDeclaration(),
         );
-        if (!(inHelper && idSite?.isExpression)) {
+        const inDefaultMap = map !== null && !map.ok && map.outside !== true;
+        if (inDefaultMap && idSite?.isExpression)
+          anonymous.push({ kind, range: rangeOf(path.node), reason: (map as { reason: string }).reason, repeat: true });
+        else if (!(inHelper && idSite?.isExpression) || inDefaultMap) {
           anonymous.push({
             kind,
             range: rangeOf(path.node),
@@ -410,23 +530,117 @@ export function buildSourceIndex(text: string): SourceIndex {
     };
   }
 
+  /**
+   * An element written once in an accepted `.map`: one site per entry, under the id the entry gives it. A prop that is
+   * a plain read of the entry (`in={t.at}`) stands at the entry's value; the rest stand as written in the map.
+   */
+  function indexRepeated(path: NodePath<t.JSXElement>, kind: Kind, name: string, info: MapInfo): void {
+    const opening = path.node.openingElement;
+    const idAttr = attributeNamed(opening, "id");
+    const idExpr = idAttr && t.isJSXExpressionContainer(idAttr.value) ? idAttr.value.expression : idAttr?.value;
+    const ids = idAttr ? idsOf(idExpr, info) : null;
+    if (!ids?.ok) {
+      anonymous.push(
+        ids
+          ? { kind, range: rangeOf(path.node), reason: ids.reason, repeat: true }
+          : { kind, range: rangeOf(path.node), reason: "missing id" },
+      );
+      return;
+    }
+    const root = path.node === info.body;
+    const first = root ? siblingIndexOf(path.parentPath.parentPath?.parentPath as NodePath) : siblingIndexOf(path);
+    const { props: written, bound } = attributesOf(opening, true);
+    const interior = name === "Layer" ? interiorOf(path.node, true) : null;
+    if (interior)
+      for (const [prop, key] of Object.entries(interior.boundProps)) bound[`${INTERIOR_PREFIX}${prop}`] = key;
+    const closing = path.node.closingElement;
+    const indent = indentOf(text, path.node.start ?? 0);
+    ids.ids.forEach((id, k) => {
+      const env = envOf(info, k);
+      const entry = info.list.entries[k] as t.ObjectExpression;
+      const values = info.list.values[k] as Record<string, Json>;
+      const props = new Map<string, PropSite>();
+      for (const [prop, site] of written) {
+        // React's own: the key a `.map` gives each element is no prop of it.
+        if (prop === "key") continue;
+        const attr = attributeNamed(opening, prop);
+        const field =
+          attr && t.isJSXExpressionContainer(attr.value) ? entryField(attr.value.expression, info.param) : null;
+        const inEvery =
+          field !== null && info.writable.has(field) && info.list.values.every((v) => Object.hasOwn(v, field));
+        const at = inEvery ? fieldRange(entry, field as string) : null;
+        props.set(
+          prop,
+          at && field !== null
+            ? {
+                name: prop,
+                range: site.range,
+                valueRange: at,
+                literal: values[field] as Json,
+                isExpression: false,
+                entryField: field,
+              }
+            : site,
+        );
+      }
+      const idProp = props.get("id");
+      idSites.push({ id, range: idProp?.entryField && idProp.valueRange ? idProp.valueRange : rangeOf(entry) });
+      const childText = textFor(path.node, env);
+      elements.set(id, {
+        generated: false,
+        id,
+        kind,
+        name,
+        range: rangeOf(path.node),
+        openingTag: rangeOf(opening),
+        closingTag: closing ? rangeOf(closing) : null,
+        childrenRange: closing ? [opening.end ?? 0, closing.start ?? 0] : null,
+        ...(childText !== undefined ? { text: childText } : {}),
+        props,
+        parent: enclosingElementId(path, env),
+        siblingIndex: root ? first + k : first,
+        lockedProps: [],
+        boundProps: bound,
+        indent,
+        ...(interior ? { interior: { ...interior, lockedProps: [] } } : {}),
+        repeat: repeatSite(info, k),
+      });
+    });
+  }
+
+  // The nth use of each helper, in the order the resolver calls them.
+  const used = new Map<string, number>();
+  const ordered = [...calls].sort((a, b) => {
+    const x = callOrder.get(a) as readonly number[];
+    const y = callOrder.get(b) as readonly number[];
+    return (
+      (x[0] as number) - (y[0] as number) || (x[1] as number) - (y[1] as number) || (x[2] as number) - (y[2] as number)
+    );
+  });
+  for (const site of ordered) {
+    const n = used.get(site.helper) ?? 0;
+    (site as { callIndex: number }).callIndex = n;
+    used.set(site.helper, n + 1);
+  }
+
   // Clips written straight in the composition are its main track: they answer to it, and a site with no tags stands
   // for it, spanning from the first of them to the last.
   if (compositionId !== null && !elements.has(MAIN_TRACK_ID)) {
     const direct = [...elements.values()]
       .filter((e) => e.parent === compositionId && onMainTrack(e.kind))
-      .sort((a, b) => a.range[0] - b.range[0]);
+      .sort((a, b) => outerRange(a)[0] - outerRange(b)[0]);
     const first = direct[0];
     const last = direct[direct.length - 1];
     if (first && last) {
+      const firstRange = outerRange(first);
       for (const e of direct) elements.set(e.id, { ...e, parent: MAIN_TRACK_ID });
       elements.set(MAIN_TRACK_ID, {
         generated: false,
         id: MAIN_TRACK_ID,
         kind: "track",
         name: "Track",
-        range: [first.range[0], last.range[1]],
-        openingTag: [first.range[0], first.range[0]],
+        range: [firstRange[0], outerRange(last)[1]],
+        openingTag: [firstRange[0], firstRange[0]],
         closingTag: null,
         childrenRange: null,
         props: new Map(),
@@ -434,7 +648,7 @@ export function buildSourceIndex(text: string): SourceIndex {
         siblingIndex: -1,
         lockedProps: [],
         boundProps: {},
-        indent: first.indent,
+        indent: first.repeat ? indentOf(text, firstRange[0]) : first.indent,
         implicit: true,
       });
     }
@@ -455,6 +669,29 @@ export function buildSourceIndex(text: string): SourceIndex {
     idSites,
     strays,
   };
+}
+
+/** The text an element's site stands in: the `.map` that makes it, for an element written once in one. */
+export function outerRange(site: Pick<ElementSite, "range" | "repeat">): Range {
+  return site.repeat?.mapRange ?? site.range;
+}
+
+function attributeNamed(opening: t.JSXOpeningElement, name: string): t.JSXAttribute | undefined {
+  return opening.attributes.find(
+    (a): a is t.JSXAttribute => t.isJSXAttribute(a) && t.isJSXIdentifier(a.name, { name }),
+  );
+}
+
+/** The text an element written once in a `.map` holds for one entry: its children read with the entry. */
+function textFor(node: t.JSXElement, env: EntryEnv): string | undefined {
+  if (node.children.length === 0) return undefined;
+  let out = "";
+  for (const child of t.react.buildChildren(node)) {
+    const value = evalWith(child as t.Node, env);
+    if (!value.ok || (typeof value.value !== "string" && typeof value.value !== "number")) return undefined;
+    out += String(value.value);
+  }
+  return out;
 }
 
 function jsxName(name: t.JSXOpeningElement["name"]): string | null {
@@ -581,8 +818,31 @@ function hookCalls(fn: t.Function): string[] {
   return hooks;
 }
 
-/** The id of the vocabulary element this JSX sits in, looking through HTML and other components as `collect` does. */
-function enclosingElementId(path: { parentPath: unknown }): string | null {
+/** One entry of an accepted `.map`, for reading what the element written once in it gives for that entry. */
+interface EntryEnv {
+  readonly param: string;
+  readonly indexParam?: string;
+  readonly entry: Json;
+  readonly index: number;
+  /** The JSX the map's callback returns: ids written inside it are read for the entry. */
+  readonly body: Range;
+}
+
+function envOf(info: MapInfo, index: number): EntryEnv {
+  return {
+    param: info.param,
+    ...(info.indexParam !== undefined ? { indexParam: info.indexParam } : {}),
+    entry: info.list.values[index] as Json,
+    index,
+    body: rangeOf(info.body),
+  };
+}
+
+/**
+ * The id of the vocabulary element this JSX sits in, looking through HTML and other components as `collect` does. With
+ * `env`, an element written once in a `.map` is read for that entry.
+ */
+function enclosingElementId(path: { parentPath: unknown }, env?: EntryEnv): string | null {
   let p = (path as { parentPath: { node: t.Node; parentPath: unknown } | null }).parentPath;
   while (p) {
     if (t.isJSXElement(p.node) && !isVocabularyTag(p.node)) {
@@ -595,7 +855,11 @@ function enclosingElementId(path: { parentPath: unknown }): string | null {
       for (const attr of p.node.openingElement.attributes) {
         if (t.isJSXAttribute(attr) && t.isJSXIdentifier(attr.name) && attr.name.name === "id") {
           const value = t.isJSXExpressionContainer(attr.value) ? attr.value.expression : attr.value;
-          const id = literalOf(value as t.Node | null | undefined);
+          const node = p.node;
+          const inBody = env && (node.start ?? 0) >= env.body[0] && (node.end ?? 0) <= env.body[1];
+          const id = inBody
+            ? evalWith(value as t.Node | null | undefined, env)
+            : literalOf(value as t.Node | null | undefined);
           return id.ok && typeof id.value === "string" ? id.value : null;
         }
       }
@@ -606,17 +870,6 @@ function enclosingElementId(path: { parentPath: unknown }): string | null {
     p = p.parentPath as typeof p;
   }
   return null;
-}
-
-function siblingIndexOf(path: { node: t.Node; parentPath: { node: t.Node } | null }): number {
-  const parent = path.parentPath?.node;
-  if (!parent || !(t.isJSXElement(parent) || t.isJSXFragment(parent))) return 0;
-  let i = 0;
-  for (const child of parent.children) {
-    if (child === path.node) return i;
-    if (t.isJSXElement(child)) i += 1;
-  }
-  return i;
 }
 
 export function indentOf(text: string, pos: number): string {

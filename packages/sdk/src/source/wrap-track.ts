@@ -3,7 +3,7 @@
 import { MAIN_TRACK_ID } from "@uberscene/kit/schema";
 
 import { applyEdits, lineRange, type SourceEdit } from "./edits";
-import { buildSourceIndex } from "./index";
+import { buildSourceIndex, outerRange } from "./index";
 import { kitImportEdit } from "./insert-layer";
 import type { Range } from "./parse";
 
@@ -16,7 +16,7 @@ export function wrapMainTrack(text: string, also: readonly Range[] = []): string
   const index = buildSourceIndex(text);
   const track = index.elements.get(MAIN_TRACK_ID);
   if (!track?.implicit) return text;
-  const lines = [...[...index.elements.values()].filter((e) => e.parent === MAIN_TRACK_ID).map((e) => e.range), ...also]
+  const lines = [...[...index.elements.values()].filter((e) => e.parent === MAIN_TRACK_ID).map(outerRange), ...also]
     .map((range) => lineRange(text, range))
     .sort((a, b) => a[0] - b[0]);
   // Runs of lines that follow one another: the first run is where the track is written.
