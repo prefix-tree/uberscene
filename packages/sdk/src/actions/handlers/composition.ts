@@ -6,6 +6,7 @@ import {
   isError,
   makePropHandler,
   onElement,
+  rawNode,
   rawProp,
   requireElement,
   setProps,
@@ -313,6 +314,27 @@ export const compositionHandlers = {
     },
     apply: (a, log) => log.append({ op: "bake", id: a.params.id }),
     // Baking changes the source, not the timeline; its undo is a file-version revert, so the inverse is a no-op write.
+    invert: (a) => ({ type: "source/setProps", params: { id: a.params.id, props: {} } }),
+    fold: () => [],
+  }),
+  /** Marks an element a `.map` makes, so the next fold unrolls the map into written-out elements. */
+  "source/unroll": define({
+    type: "source/unroll",
+    targets: onElement({
+      onLocked: true,
+      onOpaque: true,
+      when: (item, state) => rawNode(state, item.id)?.repeat !== undefined,
+    }),
+    validate: (a, state) => {
+      const item = requireElement(state, a.params.id);
+      if (isError(item)) return invalid(item);
+      return rawNode(state, a.params.id)?.repeat
+        ? ok
+        : invalid({ code: "INVALID_PARAMS", message: `"${a.params.id}" is not made by a .map over a list` });
+    },
+    // The same mark as a bake: the fold writes the element out, here by unrolling the map that makes it.
+    apply: (a, log) => log.append({ op: "bake", id: a.params.id }),
+    // Unrolling changes the source, not the timeline; its undo is a file-version revert, so the inverse is a no-op write.
     invert: (a) => ({ type: "source/setProps", params: { id: a.params.id, props: {} } }),
     fold: () => [],
   }),

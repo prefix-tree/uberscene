@@ -18,6 +18,7 @@ import { identifier } from "./lint/rules/theme";
 import type { Range } from "./parse";
 import { parseSource } from "./parse";
 import { Identifier, isPlainAttribute, printElement, printLiteral, printProp, printRuns, printValue } from "./print";
+import { unrollEdits } from "./unroll";
 import { wrapMainTrack } from "./wrap-track";
 
 const traverse = ((traverseModule as unknown as { default?: typeof traverseModule }).default ??
@@ -135,15 +136,18 @@ export function fold(
    * group keeps the order the overlay produces: an element placed after that
    * anchor goes first, one placed after a queued sibling goes right behind it.
    */
-  const place = (id: string, at: PlacedAt, print: (indent: string) => string, from: Range | null): boolean => {
+  const place = (id: string, at: PlacedAt, print: (indent: string) => string, from: Range | null): true | string => {
     let anchor = at.after;
     while (anchor !== null) {
       const sibling = log.net.get(anchor);
       if (!sibling?.place || sibling.place.parent !== at.parent) break;
       anchor = sibling.place.after;
     }
+    // Next to, or inside, an element a `.map` makes: the map is unrolled first, and the element placed among those.
+    if (anchor !== null && index.elements.get(anchor)?.repeat) return anchor;
+    if (index.elements.get(at.parent)?.repeat) return at.parent;
     const point = insertionPoint(index, at.parent, anchor);
-    if (!point) return false;
+    if (!point) return at.parent;
     const key = `${at.parent}\u0000${anchor ?? ""}`;
     let group = groups.get(key);
     if (!group) {
@@ -168,8 +172,12 @@ export function fold(
   const placements: { id: string; at: PlacedAt; print: (indent: string) => string; from: Range | null }[] = [];
   for (const [id, net] of log.net) {
     if (net.bake) {
-      needsBake.push(id);
-      continue;
+      // Baked or unrolled in an earlier round, it is written out now: its other changes are written as on any element.
+      const site = index.elements.get(id);
+      if (!site || site.repeat) {
+        needsBake.push(id);
+        continue;
+      }
     }
     // A copy: the log keeps "$fonts" and "$defaults", so a second save (or the round after a bake) writes them too.
     const props = new Map(net.props);
@@ -191,7 +199,7 @@ export function fold(
     switch (net.presence) {
       case "removed": {
         const site = index.elements.get(id);
-        if (!site) {
+        if (!site || site.repeat) {
           needsBake.push(id);
           break;
         }
@@ -206,6 +214,10 @@ export function fold(
         // An id the file still has was removed and put back (an undone delete): its old text goes, the node is printed
         // where it now stands.
         const original = index.elements.get(id);
+        if (original?.repeat) {
+          needsBake.push(id);
+          break;
+        }
         if (original) edits.push({ kind: "remove", id, range: lineRange(text, original.range), text: "" });
         if (insertedAncestor(id)) break;
         // The node as it stands now, with the props and children later patches gave it.
@@ -220,7 +232,7 @@ export function fold(
       }
       case "present": {
         const site = index.elements.get(id);
-        if (!site) {
+        if (!site || (site.repeat && !writesIntoEntry(site, net, props, insertedAncestor(id) !== null))) {
           needsBake.push(id);
           break;
         }
@@ -254,12 +266,14 @@ export function fold(
           const e =
             key !== undefined
               ? bindingEdit(index, id, prop, key, value, skipped)
-              : propEdit(
-                  target,
-                  handle ? prop.slice(INTERIOR_PREFIX.length) : prop,
-                  handle ? value : declared(site.kind, prop, value),
-                  text,
-                );
+              : site.repeat
+                ? entryEdit(site, prop, declared(site.kind, prop, value))
+                : propEdit(
+                    target,
+                    handle ? prop.slice(INTERIOR_PREFIX.length) : prop,
+                    handle ? value : declared(site.kind, prop, value),
+                    text,
+                  );
           // A key of a keyed object that reads one of the file's props is written where that prop's value is.
           const keyed = !handle && key === undefined ? site.props.get(prop) : undefined;
           if (keyed?.entries && isRecord(value))
@@ -278,6 +292,11 @@ export function fold(
               if (bound) edits.push(bound);
             }
           if (!e) continue;
+          if (site.repeat) {
+            // Two props reading one field write the same value in the entry: the later write stands.
+            const same = edits.findIndex((x) => x.range[0] === e.range[0] && x.range[1] === e.range[1]);
+            if (same >= 0) edits.splice(same, 1);
+          }
           if (e.kind === "prop" && e.range[0] === e.range[1]) {
             // New attributes share one insertion point; one edit keeps them in write order.
             const prev = edits[newAttrs];
@@ -300,8 +319,10 @@ export function fold(
   }
   // Queued in the order they were made, as the overlay places them: two elements put after the same sibling stand
   // latest first, whatever order the net holds them in.
-  for (const p of placements.sort((a, b) => a.at.seq - b.at.seq))
-    if (!place(p.id, p.at, p.print, p.from)) needsBake.push(p.at.parent);
+  for (const p of placements.sort((a, b) => a.at.seq - b.at.seq)) {
+    const placed = place(p.id, p.at, p.print, p.from);
+    if (placed !== true) needsBake.push(placed);
+  }
   if (settings && index.defaults)
     edits.push({ kind: "defaults", id: "composition", range: index.defaults.range, text: printLiteral(settings) });
   const writeGroup = (group: PlacedGroup): void => {
@@ -535,8 +556,14 @@ export function foldToSource(text: string, log: PatchLog, state: ResolvedState, 
         skipped,
       };
     }
-    let bakeEdits: SourceEdit[] = [];
+    // Elements a `.map` makes are written out by unrolling it, every map once, whatever asked.
+    const repeats = needsBake.flatMap((id) => index.elements.get(id)?.repeat ?? []);
+    let bakeEdits: SourceEdit[] = unrollEdits(index, repeats);
     for (const id of needsBake) {
+      if (index.elements.get(id)?.repeat) {
+        baked.push(id);
+        continue;
+      }
       const result = bake(current, id, state, index);
       if (result.length === 0)
         return {
@@ -577,7 +604,7 @@ function mainTrackCalls(index: SourceIndex, state: ResolvedState): Range[] {
     const origin = state.tree.byId.get(id)?.origin;
     if (!origin) continue;
     const call = index.calls.find((c) => c.helper === origin.helper && c.callIndex === origin.callIndex);
-    if (call && call.parent === index.compositionId) out.push(call.range);
+    if (call && call.parent === index.compositionId) out.push(call.repeat?.mapRange ?? call.range);
   }
   return out;
 }
@@ -607,7 +634,7 @@ function insertionPoint(index: SourceIndex, parentId: string, after: string | nu
   const step = "  ";
   if (after !== null) {
     const sibling = index.elements.get(after);
-    if (!sibling || sibling.parent !== parentId) return null;
+    if (!sibling || sibling.parent !== parentId || sibling.repeat) return null;
     const end = lineRange(text, sibling.range)[1];
     return { pos: end, indent: sibling.indent, wrap: (p) => `${p}\n` };
   }
@@ -644,6 +671,36 @@ function insertEdit(index: SourceIndex, id: string, target: InsertionPoint, prin
     return { kind: "insert", id, range: [start, open[1]], text: target.wrap(printed) };
   }
   return { kind: "insert", id, range: [target.pos, target.pos], text: target.wrap(printed) };
+}
+
+/**
+ * Whether every change the net makes to an element a `.map` makes can be written into its entry of the list: each
+ * prop it sets is a plain read of the entry (`in={t.at}`), or bound to the file's props, or left as written. A move, a
+ * removal, new text, a shared or computed prop, a prop added or taken away all need the map unrolled first.
+ */
+function writesIntoEntry(
+  site: ElementSite,
+  net: NetPatch,
+  props: ReadonlyMap<string, Json | undefined>,
+  withinInserted: boolean,
+): boolean {
+  if (withinInserted || net.place) return false;
+  if (net.text !== undefined && !(net.text === site.text && !net.runs?.length)) return false;
+  for (const [prop, value] of props) {
+    if (site.boundProps[prop] !== undefined) continue;
+    const handle = prop.startsWith(INTERIOR_PREFIX);
+    if (writtenAs(handle ? site.interior?.props : site.props, prop, handle, value)) continue;
+    // A new id is an element of its own: it is written out first, as any edit that changes what the element is.
+    if (handle || prop === "id" || value === undefined || site.props.get(prop)?.entryField === undefined) return false;
+  }
+  return true;
+}
+
+/** A prop that reads the entry, written as the entry's new value: `at: 19` becomes `at: 21`. */
+function entryEdit(site: ElementSite, prop: string, value: Json | undefined): SourceEdit | null {
+  const at = site.props.get(prop);
+  if (!at?.valueRange || at.entryField === undefined) return null;
+  return { kind: "prop", id: site.id, prop, range: at.valueRange, text: printLiteral(value) };
 }
 
 /**

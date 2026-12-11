@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { type ActionType, listHandlers } from "@uberscene/sdk";
+import { type ActionType, buildSourceIndex, collectModule, Executor, listHandlers, loadModule } from "@uberscene/sdk";
 
-import { fixtureExecutor, serialize } from "../helpers";
-import { CASES, NO_STATE_CHANGE, SETUP, STUBS } from "./cases";
+import { fixtureExecutor, manifest, serialize } from "../helpers";
+import { CASES, NO_STATE_CHANGE, OWN_FILE, SETUP, STUBS } from "./cases";
+
+/** The executor a case runs in: the sample's, or one over the case's own file. */
+function executorFor(type: ActionType): Executor {
+  const text = OWN_FILE[type];
+  if (text === undefined) return fixtureExecutor();
+  const tree = collectModule(loadModule(text) as never, {}, { index: buildSourceIndex(text) });
+  return new Executor({ tree, manifest, now: () => 0 });
+}
 
 const registered = listHandlers();
 
@@ -26,7 +34,7 @@ describe("every registered action", () => {
       continue;
     }
     it(`${type} applies, undoes and redoes`, () => {
-      const exec = fixtureExecutor();
+      const exec = executorFor(type);
       for (const s of SETUP[type] ?? []) expect(exec.execute(s).ok).toBe(true);
       const before = serialize(exec.state());
       const r = exec.execute(input);

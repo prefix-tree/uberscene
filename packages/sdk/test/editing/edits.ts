@@ -213,7 +213,8 @@ export const EDITS: readonly Edit[] = [
     name: "turns a sound down",
     pick: (s) => {
       const a = first(s, (p) => (p.kind === "audio" || p.kind === "clip") && p.source !== undefined);
-      return a && { type: "audio/setVolume", params: { id: a.id, volume: 0.5 } };
+      // Down to half, or to a quarter for a sound already at half (a tick a `.map` writes at 0.5).
+      return a && { type: "audio/setVolume", params: { id: a.id, volume: propsOf(a).volume === 0.5 ? 0.25 : 0.5 } };
     },
   },
   {

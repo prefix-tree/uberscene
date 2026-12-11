@@ -6,6 +6,7 @@ import type { CollectedNode } from "../resolve/tree";
 import { lineRange, type SourceEdit } from "./edits";
 import { buildSourceIndex, type SourceIndex } from "./index";
 import { printElement } from "./print";
+import { unrollEdits } from "./unroll";
 
 /**
  * Replace the helper call that produced a generated element with the literal
@@ -18,6 +19,9 @@ export function bake(
   state: ResolvedState,
   index: SourceIndex = buildSourceIndex(text),
 ): SourceEdit[] {
+  // An element a `.map` makes is written out by unrolling the map.
+  const repeat = index.elements.get(id)?.repeat;
+  if (repeat) return unrollEdits(index, [repeat]);
   const node = state.tree.byId.get(id);
   if (!node) {
     const generated = state.items.get(id);
@@ -33,6 +37,8 @@ export function bake(
   if (!origin) return [];
   const call = index.calls.find((c) => c.helper === origin.helper && c.callIndex === origin.callIndex);
   if (!call) return [];
+  // A call written once in a `.map`: the map is unrolled first, and the call baked where its entry now stands.
+  if (call.repeat) return unrollEdits(index, [call.repeat]);
   const produced = topLevelFromCall(state, origin.helper, origin.callIndex);
   const printed = produced.map((n) => printElement(nodeSpecOf(n), call.indent)).join("\n");
   return [{ kind: "bake", id, range: lineRange(text, call.range), text: `${printed}\n` }];

@@ -29,6 +29,11 @@ export interface CollectedNode {
   readonly boundProps: Readonly<Record<string, string>>;
   /** For helper output: which helper produced the node, under which parent, and the helper's nth use in the file. */
   readonly origin?: { readonly helper: string; readonly callerId: string | null; readonly callIndex: number };
+  /**
+   * Written once in a `.map` over the file's `as const` list `list`, for its entry `index`: an edit writes into the
+   * entry, or unrolls the map into written-out elements first (`source/unroll` does that on purpose).
+   */
+  readonly repeat?: { readonly list: string; readonly index: number };
   /** A Layer's handles: the one component inside it and its props. The component's body stays opaque. */
   readonly interior?: LayerInterior;
   /** The main track when the file writes its clips straight in the composition: no `<Track>` stands for it. */

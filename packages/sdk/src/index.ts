@@ -41,6 +41,7 @@ export {
   indentOf,
   literalOf,
   type PropSite,
+  type RepeatSite,
   type SourceIndex,
 } from "./source/index";
 export { insertLayer, type LayerPlacement } from "./source/insert-layer";

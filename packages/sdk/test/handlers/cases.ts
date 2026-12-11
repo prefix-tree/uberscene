@@ -6,7 +6,33 @@ export const STUBS: readonly ActionType[] = [];
 const clipSpec = { id: "new1", kind: "clip", props: { id: "new1", src: "asset:city", in: 0, out: 2 } } as const;
 
 /** Actions whose effect lives outside the resolved state (a bake mark); the round trip only checks they run and undo. */
-export const NO_STATE_CHANGE: readonly ActionType[] = ["source/bake"];
+export const NO_STATE_CHANGE: readonly ActionType[] = ["source/bake", "source/unroll"];
+
+/**
+ * A file of its own for an action the sample has nothing to apply to, run with the sample's manifest: `source/unroll`
+ * needs an element a `.map` over an `as const` list makes.
+ */
+export const OWN_FILE: Partial<Record<ActionType, string>> = {
+  "source/unroll": `import { Clip, Composition, Track } from "@uberscene/kit";
+
+const SHOTS = [
+  { id: "a", at: 1 },
+  { id: "b", at: 3 },
+] as const;
+
+export default function Video() {
+  return (
+    <Composition fps={30} width={1920} height={1080}>
+      <Track id="main">
+        {SHOTS.map((s) => (
+          <Clip key={s.id} id={\`shot-\${s.id}\`} src="asset:city" in={s.at} duration={2} />
+        ))}
+      </Track>
+    </Composition>
+  );
+}
+`,
+};
 
 export interface Case {
   readonly input: ActionInput;
@@ -344,6 +370,7 @@ export const CASES: Record<ActionType, ActionInput> = {
   "layer/setProps": { type: "layer/setProps", params: { id: "l1", props: { to: 900 } } },
 
   "source/bake": { type: "source/bake", params: { id: "b1" } },
+  "source/unroll": { type: "source/unroll", params: { id: "shot-b" } },
   "source/setProp": { type: "source/setProp", params: { id: "c2", prop: "fit", value: "none" } },
   "source/setProps": { type: "source/setProps", params: { id: "c2", props: { fit: "none", duration: 5 } } },
 };

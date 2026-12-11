@@ -138,7 +138,28 @@ The source index maps every id to its ranges in the text.
 | `insert` | The element printed in place, with the parent's indentation. |
 | `remove` | The element's range deleted. |
 | Any patch on a `generated` element | The helper's output baked into literals first; then the file is re-indexed and folded again. |
+| `set` on an element a `.map` makes, of a prop that reads the entry | One edit to that entry's value in the list. The map stays. |
+| Any other patch on an element a `.map` makes | The map unrolled first, then the edit written on the written-out element. |
 :::
+
+### Elements a `.map` makes
+
+A file can write several near-identical elements once, in a `.map` over a list it declares at the top as
+`const LIST = [ … ] as const` ([The file](./the-file#repeated-elements)). The source index gives each entry an element
+of its own, under the id the entry gives it, so every action finds it as it finds any element. A save writes the
+entry, else unrolls:
+
+- **The entry.** A prop that is a plain read of a field (`in={shot.at}`) is written into that entry of the list:
+  `at: 19` becomes `at: 21`. The field must be read only once in the map, and the list nowhere else in the file;
+  otherwise the write would change more than the one prop. A time is tidied as any time a save writes.
+- **Unroll.** Anything else first writes the map out as one element per entry, then makes the edit there as on any
+  element: a prop the map writes once for every entry (`volume={0}`) or computes (`in={shot.at - FROM}`), a prop added
+  or taken away, a new id, new text, a move, a delete, a split. Each read of the entry becomes its value, the index
+  becomes its number, and the rest of an expression stays as written: `in={shot.at - FROM}` becomes `in={19 - FROM}`.
+  The `key` goes. When nothing else in the file reads the list, its declaration goes too.
+
+`source/unroll` does the second on purpose, for one element of the map: the whole map is written out at the next save,
+and nothing in the timeline changes. Like `source/bake`, its undo is a revert of the file.
 
 ### When the model rewrites the file
 
@@ -181,7 +202,7 @@ line, `uberscene lint video.tsx --fix` does the same to a file ([CLI](/reference
 
 | Rule | Severity |
 |---|---|
-| `literal-ids` | error |
+| `literal-ids` | error; a warning for an element a `.map` makes in a way the editor cannot address |
 | `unique-ids` | error |
 | `no-start-on-sequence` | error |
 | `pure-helpers` | error |

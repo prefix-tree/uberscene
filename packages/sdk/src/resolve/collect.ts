@@ -30,6 +30,7 @@ export interface SourceIndexLike {
       readonly generated: boolean;
       readonly lockedProps?: readonly string[];
       readonly boundProps?: Readonly<Record<string, string>>;
+      readonly repeat?: { readonly list: string; readonly index: number };
     }
   >;
 }
@@ -400,6 +401,7 @@ function makeNode(
     ...(text !== undefined ? { text } : {}),
     ...(runs.length > 0 ? { runs } : {}),
     ...(origin ? { origin } : {}),
+    ...(indexed?.repeat ? { repeat: { list: indexed.repeat.list, index: indexed.repeat.index } } : {}),
   };
   if (opaqueInterior) {
     // A Layer's own props are editable; what is inside is not.

@@ -4,7 +4,7 @@ editLink: false
 
 # Actions
 
-Generated from the registered handlers (105). Do not edit by hand; run `pnpm docs:gen`.
+Generated from the registered handlers (106). Do not edit by hand; run `pnpm docs:gen`.
 
 Every action has `validate`, `apply`, `invert` and `fold`; the inverse is never null. Each runs as `{ type, params }`; the params and notes here are read from `packages/sdk/src/actions/types/index.ts`.
 
@@ -194,6 +194,7 @@ Every action has `validate`, `apply`, `invert` and `fold`; the inverse is never 
 | `source/bake` | `{ id }` | Marks a generated element so the next fold writes it and its children as literals; undo is a file revert. |
 | `source/setProp` | `{ id, prop, value }` | Writes one literal prop on any element; the inspector's generic write. |
 | `source/setProps` | `{ id, props }` | Several literal props at once; the inverse of every prop-writing action. |
+| `source/unroll` | `{ id }` | Marks an element a `.map` over a top-level `as const` list makes, so the next fold unrolls that map into one written-out element per entry; undo is a file revert. |
 
 ## `text/`
 
