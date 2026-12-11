@@ -219,8 +219,14 @@ mod tests {
             bytes.extend_from_slice(&[fill; 8]);
         }
         let mut input = bytes.as_slice();
-        assert_eq!(read_raw(&mut input, 2, 1).unwrap(), Some(Raw::Rgba(vec![7; 8])));
-        assert_eq!(read_raw(&mut input, 2, 1).unwrap(), Some(Raw::Rgba(vec![9; 8])));
+        assert_eq!(
+            read_raw(&mut input, 2, 1).unwrap(),
+            Some(Raw::Rgba(vec![7; 8]))
+        );
+        assert_eq!(
+            read_raw(&mut input, 2, 1).unwrap(),
+            Some(Raw::Rgba(vec![9; 8]))
+        );
         assert_eq!(read_raw(&mut input, 2, 1).unwrap(), None);
     }
 
@@ -243,7 +249,10 @@ mod tests {
             u: vec![2; 4],
             v: vec![3; 4],
         };
-        assert_eq!(read_raw(&mut input, 3, 3).unwrap(), Some(Raw::I420(expected)));
+        assert_eq!(
+            read_raw(&mut input, 3, 3).unwrap(),
+            Some(Raw::I420(expected))
+        );
         assert_eq!(read_raw(&mut input, 3, 3).unwrap(), None);
     }
 

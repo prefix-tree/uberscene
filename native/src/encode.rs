@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use craft_video::{h264, prores};
 
 use crate::convert::{i420_from_rgba, yuv10_from_rgba};
-use crate::wire::{read_raw, write_config, write_packet, Raw};
+use crate::wire::{Raw, read_raw, write_config, write_packet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Preset {
