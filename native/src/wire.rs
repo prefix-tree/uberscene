@@ -8,6 +8,8 @@ pub const FRAME_MAGIC: &[u8; 4] = b"UBF1";
 pub const FRAME_HEADER: usize = 32;
 /// A picture to encode: header, then tight RGBA.
 pub const RAW_MAGIC: &[u8; 4] = b"UBR1";
+/// A picture to encode already in 8-bit I420: header (as `UBR1`'s), then tight Y, U and V, chroma half size rounded up.
+pub const RAW_I420_MAGIC: &[u8; 4] = b"UBI1";
 pub const RAW_HEADER: usize = 16;
 /// The encoder's decoder configuration (an avcC for H.264, empty for ProRes), sent once before any packet.
 pub const CONFIG_MAGIC: &[u8; 4] = b"UBC1";
@@ -84,16 +86,24 @@ pub fn write_frame(
     out.write_all(&pic.v)
 }
 
-/// One RGBA picture from stdin, or None at the end of the stream.
-pub fn read_raw(input: &mut impl Read, width: u32, height: u32) -> io::Result<Option<Vec<u8>>> {
+/// A picture to encode, as the page sent it.
+#[derive(Debug, PartialEq)]
+pub enum Raw {
+    Rgba(Vec<u8>),
+    I420(I420),
+}
+
+/// One picture to encode from stdin, RGBA (`UBR1`) or I420 (`UBI1`), or None at the end of the stream.
+pub fn read_raw(input: &mut impl Read, width: u32, height: u32) -> io::Result<Option<Raw>> {
     let mut h = [0u8; RAW_HEADER];
     if !read_exact_or_eof(input, &mut h)? {
         return Ok(None);
     }
-    if &h[0..4] != RAW_MAGIC {
+    let i420 = &h[0..4] == RAW_I420_MAGIC;
+    if !i420 && &h[0..4] != RAW_MAGIC {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "a picture to encode does not start with UBR1",
+            "a picture to encode does not start with UBR1 or UBI1",
         ));
     }
     let w = u32::from_le_bytes([h[4], h[5], h[6], h[7]]);
@@ -104,9 +114,26 @@ pub fn read_raw(input: &mut impl Read, width: u32, height: u32) -> io::Result<Op
             format!("a picture of {w}x{ht} was sent to an encoder of {width}x{height}"),
         ));
     }
-    let mut rgba = vec![0u8; width as usize * height as usize * 4];
-    input.read_exact(&mut rgba)?;
-    Ok(Some(rgba))
+    let (wu, hu) = (width as usize, height as usize);
+    if !i420 {
+        let mut rgba = vec![0u8; wu * hu * 4];
+        input.read_exact(&mut rgba)?;
+        return Ok(Some(Raw::Rgba(rgba)));
+    }
+    let (cw, ch) = I420::chroma_size(width, height);
+    let mut y = vec![0u8; wu * hu];
+    let mut u = vec![0u8; cw * ch];
+    let mut v = vec![0u8; cw * ch];
+    input.read_exact(&mut y)?;
+    input.read_exact(&mut u)?;
+    input.read_exact(&mut v)?;
+    Ok(Some(Raw::I420(I420 {
+        width,
+        height,
+        y,
+        u,
+        v,
+    })))
 }
 
 pub fn write_config(out: &mut impl Write, config: &[u8]) -> io::Result<()> {
@@ -192,9 +219,32 @@ mod tests {
             bytes.extend_from_slice(&[fill; 8]);
         }
         let mut input = bytes.as_slice();
-        assert_eq!(read_raw(&mut input, 2, 1).unwrap(), Some(vec![7; 8]));
-        assert_eq!(read_raw(&mut input, 2, 1).unwrap(), Some(vec![9; 8]));
+        assert_eq!(read_raw(&mut input, 2, 1).unwrap(), Some(Raw::Rgba(vec![7; 8])));
+        assert_eq!(read_raw(&mut input, 2, 1).unwrap(), Some(Raw::Rgba(vec![9; 8])));
         assert_eq!(read_raw(&mut input, 2, 1).unwrap(), None);
+    }
+
+    #[test]
+    fn an_i420_picture_reads_as_its_three_planes() {
+        // 3x3: luma 9 bytes, chroma 2x2 each.
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(RAW_I420_MAGIC);
+        bytes.extend_from_slice(&3u32.to_le_bytes());
+        bytes.extend_from_slice(&3u32.to_le_bytes());
+        bytes.extend_from_slice(&[0; 4]);
+        bytes.extend_from_slice(&[1; 9]);
+        bytes.extend_from_slice(&[2; 4]);
+        bytes.extend_from_slice(&[3; 4]);
+        let mut input = bytes.as_slice();
+        let expected = I420 {
+            width: 3,
+            height: 3,
+            y: vec![1; 9],
+            u: vec![2; 4],
+            v: vec![3; 4],
+        };
+        assert_eq!(read_raw(&mut input, 3, 3).unwrap(), Some(Raw::I420(expected)));
+        assert_eq!(read_raw(&mut input, 3, 3).unwrap(), None);
     }
 
     #[test]
