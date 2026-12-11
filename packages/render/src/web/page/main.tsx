@@ -36,6 +36,7 @@ import { wordsOf } from "../../elements";
 import { QUALITIES } from "../../encoding";
 import { measureSound, renderSoundtrack, type SoundStream, streamSoundtrack } from "./audio";
 import { createFreeCodeClock } from "./clock";
+import { i420Reader } from "./i420";
 import { inkOf, offFrame, pastEdges } from "./ink";
 import { nativeFrameSourceFactory } from "./native-frames";
 import type {
@@ -244,19 +245,25 @@ async function start(): Promise<void> {
     });
     if (!opened.ok) throw new Error(`the native encoder did not start: ${await opened.text()}`);
     const { session } = (await opened.json()) as { session: string };
+    // H.264 takes the picture as I420 made on the GPU; ProRes, which keeps 10 bits and alpha, takes RGBA.
+    const yuv = native.codec === "h264" ? i420Reader(outW, outH) : null;
     // A piece that fails stops its encoder, rather than leaving the process and its pictures until the export ends.
     const inFlight: Promise<void>[] = [];
     try {
       const send = async (index: number, pixels: Uint8Array<ArrayBuffer>): Promise<void> => {
         // Chrome includes typed-array request bodies in DevTools network events. A Blob streams the same bytes to Node
         // without sending another copy of each frame through Playwright's DevTools pipe.
-        const res = await fetch(`/native/encode/${session}?n=${index}`, { method: "POST", body: new Blob([pixels]) });
+        const res = await fetch(`/native/encode/${session}?n=${index}${yuv ? "&f=i420" : ""}`, {
+          method: "POST",
+          body: new Blob([pixels]),
+        });
         if (!res.ok) throw new Error(`the native encoder failed: ${await res.text()}`);
       };
       for (let n = r.first; n < r.last; n++) {
         const canvas = await drawn(n);
         const pixels = await withinDeadline(n / rate, async (): Promise<Uint8Array<ArrayBuffer>> => {
           stage = "encode";
+          if (yuv) return yuv.read(canvas);
           const picture = new VideoFrame(canvas, { timestamp: 0 });
           try {
             const buffer = new Uint8Array(outW * outH * 4);
