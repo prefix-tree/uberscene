@@ -7,6 +7,7 @@ import type { AssetManifest } from "@uberscene/sdk";
 
 import type { FontFile } from "../fonts";
 import { BROWSER_CODECS, type CodecModes, ensureCodecBinary, usesNative } from "../native/codecs";
+import { encoderThreads } from "../native/routes";
 import type { NativeEncoded } from "../native/wire";
 import { anyChrome, CHROME_MILESTONE, findChrome, otherChromeWarning, wrongChrome } from "./chrome";
 import type {
@@ -124,7 +125,10 @@ export class BrowserEngine {
     });
     const codecs = options.codecs ?? BROWSER_CODECS;
     const frameTimeout = (options.frameTimeout ?? 60) * 1000;
-    const native = usesNative(codecs) ? { binary: await ensureCodecBinary(options.log), modes: codecs } : undefined;
+    const tabs = Math.max(1, Math.floor(options.tabs ?? 1));
+    const native = usesNative(codecs)
+      ? { binary: await ensureCodecBinary(options.log), modes: codecs, encodeThreads: encoderThreads(tabs) }
+      : undefined;
     const server = await servePage(
       {
         source: options.source,
@@ -154,7 +158,6 @@ export class BrowserEngine {
       if (wrong && !anyChrome()) throw new Error(wrong);
       if (wrong) options.warn?.(otherChromeWarning(browser.version(), executablePath));
       const pages: Page[] = [];
-      const tabs = Math.max(1, Math.floor(options.tabs ?? 1));
       for (let i = 0; i < tabs; i++)
         pages.push(await openPage(browser, server.url, i === 0 ? options.warn : undefined));
       const composition = await (pages[0] as Page).evaluate<PageApi["composition"]>("window.__uberscene.composition");

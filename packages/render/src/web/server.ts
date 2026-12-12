@@ -51,6 +51,8 @@ export interface PageServer {
 export interface NativeCodecs {
   readonly binary: string;
   readonly modes: CodecModes;
+  /** `--threads` for each encoder, from the number of pages (`encoderThreads`). */
+  readonly encodeThreads?: number;
 }
 
 /**
@@ -76,7 +78,7 @@ export async function servePage(
     })),
   };
   const mediaErrors: string[] = [];
-  const routes = native ? nativeRoutes(native.binary, native.modes, media) : null;
+  const routes = native ? nativeRoutes(native.binary, native.modes, media, native.encodeThreads) : null;
   const vite = fromSource ? await sourcePage.acquire() : null;
   const built = fromSource
     ? null
