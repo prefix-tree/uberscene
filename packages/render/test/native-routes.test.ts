@@ -1,7 +1,7 @@
 // The export server starts one uberscene-codec per clip it decodes and per piece it encodes. A process that cannot
 // start (the binary missing, too many open files) answers that request or fails that session; unheard, its 'error'
 // event would end the whole Node process.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { nativeRoutes } from "../src/native/routes";
+import { encoderThreads, nativeRoutes } from "../src/native/routes";
 
 const dir = mkdtempSync(join(tmpdir(), "uberscene-native-routes-"));
 const clip = join(dir, "clip.mp4");
@@ -75,6 +75,43 @@ describe("a codec process that cannot start", () => {
       });
       expect(res.status).toBe(500);
       expect(await res.text()).toMatch(/cannot be encoded now: the encoder takes 0 to 63/);
+    }
+  });
+});
+
+describe("encoder threads", () => {
+  it("gives each encoder one thread when several pages export, and every core to a single page", () => {
+    expect(encoderThreads(1)).toBe(0);
+    expect(encoderThreads(2)).toBe(1);
+    expect(encoderThreads(8)).toBe(1);
+  });
+
+  it("passes them to the codec process it starts", async () => {
+    const fake = join(dir, "fake-codec");
+    const seen = join(dir, "fake-codec-args");
+    writeFileSync(fake, `#!/bin/sh\necho "$@" > "${seen}"\ncat > /dev/null\n`);
+    chmodSync(fake, 0o755);
+    const own = nativeRoutes(
+      fake,
+      { decode: "browser", encode: "native" },
+      { resolve: () => Promise.resolve({ kind: "path", path: clip }) },
+      1,
+    );
+    const at = createServer((req, res) => {
+      void own.handle(req, res, new URL(req.url ?? "/", "http://localhost").pathname);
+    });
+    await new Promise<void>((ok) => at.listen(0, "127.0.0.1", ok));
+    const url = `http://127.0.0.1:${(at.address() as AddressInfo).port}`;
+    try {
+      const open = await fetch(`${url}/native/encode`, {
+        method: "POST",
+        body: JSON.stringify({ codec: "h264", width: 16, height: 16, fpsNum: 30, fpsDen: 1, keyint: 30 }),
+      });
+      expect(open.status).toBe(200);
+      await expect.poll(() => existsSync(seen) && readFileSync(seen, "utf8")).toMatch(/--threads 1(\s|$)/);
+    } finally {
+      own.close();
+      await new Promise<void>((ok) => at.close(() => ok()));
     }
   });
 });

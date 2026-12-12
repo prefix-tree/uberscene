@@ -28,6 +28,15 @@ interface EncodeRequest {
 /** Worker threads per decoding process: an export runs one per clip on screen, on every page at once. */
 const DECODE_THREADS = 2;
 
+/**
+ * Worker threads per encoding process, for an export on `tabs` pages. Each page encodes its own piece, so with
+ * several the pages already fill the cores: one thread each is as fast, and gives one slice per picture, whose
+ * edges are all deblocked. One page keeps the codec's default, 0: every core, with a slice for each.
+ */
+export function encoderThreads(tabs: number): number {
+  return tabs > 1 ? 1 : 0;
+}
+
 type Child = ChildProcessByStdio<Writable | null, Readable, Readable>;
 
 interface Session {
@@ -55,7 +64,13 @@ export interface NativeRoutes {
 /** How far ahead of the next picture in order one may be sent: the page keeps two in flight. */
 const MAX_AHEAD = 64;
 
-export function nativeRoutes(binary: string, modes: CodecModes, media: MediaResolver): NativeRoutes {
+export function nativeRoutes(
+  binary: string,
+  modes: CodecModes,
+  media: MediaResolver,
+  /** `--threads` for each encoder (`encoderThreads`); 0 lets the codec use every core. */
+  encodeThreads = 0,
+): NativeRoutes {
   const running = new Set<Child>();
   const sessions = new Map<string, Session>();
   const finished = new Map<string, NativeEncoded>();
@@ -158,6 +173,8 @@ export function nativeRoutes(binary: string, modes: CodecModes, media: MediaReso
       `${r.fpsNum}/${r.fpsDen}`,
       "--keyint",
       String(r.keyint),
+      "--threads",
+      String(encodeThreads),
     ];
     if (r.kbps) args.push("--kbps", String(r.kbps));
     else if (r.crf !== undefined) args.push("--crf", String(r.crf));

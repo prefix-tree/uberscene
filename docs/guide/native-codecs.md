@@ -138,6 +138,11 @@ The tabs run at once, so the CPU is shared and the largest costs set the speed: 
 machine with a GPU, the conversion costs almost nothing and Chrome draws faster. Chrome's own H.264 encoder takes
 about 20 ms a frame, which is most of why the default export is faster on a CPU.
 
+With more than one tab, each encoder runs on one thread. Every tab encodes its own piece, so the tabs already fill
+the cores, and more threads only split the picture into slices whose edges are not smoothed. On the run above, one
+thread each exported at the same speed as every core each (17.1 against 16.5 fps over three runs) and looked a little
+better at the same bitrate (PSNR 37.4 against 37.1 dB at 1.5 Mbit/s). A single tab still gives its encoder every core.
+
 Node passes the pictures on rather than the page posting them to the codec itself. A codec that listened on its own
 port was tried, and exported at the same speed: the bytes cost Node about 5 ms a frame, and the encoder and the
 drawing are the rest.
