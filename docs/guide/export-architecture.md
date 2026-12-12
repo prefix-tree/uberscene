@@ -59,8 +59,8 @@ waits for Node's requests. For each frame it:
 
 With `motionBlur`, steps 1 to 3 run once per shutter sample, and the samples are averaged before encoding.
 
-A frame that never finishes is reported by the step it was stuck in: `step`, `settle`, `paint`, `draw` or `encode`
-([When a frame never finishes](./exporting#when-a-frame-never-finishes)).
+A frame that never finishes is reported by the step it was stuck in: `step`, `settle`, `overlays`, `paint`, `draw` or
+`encode` ([When a frame never finishes](./exporting#when-a-frame-never-finishes)).
 
 ::: tip Every frame is a function of its time
 A frame drawn after a seek, after the frame before it, or on another page is the same picture. That is what lets the

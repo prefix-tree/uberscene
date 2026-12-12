@@ -114,7 +114,7 @@ yet holds it (`holdLayerFrame`), and the export waits for those holds before it 
 
 The sound is mixed with Web Audio, and the same `AudioContext` keeps the time.
 
-- **Clock.** `AudioClock` reads `AudioContext.currentTime` while audio runs and the performance clock when it doesn't.
+- **Clock.** `AudioContextClock` reads `AudioContext.currentTime` while audio runs and the performance clock when it doesn't.
   It records an offset at every switch, so time never jumps.
 - **Transport.** Composition time is worked out from the clock each time:
   `anchorTime + (now − anchorClock) × rate`. Play, pause, seek and rate changes set a new anchor, so time never

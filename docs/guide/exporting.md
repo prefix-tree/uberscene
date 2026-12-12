@@ -1,8 +1,9 @@
 # Exporting
 
-`@uberscene/render` turns a file into a video (MP4 or WebM), a soundtrack (MP3 or WAV) or a still (PNG or JPEG). The
-export runs the same player as the preview, so what the preview shows is what the file holds. This page covers the
-formats, exporting on a server, motion blur, and making an export faster.
+`@uberscene/render` turns a file into a video (MP4 or WebM, or a ProRes MOV with the experimental native encoder), a
+soundtrack (MP3 or WAV) or a still (PNG or JPEG). The export runs the same player as the preview, so what the preview
+shows is what the file holds. This page covers the formats, exporting on a server, motion blur, and making an export
+faster.
 
 ```sh
 npm install uberscene
@@ -272,6 +273,7 @@ frame 412 (13.73 s) did not finish within 60 s: stuck in settle
 |---|---|
 | `step` | The player, to decode and place that moment's media. A damaged or very large source is the usual cause. |
 | `settle` | A font, an image, or a layer that holds the frame until it has drawn (three.js, a shader) and never lets go. |
+| `overlays` | An overlay drawn into the canvas (a blend, a mask), to hand over its picture of that moment. |
 | `paint` | The browser, to paint the page. |
 | `draw` | The painted page, to be copied into the frame. |
 | `encode` | The video encoder, to take the frame. |
@@ -320,7 +322,7 @@ const result = await renderVideo({
   tabs: 2,
   onProgress: ({ frame, frames }) => console.log(frame, frames),
 });
-// result: frames, audio, fps, width, height, wallMs, tabs, copiedFrames, warnings
+// result: frames, audio, fps, width, height, wallMs, tabs, copiedFrames, codecs, warnings
 
 // One frame, the same way:
 await renderStill({ state: video.state, source: video.source, media, out: "poster.png", time: 2 });

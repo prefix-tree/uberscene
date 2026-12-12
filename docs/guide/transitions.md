@@ -126,9 +126,9 @@ A sound can also anchor to a transition, and then starts when the transition doe
 
 [Track roles](./captions-and-sound#track-roles) covers how an effects track sits in the mix.
 
-The shorts in `examples/shorts` come with eight cues to start from: `tick`, `click`, `pop`, `whoosh`, `swish`,
-`riser`, `thud` and `chime`. They are made by a small synth in `examples/shorts/media/sounds.ts`, so they carry the
-repository's MIT licence. Copy the `.wav` files into your project and add each with `uberscene add`. A riser climbs
+`uberscene sound` lists a kit of cues (a tick, a pop, a whoosh, a riser, a hit) and beds (wind, rain, water). They are
+made in code, so they carry the repository's MIT licence. `npx uberscene sound whoosh` writes `media/whoosh.wav` and
+adds it to the manifest; `--duration` sets its length and `--seed 2` gives another take. A riser climbs
 to a stop at its end, so start it its length before the moment it builds to. `snake-heart.tsx` pops on every
 character the snake eats and rises into the heart; `one-pixel.tsx` times its cues from the narration's names.
 
