@@ -59,8 +59,8 @@ waits for Node's requests. For each frame it:
 
 With `motionBlur`, steps 1 to 3 run once per shutter sample, and the samples are averaged before encoding.
 
-A frame that never finishes is reported by the step it was stuck in: `step`, `settle`, `paint`, `draw` or `encode`
-([When a frame never finishes](./exporting#when-a-frame-never-finishes)).
+A frame that never finishes is reported by the step it was stuck in: `step`, `settle`, `overlays`, `paint`, `draw` or
+`encode` ([When a frame never finishes](./exporting#when-a-frame-never-finishes)).
 
 ::: tip Every frame is a function of its time
 A frame drawn after a seek, after the frame before it, or on another page is the same picture. That is what lets the
@@ -129,7 +129,8 @@ the player itself makes the export exact by construction.
 
 **Frames stay in the browser.** Capturing in the page with `drawElementImage` and encoding with WebCodecs keeps every
 frame inside the browser. Taking screenshots and piping them to FFmpeg would send each 1080p frame, about 8 MB raw,
-across the DevTools protocol, and would add FFmpeg as a dependency. Only encoded packets leave the page.
+across the DevTools protocol, and would add FFmpeg as a dependency. Only encoded packets leave the page. (The
+experimental [native encoder](./native-codecs#encoding) is the exception: it takes the pictures over HTTP.)
 
 **The cost is the browser.** One download per machine, a few seconds to start it per export, and drawing on the CPU
 when there is no GPU (SwiftShader runs WebGL in software). On a machine with a GPU, Chrome draws on it.

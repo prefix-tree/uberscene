@@ -211,6 +211,7 @@ line, `uberscene lint video.tsx --fix` does the same to a file ([CLI](/reference
 | `ambiguous-duration` | error |
 | `file-shape` | error |
 | `missing-asset` | error |
+| `cutout-without-matte` | error; a clip with `cutout` whose asset names no matte, or one the manifest doesn't have |
 
 **The cut.** These warnings check the cut rather than the file:
 
@@ -222,6 +223,7 @@ line, `uberscene lint video.tsx --fix` does the same to a file ([CLI](/reference
 | `cut-near-shot` | An `in` just before a shot change or an `out` just after one, which flashes a few frames of the other shot. It reads the source's cuts from the manifest's shots, and names the `shot:N` edge to use. |
 | `shot-change-inside-crop` | One `transform.crop` over a range the camera cuts inside, so the framing the crop was set for ends mid-clip. Split there. |
 | `repeated-source` | Two clips on one track playing overlapping stretches of the same asset, usually a split that kept the old clip. |
+| `numeric-on-beat` | A time written as a number that is a beat of the music. It names the `beat:N` to write, which stays on the beat when the track changes. |
 
 **What will be drawn.** These warnings look at the picture:
 
@@ -246,6 +248,9 @@ line, `uberscene lint video.tsx --fix` does the same to a file ([CLI](/reference
 |---|---|
 | `deprecated-props` | A prop or a value spelled the way an earlier version took it, as an error that names the new spelling. It reads the SDK's `DEPRECATIONS` table, and any rows passed as `lint(text, { deprecations })`. Where the new spelling can be written for certain, the fix renames the prop, respells the value, or moves the prop into its object prop. |
 | `old-theme-variables` | A theme CSS variable written as `--cc-name`, in any string, template or JSX text. They are `--us-name` since 0.6, and the fix respells each. |
+| `everything-is-a-prop` | `<Keyframe>`, `<Effect>`, `<SpeedKey>` and `<Freeze>` children, which are props of their element since 0.6. The fix moves them where it can. |
+| `box-placement` | A title's or the captions' flat `x`, `y` and `width`, which are now `box`. The fix moves them when the composition's size is known. |
+| `loop-direction` | A loop's `mode`, which is now `direction`: `pingpong` becomes `alternate`. |
 | `ntsc-frame-rate` | `fps={29.97}`, `{23.976}`, `{59.94}`, `{47.952}` or `{119.88}` as a number, which is a decimal and not NTSC. The fix writes the string, `fps="29.97"`, which is 30000/1001 ([Frame rates](./time#frame-rates)). |
 
 A rule of your own can build its fix with the helpers the SDK's rules use: `renameProp`, `renameValue`,
@@ -287,6 +292,6 @@ font, such as `text/update`.
 ## Next
 
 - [Player](./player): the preview your editor shows.
-- [Action reference](../reference/actions.md): all 98 actions.
+- [Action reference](../reference/actions.md): every action.
 - [The file](./the-file): the conventions lint checks.
 - [Themes and fonts](./themes#fonts): bundled fonts and declaring your own.

@@ -45,7 +45,7 @@ import { withBase } from "vitepress";
 <ol class="p-grid">
 <li><h3>An editor</h3><p>Clips on tracks, cuts on transcript words and shots, every trim mode (roll, slip, slide), transitions and multicam.</p></li>
 <li><h3>An animation studio</h3><p>Shapes, SVG and masks, any value keyed over time with easing, a camera that makes room, and any React on the video's clock.</p></li>
-<li><h3>A compositor</h3><p>Layers, keying and cut-outs, 71 shader effects and transitions or your own GLSL, and three.js scenes that play like footage.</p></li>
+<li><h3>A compositor</h3><p>Layers, keying and cut-outs, 72 effects and transitions, most of them shaders, or your own GLSL, and three.js scenes that play like footage.</p></li>
 <li><h3>Captions and sound</h3><p>Captions from the transcript that follow every trim, music cut on the beat, fades, ducking and pan.</p></li>
 <li><h3>Review without watching</h3><p>An agent reads the timeline as text and looks at sheets of frames with the sound under them, then fixes what it sees.</p></li>
 <li><h3>Its own export</h3><p>MP4, WebM, AV1, stills and subtitles from headless Chrome, with no FFmpeg. Native ProRes and HEVC codecs, experimental.</p></li>
@@ -111,9 +111,6 @@ import { withBase } from "vitepress";
 ## What comes next.
 
 <ol class="p-grid p-next">
-<li><span>Next</span><h3>Cut-outs with no other tool</h3><p><code>uberscene matte</code> runs a matting model and writes the matte.</p></li>
-<li><span>Next</span><h3>Coloured words in a title</h3><p>One word in the accent colour, the title still editable as one.</p></li>
-<li><span>Next</span><h3>Ends on a word or a beat</h3><p>An overlay that lasts until a spoken word or a beat, and follows it.</p></li>
 <li><span>Next</span><h3>Loudness and a sound report</h3><p>A loudness target on export, and a report by role for an agent that cannot hear.</p></li>
 <li><span>Planned</span><h3>Rigs and generated motion</h3><p>One move over many elements, elements that follow, and drift, shake and settle as values.</p></li>
 <li><span>Planned</span><h3>Takes from a 3D blockout</h3><p>A 3D scene and its camera path guide a video model; the take sits beside its shot.</p></li>

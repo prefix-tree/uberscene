@@ -9,8 +9,9 @@ ways, and will keep changing until 1.0. Each release's changelog says how to mov
 moves most of it for you.
 :::
 
-You need Node 22.19 or later. You don't need ffmpeg: the export draws its frames in Chrome, which it downloads the
-first time.
+You need Node 22.19 or later. The export doesn't need ffmpeg: it draws its frames in Chrome, which it downloads the
+first time. `uberscene add` uses ffmpeg, when it is installed, to read compressed sound (MP3, AAC, Opus) for its beats
+and waveform.
 
 ## 1. Install
 
@@ -138,7 +139,8 @@ cut becomes:
 </Track>
 ```
 
-Add `music.mp3` to the manifest first with `npx uberscene add music.mp3`.
+Add `music.mp3` to the manifest first with `npx uberscene add music.mp3`. Finding its beats needs ffmpeg; without it,
+add a WAV, or give the tempo with `--bpm`.
 
 **Draw something of your own.** A `<Layer>` holds any React, and `useLayer()` tells it the time, so it can animate:
 

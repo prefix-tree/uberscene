@@ -1,8 +1,9 @@
 # Exporting
 
-`@uberscene/render` turns a file into a video (MP4 or WebM), a soundtrack (MP3 or WAV) or a still (PNG or JPEG). The
-export runs the same player as the preview, so what the preview shows is what the file holds. This page covers the
-formats, exporting on a server, motion blur, and making an export faster.
+`@uberscene/render` turns a file into a video (MP4 or WebM, or a ProRes MOV with the experimental native encoder), a
+soundtrack (MP3 or WAV) or a still (PNG or JPEG). The export runs the same player as the preview, so what the preview
+shows is what the file holds. This page covers the formats, exporting on a server, motion blur, and making an export
+faster.
 
 ```sh
 npm install uberscene
@@ -254,7 +255,7 @@ How it behaves:
 - An asset the native decoder cannot read is decoded by Chrome, with a warning.
 - The native encoder writes H.264 and ProRes, not VP9 or AV1, and does not combine with `--copy`.
 - With a native encoder, the sound is encoded natively too: AAC in an MP4, PCM in a MOV or WAV (an MP3 is still
-  Chrome's). With `native`, the mix is made outside the browser from sound the native codecs decode; an asset whose
+  encoded in the page). With `native`, the mix is made outside the browser from sound the native codecs decode; an asset whose
   sound they cannot read (FLAC, Vorbis, or one served from a URL) sends the mix back to the page, with a warning.
 - On a CPU it is not faster than Chrome's codecs yet.
 
@@ -272,6 +273,7 @@ frame 412 (13.73 s) did not finish within 60 s: stuck in settle
 |---|---|
 | `step` | The player, to decode and place that moment's media. A damaged or very large source is the usual cause. |
 | `settle` | A font, an image, or a layer that holds the frame until it has drawn (three.js, a shader) and never lets go. |
+| `overlays` | An overlay drawn into the canvas (a blend, a mask), to hand over its picture of that moment. |
 | `paint` | The browser, to paint the page. |
 | `draw` | The painted page, to be copied into the frame. |
 | `encode` | The video encoder, to take the frame. |
@@ -320,7 +322,7 @@ const result = await renderVideo({
   tabs: 2,
   onProgress: ({ frame, frames }) => console.log(frame, frames),
 });
-// result: frames, audio, fps, width, height, wallMs, tabs, copiedFrames, warnings
+// result: frames, audio, fps, width, height, wallMs, tabs, copiedFrames, codecs, warnings
 
 // One frame, the same way:
 await renderStill({ state: video.state, source: video.source, media, out: "poster.png", time: 2 });
@@ -332,7 +334,8 @@ video you will publish. `onAssetError: "continue"` changes that. `result.warning
 ## Requirements
 
 Node 22.19 or later, and the Chrome the first export downloads (or `UBERSCENE_CHROMIUM`). There is no FFmpeg and no
-native module to install; the optional [native codecs](#native-codecs-experimental) need Rust to build.
+native module to install; the optional [native codecs](#native-codecs-experimental) download on the first native export,
+and only a platform without a released binary needs Rust to build them.
 
 ## Next
 

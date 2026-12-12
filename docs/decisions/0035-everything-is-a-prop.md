@@ -1,8 +1,8 @@
 # 0035. Everything about an element is a prop
 
-> Status: accepted. Supersedes in part [0002](./0002-fixed-vocabulary-and-literal-ids.md) (a collection the
-> inspector edits one by one is child elements), and §8 and plan step H of
-> [0031](./0031-a-smaller-surface-for-the-timeline-vocabulary.md).
+> Status: accepted. Supersedes in part 0002, fixed vocabulary and literal ids (a collection the inspector
+> edits one by one is child elements), and §8 and plan step H of 0031, a smaller surface for the timeline vocabulary.
+> Neither record is kept in this repository.
 
 ## Context
 
@@ -25,8 +25,8 @@ A scale was a prop until it moved; then it became `<Keyframe property="transform
 axis. A volume was a prop until it changed; then it was `automation={{ volume: [[0, 0], [0.5, 1]] }}`, a third way,
 and one that multiplied with `volume` rather than replacing it.
 
-[0002](./0002-fixed-vocabulary-and-literal-ids.md) made children the rule, so that the editor could find and change
-one keyframe or one effect by its id. [0031](./0031-a-smaller-surface-for-the-timeline-vocabulary.md) §8 saw the cost
+0002 made children the rule, so that the editor could find and change
+one keyframe or one effect by its id. 0031 §8 saw the cost
 in length and proposed a key list as a value, turned back into `<Keyframe>` children on the first edit. That is two
 spellings of the same thing: a person or a model reading a file has to know both, and a file changes shape when
 someone drags a key.

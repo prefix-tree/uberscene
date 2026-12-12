@@ -1,7 +1,7 @@
 # 0049. Repeated elements from a literal list
 
-> Status: accepted. Loosens [0002](./0002-fixed-vocabulary-and-literal-ids.md) in one place: elements written once in a
-> `.map` over a literal list have ids the editor finds.
+> Status: accepted. Loosens 0002, fixed vocabulary and literal ids (not kept in this repository), in one place: elements
+> written once in a `.map` over a literal list have ids the editor finds.
 
 ## Context
 

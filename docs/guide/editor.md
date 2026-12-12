@@ -10,8 +10,8 @@ the files are yours to change.
 has changed by the one value you dragged.</p>
 
 ::: warning Work in progress
-The editor installs from the registry today, but the packages it imports (`@uberscene/editor`, `@uberscene/sdk`) reach
-npm with the next release. Until then it runs inside the UberScene repository.
+The editor installs from the registry, and the packages it imports (`@uberscene/editor`, `@uberscene/sdk`) are on npm.
+Its parts still change between releases.
 :::
 
 ## What you get

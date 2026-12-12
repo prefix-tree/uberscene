@@ -180,7 +180,7 @@ With `--json`:
 | `points[].status` | `on`, `near` or `off`. |
 | `points[].anchored` | The file ties it to a beat. |
 | `summary.outsideMusic` | Cuts and starts while no music plays. They are not in `points`. |
-| `issues[].rule` | `near-beat` or `music-cut-off`. |
+| `issues[].rule` | `near-beat`, `music-cut-off` or `sound-off-cut`. |
 | `issues[].fix` | What to write. |
 
 ### The rules

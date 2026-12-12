@@ -23,7 +23,7 @@ NativeFrameSource ── /native/frames ─► reads the asset's file ───�
 capture → I420 ───── /native/encode ─► streams pictures in order ───────► encode (H.264, ProRes) → packets
                                       keeps the packets for the join ◄──
                                       mixPlan (with native) ◄──────────── decode-audio → float PCM
-mix as float WAV ── (native-encode) ──► the mix, interleaved ────────────► encode-audio → M4A or WAV
+mix, interleaved ── (native-encode) ──► fed as it arrives ──────────────► encode-audio → M4A or WAV
                                       muxed with the pictures ◄─────────
 ```
 
@@ -86,6 +86,62 @@ The H.264 encoder writes no B-frames, and puts keyframes only at the start of ea
 whole number of intervals, so the pieces join without re-encoding, the same as with Chrome
 ([Pieces and pages](./export-architecture#pieces-and-pages)). Every ProRes packet is a keyframe.
 
+## One frame, end to end
+
+With `UBERSCENE_CODECS=native-encode` and an H.264 export, each tab runs this loop for its piece. Every tab has its
+own `uberscene-codec`.
+
+```text
+┌──────────── Chrome tab (one piece) ────────────┐
+│ 1. draw     the <Player> at frame n: footage,  │
+│             titles, effects, 3D                │
+│ 2. capture  drawElementImage → canvas          │
+│ 3. convert  WebGL2: RGBA → I420, readPixels    │
+│             (3.1 MB a 1080p frame, not 8.3 MB) │
+│ 4. send     POST /native/encode/<s>?n=…&f=i420 │
+│             two frames in flight at most       │
+└───────────────────────┬────────────────────────┘
+                        │ HTTP on 127.0.0.1
+                        ▼
+┌──────────────── Node ────────────────┐
+│ waits for frame n's turn, streams    │
+│ the body into stdin (no copy held)   │
+└───────────────────┬──────────────────┘
+                    │ [UBI1 header][Y][U][V] …
+                    ▼
+┌───────── uberscene-codec encode ─────────┐
+│ I420 → H.264, no B-frames, keyframes     │
+│ only at the start of each interval       │
+└───────────────────┬──────────────────────┘
+                    │ [UBC1 config][UBP1 packet] …
+                    ▼
+┌──────────────── Node ─────────────────┐
+│ keeps each piece's packets, encodes   │
+│ the page's mix, joins pieces and      │
+│ sound into the file, no re-encode     │
+└───────────────────────────────────────┘
+```
+
+### Where the time goes
+
+CPU per frame on 20 s of 1080p30 with four tabs, on a 4-core machine without a GPU (December 2026):
+
+```text
+Chrome drawing     ██████████████████████████████████████  78 ms
+H.264 encoder      ███████████████████████████████         63 ms
+I420 conversion    ████████████████                        32 ms   WebGL in software (SwiftShader)
+Node, all of it    ███████████████                         30 ms   passing the pictures on is about 5
+Chrome, the rest   ███████████                             22 ms
+```
+
+The tabs run at once, so the CPU is shared and the largest costs set the speed: drawing and the encoder. On a
+machine with a GPU, the conversion costs almost nothing and Chrome draws faster. Chrome's own H.264 encoder takes
+about 20 ms a frame, which is most of why the default export is faster on a CPU.
+
+Node passes the pictures on rather than the page posting them to the codec itself. A codec that listened on its own
+port was tried, and exported at the same speed: the bytes cost Node about 5 ms a frame, and the encoder and the
+drawing are the rest.
+
 ## Sound
 
 With a native encoder, `uberscene-codec encode-audio` writes the soundtrack: it reads the mix as interleaved float on
@@ -95,11 +151,12 @@ stdin and writes the whole file when the input ends. Who mixes depends on who de
   sound comes from `uberscene-codec decode-audio`: each range planar float at the file's own rate, silence where the
   file has none. Decoding starts 120 ms before the range and drops the warm-up, so a decoder started mid-stream gives
   what a decode from the start gives. The page plays no part in the sound.
-- **`native-encode`:** the page mixes as with Chrome and hands the mix over as a WAV of 32-bit float, which Node feeds
-  to the encoder.
+- **`native-encode`:** the page mixes as with Chrome and streams the mix to Node a stretch at a time, as interleaved
+  32-bit float stereo, which Node feeds to the encoder as it arrives.
 
 An asset whose sound the native decoder cannot read (FLAC, Vorbis, or one served from a URL) sends the whole mix back
-to the page, with one warning. An MP3 export keeps Chrome's encoder, since the native MP3 has no gapless header yet.
+to the page, with one warning. An MP3 export keeps the page's encoder (Mediabunny's WebAssembly MP3), since the
+native MP3 has no gapless header yet.
 
 ## Formats
 
