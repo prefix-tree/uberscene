@@ -140,7 +140,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "craft-audio"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=82062077bba679ba5236e2d1a391f02d1533cbab#82062077bba679ba5236e2d1a391f02d1533cbab"
+source = "git+https://github.com/storytold/craft-libs?rev=d8930ff2b627acdc168b5e520939b2d2fdef4fcb#d8930ff2b627acdc168b5e520939b2d2fdef4fcb"
 dependencies = [
  "craft-media",
  "craft-xml",
@@ -151,7 +151,7 @@ dependencies = [
 [[package]]
 name = "craft-media"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=82062077bba679ba5236e2d1a391f02d1533cbab#82062077bba679ba5236e2d1a391f02d1533cbab"
+source = "git+https://github.com/storytold/craft-libs?rev=d8930ff2b627acdc168b5e520939b2d2fdef4fcb#d8930ff2b627acdc168b5e520939b2d2fdef4fcb"
 dependencies = [
  "thiserror",
 ]
@@ -159,7 +159,7 @@ dependencies = [
 [[package]]
 name = "craft-video"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=82062077bba679ba5236e2d1a391f02d1533cbab#82062077bba679ba5236e2d1a391f02d1533cbab"
+source = "git+https://github.com/storytold/craft-libs?rev=d8930ff2b627acdc168b5e520939b2d2fdef4fcb#d8930ff2b627acdc168b5e520939b2d2fdef4fcb"
 dependencies = [
  "craft-media",
  "rav1e",
@@ -170,7 +170,7 @@ dependencies = [
 [[package]]
 name = "craft-xml"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=82062077bba679ba5236e2d1a391f02d1533cbab#82062077bba679ba5236e2d1a391f02d1533cbab"
+source = "git+https://github.com/storytold/craft-libs?rev=d8930ff2b627acdc168b5e520939b2d2fdef4fcb#d8930ff2b627acdc168b5e520939b2d2fdef4fcb"
 dependencies = [
  "quick-xml",
  "serde",
