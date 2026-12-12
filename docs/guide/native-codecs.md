@@ -20,7 +20,7 @@ page                                  Node (the export's server)          ubersc
 ────                                  ──────────────────────────          ────────────────────────────────────────
 NativeFrameSource ── /native/frames ─► reads the asset's file ──────────► decode → I420 pictures on stdout
    VideoFrame ◄────── streamed back ── pipes stdout to the page
-capture → RGBA ───── /native/encode ─► writes pictures in order ────────► encode (H.264, ProRes) → packets
+capture → I420 ───── /native/encode ─► streams pictures in order ───────► encode (H.264, ProRes) → packets
                                       keeps the packets for the join ◄──
                                       mixPlan (with native) ◄──────────── decode-audio → float PCM
 mix as float WAV ── (native-encode) ──► the mix, interleaved ────────────► encode-audio → M4A or WAV
@@ -70,11 +70,15 @@ Images always stay in the browser; the sound is under [Sound](#sound).
 
 ## Encoding
 
-1. **Read back.** For each piece, the page copies each captured picture out as RGBA (`VideoFrame.copyTo`).
+1. **Read back.** For H.264, the page turns each captured picture into I420 on the GPU (BT.709, limited range, the
+   same numbers the encoder would compute) and reads back those planes: 1.5 bytes a pixel instead of 4. ProRes, a
+   size that is not a multiple of 8 wide and 4 high, and a page without WebGL2 read back RGBA (`VideoFrame.copyTo`)
+   and leave the conversion to the encoder.
 2. **Post.** It posts the picture to `/native/encode/<session>`, with at most two in flight.
-3. **Encode.** The server writes each picture to `uberscene-codec encode` as a 16-byte header plus the RGBA bytes.
-   The process writes the decoder configuration first (an avcC record for H.264), then one packet per picture with
-   its keyframe flag and timestamps.
+3. **Encode.** The server streams each picture into `uberscene-codec encode` as it arrives, a 16-byte header and
+   then the bytes, in order, without holding a copy. A picture cut off part way fails the piece. The process writes
+   the decoder configuration first (an avcC record for H.264), then one packet per picture with its keyframe flag and
+   timestamps.
 4. **Join.** Node keeps the packets and writes them into the file with the other pieces. They never pass through the
    page.
 

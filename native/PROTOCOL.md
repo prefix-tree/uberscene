@@ -42,11 +42,17 @@ The planes follow: tight 8-bit I420, Y (`width × height`), then U and V (`⌈wi
 
 ## `encode --codec h264|prores --width <w> --height <h> ...`
 
-**Input on stdin:** pictures, each a 16-byte header followed by `width × height × 4` bytes of RGBA.
+**Input on stdin:** pictures, each a 16-byte header followed by its bytes, in one of two formats:
+
+- `UBR1`: `width × height × 4` bytes of RGBA, which the encoder turns into I420 itself (BT.709, limited range).
+- `UBI1`: tight 8-bit I420, Y (`width × height`), then U and V (`⌈width/2⌉ × ⌈height/2⌉` each), already BT.709 limited
+  range. H.264 only; ProRes takes RGBA.
+
+Pictures of both formats may be mixed in one stream.
 
 | Bytes | Field |
 |---|---|
-| 0–3 | `UBR1` |
+| 0–3 | `UBR1` or `UBI1` |
 | 4–7 | width (u32) |
 | 8–11 | height (u32) |
 | 12–15 | unused |

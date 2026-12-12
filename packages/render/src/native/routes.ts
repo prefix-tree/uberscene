@@ -37,10 +37,11 @@ interface Session {
   readonly out: Buffer[];
   readonly err: Buffer[];
   readonly exited: Promise<number | null>;
-  /** The next picture to write, and pictures that arrived ahead of it. */
+  /** The next picture to write, and the pictures that arrived ahead of it, each waiting for its turn. */
   next: number;
-  readonly waiting: Map<number, { body: Buffer; done: (error?: Error) => void }>;
-  writing: boolean;
+  readonly turns: Map<number, { readonly go: () => void; readonly stop: (error: Error) => void }>;
+  /** Why the encoder's input broke, when a picture was cut off part way. */
+  broken?: Error;
 }
 
 export interface NativeRoutes {
@@ -190,44 +191,78 @@ export function nativeRoutes(binary: string, modes: CodecModes, media: MediaReso
       err,
       exited,
       next: 0,
-      waiting: new Map(),
-      writing: false,
+      turns: new Map(),
     });
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ session: id }));
   };
 
-  /** Writes the pictures that are next in order, each once stdin has room for it. */
-  const pump = (s: Session): void => {
-    if (s.writing) return;
-    const item = s.waiting.get(s.next);
-    if (!item) return;
-    s.waiting.delete(s.next);
-    s.next++;
-    s.writing = true;
-    const header = rawHeader(s.width, s.height);
-    s.child.stdin.write(header);
-    s.child.stdin.write(item.body, (error) => {
-      s.writing = false;
-      item.done(error ?? undefined);
-      pump(s);
-    });
-  };
-
-  const encodeFrame = async (req: IncomingMessage, res: ServerResponse, s: Session, n: number): Promise<void> => {
-    // A picture waits until the ones before it are written, so an index that is not a whole number just ahead of the
-    // next (repeated, skipped, or not a number) would wait forever with its picture held in memory.
-    if (!Number.isInteger(n) || n < s.next || n >= s.next + MAX_AHEAD || s.waiting.has(n))
+  /**
+   * Streams one picture's upload into the encoder's stdin as it arrives, once the pictures before it are written: no
+   * copy of the whole picture is made here, and stdin's back-pressure slows the upload. A picture that arrives ahead
+   * of its turn waits for it before its body is read.
+   */
+  const encodeFrame = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    s: Session,
+    n: number,
+    format: "rgba" | "i420",
+  ): Promise<void> => {
+    if (s.broken) throw new Error(`picture ${n} cannot be encoded: ${s.broken.message}`);
+    if (!Number.isInteger(n) || n < s.next || n >= s.next + MAX_AHEAD || s.turns.has(n))
       throw new Error(
         `picture ${n} cannot be encoded now: the encoder takes ${s.next} to ${s.next + MAX_AHEAD - 1}, once each`,
       );
-    const data = await body(req);
-    if (data.length !== s.width * s.height * 4)
-      throw new Error(`a picture of ${data.length} bytes was sent to an encoder of ${s.width}x${s.height}`);
-    await new Promise<void>((ok, fail) => {
-      s.waiting.set(n, { body: data, done: (error) => (error ? fail(error) : ok()) });
-      pump(s);
-    });
+    // I420's chroma planes are half size, rounded up.
+    const chroma = Math.ceil(s.width / 2) * Math.ceil(s.height / 2);
+    const expected = format === "i420" ? s.width * s.height + 2 * chroma : s.width * s.height * 4;
+    const length = Number(req.headers["content-length"]);
+    if (length !== expected)
+      throw new Error(
+        `a picture of ${req.headers["content-length"]} bytes was sent to an encoder of ${s.width}x${s.height}`,
+      );
+    if (n !== s.next) await new Promise<void>((go, stop) => s.turns.set(n, { go, stop }));
+    try {
+      if (req.destroyed) throw new Error(`picture ${n} was cut off before its turn`);
+      s.child.stdin.write(rawHeader(s.width, s.height, format));
+      await new Promise<void>((ok, fail) => {
+        let written = 0;
+        req.on("data", (chunk: Buffer) => {
+          written += chunk.length;
+          if (!s.child.stdin.write(chunk)) {
+            req.pause();
+            s.child.stdin.once("drain", () => req.resume());
+          }
+        });
+        req.on("end", () =>
+          written === expected ? ok() : fail(new Error(`a picture ended after ${written} of ${expected} bytes`)),
+        );
+        // A page that goes away part way ends its upload with "aborted", or with a close before the end.
+        const cutOff = () => fail(new Error(`picture ${n} was cut off after ${written} of ${expected} bytes`));
+        req.on("error", cutOff);
+        req.on("close", () => {
+          if (!req.complete) cutOff();
+        });
+        // An encoder that stops never drains its input, so a paused upload would wait forever.
+        void s.exited.then((code) =>
+          fail(new Error(`uberscene-codec stopped (exit ${code}) while picture ${n} was sent`)),
+        );
+      });
+    } catch (error) {
+      // Part of a picture is in the encoder's input, so every picture after it would be read out of step: the
+      // session fails, and its end says why.
+      s.broken ??= error instanceof Error ? error : new Error(String(error));
+      s.child.kill();
+      throw error;
+    } finally {
+      s.next++;
+      const turn = s.turns.get(s.next);
+      if (turn) {
+        s.turns.delete(s.next);
+        turn.go();
+      }
+    }
     res.writeHead(204);
     res.end();
   };
@@ -236,7 +271,10 @@ export function nativeRoutes(binary: string, modes: CodecModes, media: MediaReso
     sessions.delete(id);
     s.child.stdin.end();
     const code = await s.exited;
-    if (code !== 0) throw new Error(Buffer.concat(s.err).toString().trim() || `uberscene-codec exited with ${code}`);
+    if (code !== 0 || s.broken)
+      throw new Error(
+        Buffer.concat(s.err).toString().trim() || s.broken?.message || `uberscene-codec exited with ${code}`,
+      );
     const encoded = parseEncoded(Buffer.concat(s.out));
     finished.set(id, encoded);
     res.writeHead(200, { "content-type": "application/json" });
@@ -247,8 +285,8 @@ export function nativeRoutes(binary: string, modes: CodecModes, media: MediaReso
   const abortEncoder = (res: ServerResponse, id: string, s: Session): void => {
     sessions.delete(id);
     s.child.kill();
-    for (const item of s.waiting.values()) item.done(new Error(`native encode session ${id} was stopped`));
-    s.waiting.clear();
+    for (const turn of s.turns.values()) turn.stop(new Error(`native encode session ${id} was stopped`));
+    s.turns.clear();
     res.writeHead(204);
     res.end();
   };
@@ -268,7 +306,10 @@ export function nativeRoutes(binary: string, modes: CodecModes, media: MediaReso
         if (!s) throw new Error(`no native encode session ${id}`);
         if (action === "end") await endEncoder(res, id, s);
         else if (action === "abort") abortEncoder(res, id, s);
-        else await encodeFrame(req, res, s, Number(url.searchParams.get("n") ?? s.next));
+        else {
+          const format = url.searchParams.get("f") === "i420" ? "i420" : "rgba";
+          await encodeFrame(req, res, s, Number(url.searchParams.get("n") ?? s.next), format);
+        }
       } else {
         res.writeHead(404);
         res.end();

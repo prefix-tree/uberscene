@@ -1,12 +1,12 @@
 // What the native codec process writes and reads (native/PROTOCOL.md): little-endian headers before raw pictures
 // and encoded packets.
 
-/** The header before each RGBA picture sent to the encoder: `UBR1`, width, height, 4 bytes unused. */
+/** The header before each picture sent to the encoder: `UBR1` (RGBA) or `UBI1` (I420), width, height, 4 bytes unused. */
 const RAW_HEADER = 16;
 
-export function rawHeader(width: number, height: number): Buffer {
+export function rawHeader(width: number, height: number, format: "rgba" | "i420" = "rgba"): Buffer {
   const h = Buffer.alloc(RAW_HEADER);
-  h.write("UBR1", 0, "latin1");
+  h.write(format === "i420" ? "UBI1" : "UBR1", 0, "latin1");
   h.writeUInt32LE(width, 4);
   h.writeUInt32LE(height, 8);
   return h;

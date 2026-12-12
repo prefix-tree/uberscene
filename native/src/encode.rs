@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use craft_video::{h264, prores};
 
 use crate::convert::{i420_from_rgba, yuv10_from_rgba};
-use crate::wire::{read_raw, write_config, write_packet};
+use crate::wire::{Raw, read_raw, write_config, write_packet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Preset {
@@ -92,8 +92,11 @@ pub fn run(
             let mut enc = h264::Encoder::new(cfg).map_err(|e| format!("H.264 encoder: {e}"))?;
             write_config(out, &enc.avcc()).map_err(|e| e.to_string())?;
             let mut index = 0i64;
-            while let Some(rgba) = read_raw(input, width, height).map_err(|e| e.to_string())? {
-                let pic = i420_from_rgba(&rgba, width, height)?;
+            while let Some(raw) = read_raw(input, width, height).map_err(|e| e.to_string())? {
+                let pic = match raw {
+                    Raw::I420(pic) => pic,
+                    Raw::Rgba(rgba) => i420_from_rgba(&rgba, width, height)?,
+                };
                 let (w2, _) = crate::wire::I420::chroma_size(width, height);
                 let frame = h264::YuvFrame {
                     y: &pic.y,
@@ -135,7 +138,10 @@ pub fn run(
                 prores::ChromaFormat::Yuv422
             };
             let mut index = 0i64;
-            while let Some(rgba) = read_raw(input, width, height).map_err(|e| e.to_string())? {
+            while let Some(raw) = read_raw(input, width, height).map_err(|e| e.to_string())? {
+                let Raw::Rgba(rgba) = raw else {
+                    return Err("ProRes takes RGBA pictures (UBR1), not I420".into());
+                };
                 let (y, cb, cr) = yuv10_from_rgba(&rgba, width, height, full_chroma)?;
                 let mut frame = prores::Frame::new(width, height, chroma, 10, false)
                     .map_err(|e| format!("ProRes: {e}"))?;

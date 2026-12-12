@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -293,7 +293,7 @@ describe.skipIf(!binary)("the native codec routes", () => {
   });
 
   /** Sends `count` testsrc2 pictures to a new encode session, out of order, and returns the packets. */
-  const encode = async (request: Record<string, unknown>, count: number) => {
+  const encode = async (request: Record<string, unknown>, count: number, format: "rgba" | "i420" = "rgba") => {
     const raw = execFileSync(
       "ffmpeg",
       [
@@ -308,20 +308,20 @@ describe.skipIf(!binary)("the native codec routes", () => {
         "-f",
         "rawvideo",
         "-pix_fmt",
-        "rgba",
+        format === "i420" ? "yuv420p" : "rgba",
         "-",
       ],
       { maxBuffer: 1 << 28 },
     );
     const opened = await fetch(`${base}/native/encode`, { method: "POST", body: JSON.stringify(request) });
     const { session } = (await opened.json()) as { session: string };
-    const size = 320 * 240 * 4;
+    const size = format === "i420" ? (320 * 240 * 3) / 2 : 320 * 240 * 4;
     const order = Array.from({ length: count }, (_, i) => i);
     // Two pictures in flight arrive swapped: the server writes them in order all the same.
     [order[0], order[1]] = [order[1] as number, order[0] as number];
     await Promise.all(
       order.map((n) =>
-        fetch(`${base}/native/encode/${session}?n=${n}`, {
+        fetch(`${base}/native/encode/${session}?n=${n}${format === "i420" ? "&f=i420" : ""}`, {
           method: "POST",
           body: raw.subarray(n * size, (n + 1) * size),
         }),
@@ -350,6 +350,74 @@ describe.skipIf(!binary)("the native codec routes", () => {
     await output.finalize();
     expect(probe(out)).toMatchObject({ codec: "h264", width: 320, height: 240, frames: 60 });
     decodesClean(out);
+  });
+
+  it("encodes H.264 from I420 pictures the page converted itself", async () => {
+    const request = { codec: "h264", width: 320, height: 240, fpsNum: 30, fpsDen: 1, keyint: 30, kbps: 1000 };
+    const encoded = await encode(request, 30, "i420");
+    expect(encoded.packets).toHaveLength(30);
+    const out = join(dir, "i420.mp4");
+    const output = new Output({ format: outputFormat("mp4"), target: new FilePathTarget(out) });
+    const source = new EncodedVideoPacketSource("avc");
+    output.addVideoTrack(source, { frameRate: 30 });
+    await output.start();
+    const into = {
+      source,
+      fps: 30,
+      config: { current: null },
+      codec: avcCodecString(encoded.config),
+      width: 320,
+      height: 240,
+    };
+    await feedPackets(encoded, { ...into, offsetFrames: 0 }, async () => undefined);
+    await output.finalize();
+    expect(probe(out)).toMatchObject({ codec: "h264", width: 320, height: 240, frames: 30 });
+    decodesClean(out);
+  });
+
+  it("refuses a picture whose length is not its format's, before reading it", async () => {
+    const opened = await fetch(`${base}/native/encode`, {
+      method: "POST",
+      body: JSON.stringify({ codec: "h264", width: 320, height: 240, fpsNum: 30, fpsDen: 1, keyint: 30 }),
+    });
+    const { session } = (await opened.json()) as { session: string };
+    // An RGBA picture's bytes, sent as I420.
+    const wrong = await fetch(`${base}/native/encode/${session}?n=0&f=i420`, {
+      method: "POST",
+      body: new Uint8Array(320 * 240 * 4),
+    });
+    expect(wrong.status).toBe(500);
+    expect(await wrong.text()).toMatch(/a picture of 307200 bytes was sent to an encoder of 320x240/);
+    await fetch(`${base}/native/encode/${session}/abort`, { method: "POST" });
+  });
+
+  it("fails a session whose picture is cut off part way, since what follows would be read out of step", async () => {
+    const opened = await fetch(`${base}/native/encode`, {
+      method: "POST",
+      body: JSON.stringify({ codec: "h264", width: 320, height: 240, fpsNum: 30, fpsDen: 1, keyint: 30 }),
+    });
+    const { session } = (await opened.json()) as { session: string };
+    const { port } = new URL(base);
+    // Says it sends a whole picture, sends a tenth of it, and hangs up.
+    await new Promise<void>((ok, fail) => {
+      const socket = connect(Number(port), "127.0.0.1", () => {
+        socket.write(
+          `POST /native/encode/${session}?n=0 HTTP/1.1\r\nhost: localhost\r\ncontent-length: ${320 * 240 * 4}\r\n\r\n`,
+        );
+        socket.write(new Uint8Array(32 * 240 * 4), () => setTimeout(() => socket.destroy(), 100));
+      });
+      socket.on("close", () => ok());
+      socket.on("error", fail);
+    });
+    const next = await fetch(`${base}/native/encode/${session}?n=1`, {
+      method: "POST",
+      body: new Uint8Array(320 * 240 * 4),
+    });
+    expect(next.status).toBe(500);
+    expect(await next.text()).toMatch(/cannot be encoded: picture 0 was cut off after 30720 of 307200 bytes/);
+    const ended = await fetch(`${base}/native/encode/${session}/end`, { method: "POST" });
+    expect(ended.status).toBe(500);
+    expect(await ended.text()).toMatch(/picture 0 was cut off/);
   });
 
   it("encodes ProRes into a MOV", async () => {
