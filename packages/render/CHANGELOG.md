@@ -1,5 +1,62 @@
 # @uberscene/render
 
+## 0.8.0
+
+### Minor Changes
+
+- 77058d6: `<Nested>` places a whole file. Import another file's default export and write `of={Band}`: when the scene returns
+  a `<Composition>`, it is drawn at its own width, height and frame rate, and fitted into the nested element's `box`
+  like a clip of that size (`fit`, `transform`, and `transform.crop` for a part of it). `in`, `out` and its length are
+  in the other file's seconds. A scene that returns tracks is drawn in the outer frame as before.
+  
+  The new prop `props` is an object the scene is called with, such as the other file's `music` switch. Without it
+  the scene is called with the nested element's own props, without `of` and `id`, as before.
+  
+  `of="file:..."` never had a loader. It is now an error that names the fix: import the file's default export and
+  write `of={Name}`. `nested/extract` refuses a scene that is a whole composition and says why.
+- 3dc50fd: `uberscene file.tsx --slides` writes one image per slide, as `<name>-<n>.png` in `out` or the `--out` folder, and
+  `--format jpg` writes JPEGs. `--asset <id>=<file>` gives the file for one asset over the media folder, for any
+  export. `renderSlides` does the same from a script.
+- e16c41d: Slides, for carousels. `<Slides>` in a composition holds `<Slide id>`s, and each slide holds tracks. A slide is a
+  stretch of the video (a second, or the `duration` that `<Slides>` or the slide gives), and each starts where the last
+  ends. What a slide holds is timed to it: with no `start` an element starts with its slide, with no `duration` it
+  lasts to the slide's end, and a written `start` counts seconds into the slide. An element that ends after its slide
+  is an error that names the fix. Tracks beside `<Slides>` show on every slide.
+  
+  - The resolved state lists the slides (`state.slides`: `id`, `number`, `range`) and a track says its `slide`.
+    `slideStillTime(slide, rate)` gives the moment to take a slide's still, and `slideOfTrack(state, trackId)` the slide
+    a track is in.
+  - Free code reads its slide with `useSlide()`, or `useLayer().slide`: `{ id, number, count }`.
+  - Three actions: `slide/add`, `slide/remove` and `slide/reorder`. `track/add` and `track/restore` take a `slide`, and
+    the other track actions keep a slide's track in its slide. Actions that place an element take times of the video
+    and write a `start` counted from the slide.
+  - `uberscene inspect` lists the slides, and the rows carry them (`rows.slides`, and `slide` on a track's row).
+  - The shadcn editor's layers panel lists each slide with its tracks under it.
+
+### Patch Changes
+
+- 5bf76e9: `uberscene --help` no longer says the native codecs must be built with `pnpm native:build`: the first native export
+  downloads them.
+- 36d4736: Native H.264 encoding (`UBERSCENE_CODECS=native-encode`) is about a fifth faster. The page converts each picture to
+  I420 on the GPU and sends 1.5 bytes a pixel instead of 4, and the export server streams each upload into the encoder
+  as it arrives instead of holding a copy, which cuts the server's own work per frame by about two thirds. This needs
+  the `uberscene-codec` built from this version, which reads I420 pictures (`UBI1`) as well as RGBA.
+- bfe538d: Five small fixes:
+  
+  - Pressing play on an empty composition now does nothing. Before, it ran the frame loop and the audio timer forever and left the play button on.
+  - An export no longer stops the whole process when a media file is deleted or moved while it runs. The page's decoder is told that the file failed.
+  - An asset named like `constructor` or `toString` no longer reads a built-in JavaScript property as a file path.
+  - A native-encode piece that fails now stops its encoder process right away.
+  - When the native soundtrack falls back to the page, it stops the native decoders it had started.
+- Updated dependencies [77058d6]
+- Updated dependencies [bfe538d]
+- Updated dependencies [b4b6c0e]
+- Updated dependencies [e16c41d]
+  - @uberscene/kit@0.8.0
+  - @uberscene/sdk@0.8.0
+  - @uberscene/player@0.8.0
+  - @uberscene/graphics@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

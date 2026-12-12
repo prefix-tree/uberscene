@@ -4,10 +4,10 @@
   "title": "Handles",
   "description": "A frame over the selected overlay on the picture: drag inside to move it, a corner to scale it, the grip above to turn it. Each drag is one undoable edit; with auto-key on, or on a value that has keys, it writes a key at the playhead.",
   "dependencies": [
-    "@uberscene/editor@0.7.0",
-    "@uberscene/kit@0.7.0",
-    "@uberscene/player@0.7.0",
-    "@uberscene/sdk@0.7.0",
+    "@uberscene/editor@0.8.0",
+    "@uberscene/kit@0.8.0",
+    "@uberscene/player@0.8.0",
+    "@uberscene/sdk@0.8.0",
     "lucide-react@^1.77.0"
   ],
   "registryDependencies": [

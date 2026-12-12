@@ -4,10 +4,10 @@
   "title": "Timeline",
   "description": "A row per track and a bar per element: click to select, drag to move, drag an end to trim. Video and image bars show a filmstrip of what they play, and bars with sound their waveform. Under the selected element, a lane per keyed value: drag a key to move it, + to add one at the playhead. Each drag is one undoable edit.",
   "dependencies": [
-    "@uberscene/editor@0.7.0",
-    "@uberscene/kit@0.7.0",
-    "@uberscene/player@0.7.0",
-    "@uberscene/sdk@0.7.0",
+    "@uberscene/editor@0.8.0",
+    "@uberscene/kit@0.8.0",
+    "@uberscene/player@0.8.0",
+    "@uberscene/sdk@0.8.0",
     "lucide-react@^1.77.0"
   ],
   "registryDependencies": [
