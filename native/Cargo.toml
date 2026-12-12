@@ -8,9 +8,9 @@ description = "UberScene's native codecs: decodes footage and encodes exports wi
 publish = false
 
 [dependencies]
-craft-media = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "82062077bba679ba5236e2d1a391f02d1533cbab", default-features = false, features = ["isobmff", "matroska"] }
-craft-video = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "82062077bba679ba5236e2d1a391f02d1533cbab", features = ["h264-decode", "h264-encode", "hevc-decode", "vp9-decode", "vp8-decode", "av1-decode", "prores", "dnx", "threads"] }
-craft-audio = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "82062077bba679ba5236e2d1a391f02d1533cbab", default-features = false, features = ["decode-native", "aac-encode", "mp3-encode", "pcm-encode"] }
+craft-media = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d8930ff2b627acdc168b5e520939b2d2fdef4fcb", default-features = false, features = ["isobmff", "matroska"] }
+craft-video = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d8930ff2b627acdc168b5e520939b2d2fdef4fcb", features = ["h264-decode", "h264-encode", "hevc-decode", "vp9-decode", "vp8-decode", "av1-decode", "prores", "dnx", "threads"] }
+craft-audio = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "d8930ff2b627acdc168b5e520939b2d2fdef4fcb", default-features = false, features = ["decode-native", "aac-encode", "mp3-encode", "pcm-encode"] }
 serde_json = "1"
 
 [profile.release]
