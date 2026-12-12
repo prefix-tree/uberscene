@@ -1,5 +1,13 @@
 # @uberscene/graphics
 
+## 0.8.0
+
+### Patch Changes
+
+- Updated dependencies [77058d6]
+- Updated dependencies [e16c41d]
+  - @uberscene/kit@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

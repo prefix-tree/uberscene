@@ -1,5 +1,17 @@
 # uberscene
 
+## 0.8.0
+
+### Patch Changes
+
+- Updated dependencies [5bf76e9]
+- Updated dependencies [36d4736]
+- Updated dependencies [77058d6]
+- Updated dependencies [bfe538d]
+- Updated dependencies [3dc50fd]
+- Updated dependencies [e16c41d]
+  - @uberscene/render@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes
