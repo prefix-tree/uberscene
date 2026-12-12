@@ -129,7 +129,8 @@ the player itself makes the export exact by construction.
 
 **Frames stay in the browser.** Capturing in the page with `drawElementImage` and encoding with WebCodecs keeps every
 frame inside the browser. Taking screenshots and piping them to FFmpeg would send each 1080p frame, about 8 MB raw,
-across the DevTools protocol, and would add FFmpeg as a dependency. Only encoded packets leave the page.
+across the DevTools protocol, and would add FFmpeg as a dependency. Only encoded packets leave the page. (The
+experimental [native encoder](./native-codecs#encoding) is the exception: it takes the pictures over HTTP.)
 
 **The cost is the browser.** One download per machine, a few seconds to start it per export, and drawing on the CPU
 when there is no GPU (SwiftShader runs WebGL in software). On a machine with a GPU, Chrome draws on it.

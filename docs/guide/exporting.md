@@ -254,7 +254,7 @@ How it behaves:
 - An asset the native decoder cannot read is decoded by Chrome, with a warning.
 - The native encoder writes H.264 and ProRes, not VP9 or AV1, and does not combine with `--copy`.
 - With a native encoder, the sound is encoded natively too: AAC in an MP4, PCM in a MOV or WAV (an MP3 is still
-  Chrome's). With `native`, the mix is made outside the browser from sound the native codecs decode; an asset whose
+  encoded in the page). With `native`, the mix is made outside the browser from sound the native codecs decode; an asset whose
   sound they cannot read (FLAC, Vorbis, or one served from a URL) sends the mix back to the page, with a warning.
 - On a CPU it is not faster than Chrome's codecs yet.
 
@@ -332,7 +332,8 @@ video you will publish. `onAssetError: "continue"` changes that. `result.warning
 ## Requirements
 
 Node 22.19 or later, and the Chrome the first export downloads (or `UBERSCENE_CHROMIUM`). There is no FFmpeg and no
-native module to install; the optional [native codecs](#native-codecs-experimental) need Rust to build.
+native module to install; the optional [native codecs](#native-codecs-experimental) download on the first native export,
+and only a platform without a released binary needs Rust to build them.
 
 ## Next
 
