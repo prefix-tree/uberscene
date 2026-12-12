@@ -1,8 +1,8 @@
 # 0032. Native codecs behind a flag
 
-> Status: experimental. Revisits [0021](./0021-one-export-engine.md), which keeps every frame inside the browser and
-> dropped ProRes and `.mov`. 0021 still decides how the export draws; this changes only who decodes the footage and the
-> sound and who encodes them, and only when asked.
+> Status: experimental. Revisits 0021, one export engine (not kept in this repository), which keeps every frame inside
+> the browser and dropped ProRes and `.mov`. 0021 still decides how the export draws; this changes only who decodes the
+> footage and the sound and who encodes them, and only when asked.
 
 ## Context
 

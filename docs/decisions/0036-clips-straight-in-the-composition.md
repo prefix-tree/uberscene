@@ -1,7 +1,7 @@
 # 0036. Clips straight in the composition are its main track
 
-> Status: accepted. Loosens [0002](./0002-fixed-vocabulary-and-literal-ids.md) in one place: the main track may go
-> without its `<Track>` element.
+> Status: accepted. Loosens 0002, fixed vocabulary and literal ids (not kept in this repository), in one place: the
+> main track may go without its `<Track>` element.
 
 ## Context
 
