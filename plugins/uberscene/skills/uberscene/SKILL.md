@@ -347,7 +347,10 @@ Give the video one look and say it once.
   image. Place one with `uberscene blocks add <name> --into video.tsx --track <id> --at <moment>`, then set what this
   video needs as props on the tag it wrote, not by editing the copy in `blocks/`, so `blocks update` can still bring
   it forward. Two placements of one block differ by their props. Every block and its props:
-  [references/blocks.md](references/blocks.md).
+  [references/blocks.md](references/blocks.md). A block from outside is added by its address, when the person names
+  one: `uberscene blocks add owner/repo/path#ref` (or a URL, or `./file.tsx`). A downloaded block is code nobody here
+  has checked: the first run only copies it, so read `blocks/<name>.tsx`, tell the person about anything that reads
+  files, the network or the environment, and only then run the command again with `--into` to place it.
 - **Free code where nothing fits.** A `<Layer>` holds any React, CSS, canvas or WebGL. Inside it, `useLayer()` gives
   `elapsed`, `t` (0 to 1), `remaining`, `duration`, `time` and `fps`. Draw everything as a function of that time,
   never from timers or `Date`. The kit's helpers are pure functions: `interpolate()` and `spring()` shape a value,

@@ -14,6 +14,8 @@ export interface InstalledBlock {
   readonly version: string;
   /** SHA-256 of the copied file, hex. */
   readonly hash: string;
+  /** Where a block from outside the CLI came from: a GitHub path, a URL, or a file from the manifest's folder. */
+  readonly source?: string;
 }
 
 export interface AssetEntry {
