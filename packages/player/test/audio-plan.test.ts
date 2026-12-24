@@ -308,3 +308,52 @@ describe("buildGainEnvelope", () => {
     expect(plan[0]!.gain.every(([, v]) => Math.abs(v - 0.25) < 1e-9)).toBe(true);
   });
 });
+
+describe("mute and overlapping fades", () => {
+  const talk = (props: object, track: object = {}) =>
+    makeState({
+      tracks: [
+        {
+          id: "talk",
+          role: "dialogue",
+          layout: "free",
+          ...track,
+          items: [{ id: "say", kind: "audio", start: 1, source: { in: 0, out: 2, asset: "tone" }, props }],
+        },
+        {
+          id: "music",
+          layout: "free",
+          items: [
+            {
+              id: "bed",
+              kind: "audio",
+              start: 0,
+              source: { in: 0, out: 9, asset: "tone" },
+              props: { duck: { under: "dialogue", to: 0.2 } },
+            },
+          ],
+        },
+      ],
+    } as never);
+
+  it("leaves a muted sound out of the plan, and nothing ducks under it", () => {
+    expect(buildAudioPlan(talk({ volume: 0.5 }), 0, 9).map((o) => o.id)).toEqual(["say", "bed"]);
+    expect(duckIntervals(talk({ volume: 0.5 }), "dialogue", "bed")).toEqual([[1, 3]]);
+    const muted = talk({ volume: 0.5, muted: true });
+    expect(buildAudioPlan(muted, 0, 9).map((o) => o.id)).toEqual(["bed"]);
+    expect(duckIntervals(muted, "dialogue", "bed")).toEqual([]);
+  });
+
+  it("does not duck under a track that is muted, hidden or left out by a solo", () => {
+    expect(duckIntervals(talk({}, { muted: true }), "talk", "bed")).toEqual([]);
+    expect(duckIntervals(talk({}, { hidden: true }), "dialogue", "bed")).toEqual([]);
+  });
+
+  it("is heard where a fade in and a fade out overlap", () => {
+    const s = talk({ fade: { in: 2, out: 2 } });
+    const gain = buildAudioPlan(s, 0, 9).find((o) => o.id === "say")!.gain;
+    expect(gain[0]?.[1]).toBe(0);
+    expect(gain.at(-1)?.[1]).toBe(0);
+    expect(gain.find(([t]) => t === 2)?.[1]).toBeCloseTo(0.25);
+  });
+});

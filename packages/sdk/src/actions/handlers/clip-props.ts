@@ -145,6 +145,13 @@ export const clipPropsHandlers = {
           : invalid({ code: "OUT_OF_BOUNDS", message: "volume is 0..4" }),
     }),
   ),
+  "audio/setMuted": define(
+    makePropHandler({
+      type: "audio/setMuted",
+      props: ["muted"],
+      write: (p) => ({ muted: p.value }),
+    }),
+  ),
   "audio/setFade": define(
     makePropHandler({
       type: "audio/setFade",

@@ -329,6 +329,8 @@ export interface TransitionActions {
 export interface AudioActions {
   /** Sets the element's volume, 0 to 4 (1 leaves it as recorded). */
   "audio/setVolume": { id: Id; volume: number };
+  /** Mutes the element's sound, or lets it sound again; its volume, keys and fades stay as written. */
+  "audio/setMuted": { id: Id; value: boolean };
   /** Sets the fade-in and/or fade-out length in seconds; merges into `fade`. */
   "audio/setFade": { id: Id; in?: number; out?: number };
   /**

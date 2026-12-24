@@ -2255,6 +2255,14 @@ function intrinsicCompute(
       p.duration = T(typeof dur === "number" ? dur : 0);
     } else {
       sourceRange(p, asset, markers);
+      // Heard and never seen, so a source with no sound would play nothing and say nothing.
+      if (caps.audio && !caps.visual && (asset.kind === "image" || (asset.kind === "video" && !asset.audio)))
+        own.push({
+          code: "NO_SOUND",
+          id: node.id,
+          prop: "src",
+          message: `asset ${props.src} is ${asset.kind === "image" ? "an image" : "a video with no sound"}; <${node.kind}> plays the sound of an audio file or of a video that has one`,
+        });
       if (props.cutout !== undefined && props.cutout !== false)
         own.push(...cutoutErrors(node.id, asset, manifest, scene));
     }
