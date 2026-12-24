@@ -272,6 +272,7 @@ A clip plays its own sound. For music and voice-over, use `<Audio>`, usually on 
 | Prop | Does |
 |---|---|
 | `volume` | Loudness, 0 to 4 (1 is as recorded), or [keys](./animation#sound) that change it over time. |
+| `muted` | Silences it and keeps its volume, keys and fades for when it is turned on again. Nothing ducks under a muted sound. |
 | `fade` | Seconds to fade `in` and `out`. |
 | `duck` | Lowers the volume `to` this level while `under` has sound (a track id, or a [track role](#track-roles)), with `attack` and `release` times. |
 | `pan` | Where it sits between the speakers, -1 (left) to 1 (right), or keys that move it. |
@@ -285,6 +286,32 @@ A track's `role` says what it holds: `general` (the default), `captions`, `dialo
 `ambience`. A track with `role="effects"` keeps sound effects apart from dialogue and music in the mix, and a `duck`
 with `under: "dialogue"` turns sound down under every track of that role. To time a sound effect to a cut, see
 [Transitions](./transitions#over-a-cut-light-leaks-flashes-and-whooshes).
+
+### Sound from an editor
+
+An editor adds and changes sound with [actions](./editing), and the file it writes back opens as it was:
+
+```ts
+exec.execute({ type: "audio/add", params: { id: "say", trackId: "voice", src: "asset:say", place: { start: 2 }, in: 1, out: 9 } });
+exec.execute({ type: "audio/setVolume", params: { id: "say", volume: 0.8 } });
+exec.execute({ type: "audio/setFade", params: { id: "say", in: 0.2, out: 0.5 } });
+exec.execute({ type: "audio/setMuted", params: { id: "say", value: true } });
+```
+
+Sounds on a free track may overlap, and so may tracks; everything that plays at a moment is mixed. `clip/move`,
+`clip/trim` and `clip/slip` move and trim a sound as they do a clip. `exec.can(action)` says whether one would be taken,
+with the errors it would give, and `capabilitiesOf("audio")` from `@uberscene/kit/schema` says what a sound takes: a
+trim, a level, and `keyPaths`, the props that take keys (`volume` and `pan`). A player given the new state while it plays restarts only the sounds the edit changed.
+
+What goes wrong is said where it can be acted on:
+
+| Where | What |
+|---|---|
+| `state.errors`, and an action's `errors` | `MISSING_ASSET`: the asset is not in the manifest. `NO_SOUND`: it is an image, or a video with no sound. `TRIM_PAST_SOURCE`: the trim runs past the end of the file. `SCHEMA`: a volume over 4, a fade below 0. |
+| The player's `error` event | A file that cannot be fetched or decoded, with its `id` and `asset`. The rest plays on. |
+| An export's `warnings` | A file whose sound Chrome cannot decode, which is silent in the video, and a mix loud enough to clip. |
+
+The preview and the export play one plan of the sound through the same decoding, so they match, from any seek.
 
 ::: warning No audio effects
 There are no audio effects: a clip's sound plays with its volume, pan, fades, ducking and speed.

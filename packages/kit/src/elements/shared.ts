@@ -25,4 +25,4 @@ export interface FitProps extends Pick<Clip, "fit"> {}
 /** How it comes in and goes out (`entranceProps`). */
 export interface EntranceProps extends Pick<z.output<typeof layerSchema>, "enter" | "exit"> {}
 /** Its level, its place between the speakers, its fades and what it ducks under (`audioProps`). */
-export interface SoundProps extends Pick<z.output<typeof audioSchema>, "volume" | "pan" | "fade" | "duck"> {}
+export interface SoundProps extends Pick<z.output<typeof audioSchema>, "volume" | "muted" | "pan" | "fade" | "duck"> {}

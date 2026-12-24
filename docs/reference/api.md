@@ -1563,8 +1563,8 @@ Every name each entry exports, read from the code. The sections above explain th
 | `animatedBox` | function | The box with `box.x` and `box.y` evaluated at element-relative time `rel`; an axis with no value and no keys stays out. |
 | `animatedTransform` | function | The transform with its keyed and generated properties evaluated at element-relative time `rel`. |
 | `AssetSources` | class | One FrameSource per asset, shared by every clip of that asset and by nested compositors. |
-| `AUDIO_PREROLL_SECONDS` | const | How much earlier than a range decoding starts, the start then dropped. |
 | `AudioOccurrence` | interface |  |
+| `AudioTiming` | class |  |
 | `blockGrid` | function | The grid of a stream, from its first two blocks decoded from the start, where their times are exact. |
 | `BlockGrid` | interface | The samples where a stream's blocks start. |
 | `blockStart` | function | The sample a decoded block starts at. |

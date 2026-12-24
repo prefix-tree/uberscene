@@ -57,14 +57,13 @@ export function buildAudioPlan(
   resolveNested?: ResolveNested,
 ): AudioOccurrence[] {
   const out: AudioOccurrence[] = [];
-  const anySolo = state.tracks.some((t) => t.solo);
   for (const track of state.tracks) {
-    if (track.hidden || track.muted || (anySolo && !track.solo)) continue;
+    if (!trackSounds(state, track)) continue;
     for (const p of [...state.items.values()].filter(
       (q) => q.track === track.id && q.parent !== null && capabilitiesOf(q.kind).sequenceRole !== "between",
     )) {
       // A sound whose props did not parse is not played, as an element is not drawn: its level is not a number to read.
-      if (!capabilitiesOf(p.kind).audio || !p.parsed) continue;
+      if (!capabilitiesOf(p.kind).audio || !p.parsed || isMuted(p)) continue;
       if (endTicks(p) <= secondsToTicks(from) || startTicks(p) >= secondsToTicks(to)) continue;
       const sound = elementSound(p);
       if (sound) {
@@ -99,6 +98,16 @@ export function buildAudioPlan(
     }
   }
   return out;
+}
+
+/** Whether a track is heard: not hidden or muted, and soloed when any track is. */
+function trackSounds(state: ResolvedState, track: ResolvedTrack): boolean {
+  return !track.hidden && !track.muted && (track.solo || !state.tracks.some((t) => t.solo));
+}
+
+/** Whether the element's own `muted` silences it. */
+function isMuted(p: Placement): boolean {
+  return hasProp(p, "muted") && p.props.muted;
 }
 
 interface Chunk {
@@ -226,6 +235,13 @@ export function buildGainEnvelope(
     breaks.add(b);
   }
 
+  // Where the two fades overlap, their product curves: sampled, as two ends alone would read as silence.
+  if (fade?.in && fade.out) {
+    const a = Math.max(startSeconds(p), endSeconds(p) - fade.out),
+      b = Math.min(endSeconds(p), startSeconds(p) + fade.in);
+    if (b > a) ramps.push([a, b]);
+  }
+
   const duck = hasProp(p, "duck") ? p.props.duck : undefined;
   if (duck) {
     const attack = duck.attack ?? DUCK_ATTACK_S,
@@ -262,11 +278,12 @@ export function buildGainEnvelope(
   return [...sampled].sort((a, b) => a - b).map((t) => [round(t), round(value(t))] as const);
 }
 
-/** Composition intervals where sound plays on the track `under` names by id, else on the tracks of that role; silent assets and muted clips do not duck. */
+/** Composition intervals where sound plays on the track `under` names by id, else on the tracks of that role; silent assets, and muted clips and tracks, do not duck. */
 export function duckIntervals(state: ResolvedState, under: string, exceptId: string): [number, number][] {
-  const tracks = state.tracks.some((t) => t.id === under)
-    ? [under]
-    : state.tracks.filter((t) => t.role === under).map((t) => t.id);
+  const named = state.tracks.filter((t) => t.id === under);
+  const tracks = (named.length > 0 ? named : state.tracks.filter((t) => t.role === under))
+    .filter((t) => trackSounds(state, t))
+    .map((t) => t.id);
   const ranges = [...state.items.values()]
     .filter(
       (q) =>
@@ -290,6 +307,7 @@ export function duckIntervals(state: ResolvedState, under: string, exceptId: str
 }
 
 function hasSound(state: ResolvedState, p: Placement): boolean {
+  if (isMuted(p)) return false;
   const sound = elementSound(p);
   if (sound) return sound.heard(state);
   const asset = p.source ? lookupAsset(state.manifest, p.source.asset) : null;

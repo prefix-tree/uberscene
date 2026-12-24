@@ -158,7 +158,8 @@ function levelOf(state: ResolvedState, p: Placement, steps: number): number[] | 
   if (!source || !wave || wave.peaks.length === 0) return undefined;
   // A volume with keys is drawn at full: the level shows what the sound is, not how loud it is at each moment.
   const set = hasProp(p, "volume") ? p.props.volume : undefined;
-  const volume = typeof set === "number" ? set : 1;
+  const muted = hasProp(p, "muted") && p.props.muted;
+  const volume = muted ? 0 : typeof set === "number" ? set : 1;
   const length = endSeconds(p) - startSeconds(p);
   const n = Math.max(1, Math.round(length * steps));
   const span = length / n;

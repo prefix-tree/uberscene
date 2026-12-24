@@ -462,6 +462,8 @@ export const volumeSchema = linked(z.number().min(0).max(4), { property: "audio.
 export const audioProps = {
   /** A gain: 1 plays the source as it is, 0 mutes it, 2 is twice as loud; keys change it over time, or a link sets it. */
   volume: volumeSchema.optional(),
+  /** Silences it and keeps its volume, keys and fades as written; nothing ducks under a muted sound. */
+  muted: z.boolean().default(false),
   /** Where it sits between the speakers, from -1 (left) to 1 (right); keys move it, or a link sets it. */
   pan: linked(z.number().min(-1).max(1), { property: "audio.pan", constant: "key" }).optional(),
   /** Seconds the sound fades in at the start and out at the end. */

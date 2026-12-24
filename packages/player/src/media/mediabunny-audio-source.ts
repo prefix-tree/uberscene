@@ -1,7 +1,8 @@
 import { AudioBufferSink, type Input } from "mediabunny";
 
 import type { AudioSource, AudioSourceFactory, AudioSourceInfo, MediaHandle } from "../types";
-import { AUDIO_PREROLL_SECONDS, type BlockGrid, blockGrid, blockStart } from "./block-grid";
+import { AudioTiming } from "./audio-timing";
+import { type BlockGrid, blockGrid, blockStart } from "./block-grid";
 import type { MediabunnyInputs } from "./mediabunny-input";
 
 /** PCM ranges of one audio track, decoded on demand into AudioBuffers of the track's sample rate. */
@@ -11,6 +12,7 @@ export class MediabunnyAudioSource implements AudioSource {
   private sampleRate = 48000;
   private channels = 2;
   private grid: BlockGrid | null = null;
+  private timing: AudioTiming | null = null;
 
   constructor(
     private readonly assetId: string,
@@ -34,7 +36,10 @@ export class MediabunnyAudioSource implements AudioSource {
     this.sampleRate = sampleRate;
     this.channels = channels;
     this.sink = new AudioBufferSink(track);
-    if (decodable) this.grid = await this.firstBlocks(sampleRate);
+    if (decodable) {
+      this.grid = await this.firstBlocks(sampleRate);
+      this.timing = await AudioTiming.of(this.input, track, this.handle);
+    }
     return { sampleRate, channels, duration, decodable };
   }
 
@@ -42,9 +47,11 @@ export class MediabunnyAudioSource implements AudioSource {
     const sr = this.sampleRate;
     const length = Math.max(1, Math.ceil((to - from) * sr));
     const out = this.context.createBuffer(Math.max(1, this.channels), length, sr);
-    if (!this.sink) return out;
-    for await (const { buffer, timestamp } of this.sink.buffers(Math.max(0, from - AUDIO_PREROLL_SECONDS), to)) {
-      const offset = blockStart(timestamp, buffer.length, sr, this.grid) - Math.round(from * sr);
+    if (!this.sink || !this.timing) return out;
+    const at = await this.timing.window(from, to);
+    for await (const { buffer, timestamp } of this.sink.buffers(at.from, at.to)) {
+      const start = blockStart(timestamp + at.late, buffer.length, sr, this.grid) - at.delay;
+      const offset = start - Math.round(from * sr);
       const srcStart = Math.max(0, -offset);
       const dstStart = Math.max(0, offset);
       const n = Math.min(buffer.length - srcStart, length - dstStart);

@@ -25,6 +25,8 @@ export type ResolveErrorCode =
   | "UNKNOWN_STYLE"
   /** `align="onset"` on a sound whose onset is not measured: `uberscene add` measures it. */
   | "NO_ONSET"
+  /** An `<Audio>` whose asset has nothing to hear: an image, or a video with no sound. */
+  | "NO_SOUND"
   | "SCHEMA";
 
 export interface ResolveError {

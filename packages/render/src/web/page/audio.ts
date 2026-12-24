@@ -114,6 +114,7 @@ function pagePcm(media: MediaResolver, r: MixRequest, missing: string[]): Mediab
     r.missing === "silence"
       ? (asset, reason) => missing.push(`asset error: ${reason}; "${asset}" is silent`)
       : undefined,
+    (asset, reason) => missing.push(`"${asset}" is silent: ${reason}`),
   );
 }
 

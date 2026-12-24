@@ -50,6 +50,7 @@ export function sampleActions({ kind, effects }: SampleOf): Actions {
   const all: Actions = {
     "audio/setDuck": { input: { type: "audio/setDuck", params: { id, duck: { under: "samples", to: 0.3 } } } },
     "audio/setFade": { input: { type: "audio/setFade", params: { id, in: 0.5, out: 0.5 } } },
+    "audio/setMuted": { input: { type: "audio/setMuted", params: { id, value: true } } },
     "audio/setVolume": { input: { type: "audio/setVolume", params: { id, volume: 0.5 } } },
     "clip/setFit": { input: { type: "clip/setFit", params: { id, value: "cover" } } },
     "clip/setReverse": { input: { type: "clip/setReverse", params: { id, value: true } } },
@@ -158,6 +159,8 @@ const ONLY: Partial<Record<MigratedKind, Actions>> = {
     "transition/update": { input: { type: "transition/update", params: { transitionId: id, duration: 0.25 } } },
   },
   audio: {
+    // A sound changes to another sound: an image has none.
+    "clip/setSource": { input: { type: "clip/setSource", params: { id, src: "asset:voice" } } },
     // A sound's length is its trim: the sample writes `out`, and a `duration` beside it would say it twice.
     "source/setProp": { input: { type: "source/setProp", params: { id, prop: "out", value: 2 } } },
     "source/setProps": { input: { type: "source/setProps", params: { id, props: { out: 2 } } } },

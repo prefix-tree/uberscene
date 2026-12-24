@@ -230,6 +230,7 @@ export const CASES: Record<ActionType, ActionInput> = {
     params: { id: "bed2", trackId: "music", src: "asset:bed", place: { start: 2 }, in: 0, out: 4 },
   },
   "audio/setVolume": { type: "audio/setVolume", params: { id: "a1", volume: 0.5 } },
+  "audio/setMuted": { type: "audio/setMuted", params: { id: "a1", value: true } },
   "audio/setFade": { type: "audio/setFade", params: { id: "a1", in: 1, out: 2 } },
   "audio/setDuck": { type: "audio/setDuck", params: { id: "a1", duck: { under: "overlays", to: 0.1 } } },
 

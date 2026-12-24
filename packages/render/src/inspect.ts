@@ -194,7 +194,7 @@ export function describeAt(state: ResolvedState, moment: Moment): MomentView {
     for (const p of state.items.values()) {
       if (p.track !== track.id || p.parent === null || !capabilitiesOf(p.kind).audio) continue;
       // In ticks, as the mixer and the player count: a sound plays from its start up to its end.
-      if (!within(startSeconds(p), endSeconds(p)) || !p.source) continue;
+      if (!within(startSeconds(p), endSeconds(p)) || !p.source || (hasProp(p, "muted") && p.props.muted)) continue;
       const asset = lookupAsset(state.manifest, p.source.asset);
       if (!asset || asset.kind === "image" || (asset.kind === "video" && !asset.audio)) continue;
       const gain = envelopeAt(buildGainEnvelope(p, track, state, startSeconds(p), endSeconds(p)), t, 1);

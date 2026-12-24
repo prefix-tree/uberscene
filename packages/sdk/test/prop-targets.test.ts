@@ -64,6 +64,7 @@ describe("an action that writes a prop is offered where the schema has the prop"
     ["transform/update", ["clip", "nested", "shape"]],
     ["box/update", ["clip", "nested", "shape", "caps"]],
     ["audio/setVolume", ["clip", "nested", "audio"]],
+    ["audio/setMuted", ["clip", "audio"]],
     ["audio/setFade", ["clip", "audio"]],
     ["audio/setDuck", ["clip", "audio"]],
     ["freeze/setAll", ["clip", "audio"]],

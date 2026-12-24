@@ -303,3 +303,25 @@ describe("PlayerCore", () => {
     expect(sheetRec.calls.filter((c) => c.name === "drawImage")).toHaveLength(1);
   });
 });
+
+describe("an edit while playing", () => {
+  it("reaches the sound that is playing", async () => {
+    const { core, output } = setup();
+    await core.play();
+    await flush();
+    expect(output.scheduled.map((s) => s.key.split("#")[0])).toContain("c1");
+    core.setState(
+      makeState({
+        tracks: [
+          {
+            id: "main",
+            muted: true,
+            items: [{ id: "c1", kind: "clip", source: { in: 0, out: 4, asset: "a" } }],
+          },
+        ],
+      }),
+    );
+    await flush();
+    expect(output.scheduled).toEqual([]);
+  });
+});

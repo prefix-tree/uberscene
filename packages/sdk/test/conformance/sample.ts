@@ -15,12 +15,13 @@ export function tagOf(kind: Kind): string {
   return tag;
 }
 
-/** The files a sample may play: an image, `asset:picture`, another to change it to, and a sound, `asset:sound`. */
+/** The files a sample may play: an image, `asset:picture`, another to change it to, and a sound, `asset:sound`, and another, `asset:voice`. */
 export const SAMPLE_MANIFEST: AssetManifest = {
   assets: {
     picture: { id: "picture", kind: "image", duration: 0, width: 320, height: 180 },
     other: { id: "other", kind: "image", duration: 0, width: 320, height: 180 },
     sound: { id: "sound", kind: "audio", duration: 10 },
+    voice: { id: "voice", kind: "audio", duration: 10 },
   },
 };
 
