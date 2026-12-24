@@ -1,6 +1,6 @@
 import { FakeAudioOutput, FakeAudioSource, flush } from "./helpers/fakes";
 import { makeState } from "./helpers/state";
-import { AudioEngine, ManualClock, Transport } from "./internal";
+import { AudioEngine, type AudioEngineDeps, ManualClock, Transport } from "./internal";
 
 const state = makeState({
   tracks: [
@@ -177,5 +177,72 @@ describe("AudioEngine", () => {
     engine.setMaster(0.7, false);
     engine.setMaster(0.7, true);
     expect(output.master).toEqual([0.7, 0]);
+  });
+});
+
+describe("an edit while playing", () => {
+  const bed = { id: "bed", kind: "audio" as const, start: 0, source: { in: 0, out: 20, asset: "tone" } };
+  const say = { id: "say", kind: "audio" as const, start: 0, source: { in: 0, out: 10, asset: "a" } };
+  const scene = (items: object[], muted = false) =>
+    makeState({ tracks: [{ id: "sound", layout: "free", muted, items: items as never }] });
+
+  async function playing() {
+    let now = scene([bed, say]);
+    const base = setup(now);
+    const engine = new AudioEngine({ ...(base.engine as unknown as { deps: AudioEngineDeps }).deps, state: () => now });
+    base.transport.play();
+    engine.start();
+    await flush();
+    base.clock.advance(3);
+    const edit = async (items: object[], muted?: boolean) => {
+      now = scene(items, muted);
+      engine.refresh();
+      await flush();
+    };
+    return { ...base, engine, edit };
+  }
+
+  it("restarts the sound it changed from the play head and leaves the others playing", async () => {
+    const { output, edit } = await playing();
+    const kept = output.scheduled.find((s) => s.key.startsWith("say"));
+    await edit([{ ...bed, props: { volume: 0.25 } }, say]);
+    expect(output.scheduled.map((s) => s.key).sort()).toEqual(["bed#0#1", "say#0#1"]);
+    const changed = output.scheduled.find((s) => s.key.startsWith("bed"))!;
+    expect(changed).toMatchObject({ when: 3, offset: 3, duration: 17 });
+    expect(changed.envelope[0]?.value).toBe(0.25);
+    expect(output.scheduled.find((s) => s.key.startsWith("say"))).toBe(kept);
+  });
+
+  it("stops a sound that is removed or muted, and a muted track", async () => {
+    const { output, edit, keys } = await playing();
+    await edit([bed]);
+    expect(keys()).toEqual(["bed#0#1"]);
+    await edit([{ ...bed, props: { muted: true } }, say]);
+    expect(keys()).toEqual(["say#0#1"]);
+    await edit([bed, say], true);
+    expect(output.scheduled).toEqual([]);
+    await edit([bed, say]);
+    expect(keys()).toEqual(["bed#0#1", "say#0#1"]);
+  });
+
+  it("does nothing for an edit that leaves the sound as it was", async () => {
+    const { output, edit } = await playing();
+    const before = [...output.scheduled];
+    await edit([bed, say]);
+    expect(output.scheduled).toEqual(before);
+    expect(output.cancelled).toEqual([]);
+  });
+
+  it("does not start a sound that was edited while it decoded as it was before", async () => {
+    let now = scene([bed]);
+    const base = setup(now);
+    const engine = new AudioEngine({ ...(base.engine as unknown as { deps: AudioEngineDeps }).deps, state: () => now });
+    base.transport.play();
+    engine.start();
+    now = scene([{ ...bed, props: { volume: 0.25 } }]);
+    engine.refresh();
+    await flush();
+    expect(base.output.scheduled).toHaveLength(1);
+    expect(base.output.scheduled[0]?.envelope[0]?.value).toBe(0.25);
   });
 });

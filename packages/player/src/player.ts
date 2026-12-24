@@ -435,7 +435,10 @@ export class PlayerCore {
     this.compositor.setState(state);
     // A blurred frame of the state before is stale at once.
     this.dropBlur();
-    if (this.transport.playing) return;
+    if (this.transport.playing) {
+      this.engine.refresh();
+      return;
+    }
     void this.compositor.tick(this.transport.time(), { wait: false });
     if (this.settleTimer !== null) this.clearTimeoutFn(this.settleTimer);
     this.settleTimer = this.setTimeoutFn(() => {

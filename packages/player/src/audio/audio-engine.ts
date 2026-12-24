@@ -24,12 +24,14 @@ export interface AudioEngineDeps {
  * starts a session; a scheduler tick plans the window since the last tick
  * up to the lookahead and schedules each new chunk once, with offset,
  * duration and playback rate derived from the transport. Pause cancels
- * everything; seek and rate changes restart the session.
+ * everything; seek and rate changes restart the session. An edit made while
+ * playing ([refresh]) restarts only the chunks it changed.
  */
 export class AudioEngine {
   private session = 0;
   private timer: unknown = null;
-  private scheduled = new Set<string>();
+  /** Each chunk scheduled in this session, as it was planned. */
+  private scheduled = new Map<string, AudioOccurrence>();
   private scheduledUpTo = 0;
   private running = false;
   private cache = new Map<string, { buffer: Promise<AudioBuffer>; seconds: number }>();
@@ -88,6 +90,32 @@ export class AudioEngine {
     if (wasRunning) this.start();
   }
 
+  /**
+   * After an edit while playing: what is scheduled and no longer in the plan stops, what the edit changed starts again
+   * from the play head, and everything else plays on without a break.
+   */
+  refresh(): void {
+    if (!this.running) return;
+    const now = this.deps.transport.time();
+    const plan = new Map(
+      buildAudioPlan(this.deps.state(), now, Math.max(now, this.scheduledUpTo), this.deps.resolveNested).map((occ) => [
+        `${occ.id}#${occ.chunk}`,
+        occ,
+      ]),
+    );
+    for (const [key, was] of this.scheduled) {
+      const occ = plan.get(key);
+      if (occ && JSON.stringify(occ) === JSON.stringify(was)) continue;
+      this.scheduled.delete(key);
+      this.deps.output.cancel(`${key}#${this.session}`);
+    }
+    for (const [key, occ] of plan) {
+      if (this.scheduled.has(key)) continue;
+      this.scheduled.set(key, occ);
+      void this.schedule(occ, this.session, key);
+    }
+  }
+
   tick(): void {
     if (!this.running) return;
     const transport = this.deps.transport;
@@ -99,7 +127,7 @@ export class AudioEngine {
     for (const occ of plan) {
       const key = `${occ.id}#${occ.chunk}`;
       if (this.scheduled.has(key)) continue;
-      this.scheduled.add(key);
+      this.scheduled.set(key, occ);
       void this.schedule(occ, session, key);
     }
     this.scheduledUpTo = horizon;
@@ -123,7 +151,8 @@ export class AudioEngine {
       });
       return;
     }
-    if (session !== this.session) return;
+    // Stopped, or edited, while its sound was decoding.
+    if (session !== this.session || this.scheduled.get(key) !== occ) return;
     const transport = this.deps.transport;
     const now = transport.time();
     const startComp = Math.max(occ.compStart, now);
