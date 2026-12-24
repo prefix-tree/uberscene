@@ -53,8 +53,8 @@ const shipped = (name: string) =>
   readFileSync(join(import.meta.dirname, "..", "..", "..", "blocks", name, "block.tsx"), "utf8");
 
 describe("addBlock", () => {
-  it("copies the block beside the manifest and records its version and hash, keeping the assets", () => {
-    const added = addBlock("hundred-cells", { cwd: join(project, "scenes") });
+  it("copies the block beside the manifest and records its version and hash, keeping the assets", async () => {
+    const added = await addBlock("hundred-cells", { cwd: join(project, "scenes") });
     expect(added).toMatchObject({
       status: "copied",
       component: "HundredCells",
@@ -65,24 +65,26 @@ describe("addBlock", () => {
     expect(Object.keys(m.assets)).toEqual(["talk"]);
     expect(m.blocks?.["hundred-cells"]?.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(m.blocks?.["hundred-cells"]?.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(addBlock("hundred-cells", { cwd: project }).status).toBe("unchanged");
+    expect((await addBlock("hundred-cells", { cwd: project })).status).toBe("unchanged");
   });
 
-  it("refuses to replace a different file unless forced, and names the blocks for an unknown one", () => {
-    addBlock("point-list", { cwd: project });
+  it("refuses to replace a different file unless forced, and names the blocks for an unknown one", async () => {
+    await addBlock("point-list", { cwd: project });
     const file = join(project, "blocks", "point-list.tsx");
     writeFileSync(file, `${readFileSync(file, "utf8")}// mine\n`);
-    expect(() => addBlock("point-list", { cwd: project })).toThrow(/differs from the block; --force replaces it/);
-    expect(addBlock("point-list", { cwd: project, force: true }).status).toBe("copied");
+    await expect(addBlock("point-list", { cwd: project })).rejects.toThrow(
+      /differs from the block; --force replaces it/,
+    );
+    expect((await addBlock("point-list", { cwd: project, force: true })).status).toBe("copied");
     expect(readFileSync(file, "utf8")).toBe(shipped("point-list"));
-    expect(() => addBlock("nope", { cwd: project })).toThrow(
+    await expect(addBlock("nope", { cwd: project })).rejects.toThrow(
       /no block "nope"; the blocks are bar-race, character-wall, chat-reveal, hundred-cells, phone-tap, point-list, quote-build, ranked-list, terminal-typing/,
     );
   });
 
-  it("writes into --dir and starts a manifest when the project has none", () => {
+  it("writes into --dir and starts a manifest when the project has none", async () => {
     rmSync(manifestPath);
-    const added = addBlock("character-wall", { cwd: project, dir: "src/parts" });
+    const added = await addBlock("character-wall", { cwd: project, dir: "src/parts" });
     expect(added.file).toBe(join(project, "src", "parts", "character-wall.tsx"));
     expect(manifest()).toMatchObject({ assets: {}, blocks: { "character-wall": {} } });
   });
@@ -90,7 +92,7 @@ describe("addBlock", () => {
 
 describe("placeBlock", () => {
   it("imports the copy and places it on the track; its props stay editable with the Layer's handles", async () => {
-    const added = addBlock("hundred-cells", { cwd: project });
+    const added = await addBlock("hundred-cells", { cwd: project });
     const placed = await placeBlock(added, { video: videoPath, track: "graphics", at: "talk", duration: 4 });
     expect(placed.id).toBe("hundred-cells");
     const text = readFileSync(videoPath, "utf8");
@@ -120,7 +122,7 @@ describe("placeBlock", () => {
   });
 
   it("numbers the id when the block's name is taken, and uses the block's length by default", async () => {
-    const added = addBlock("point-list", { cwd: project });
+    const added = await addBlock("point-list", { cwd: project });
     await placeBlock(added, { video: videoPath, track: "graphics", at: "1.5" });
     const second = await placeBlock(added, { video: videoPath, track: "graphics", at: "talk.end" });
     expect(second.id).toBe("point-list-2");
@@ -132,7 +134,7 @@ describe("placeBlock", () => {
   });
 
   it("leaves the video as it was when the placement would break it", async () => {
-    const added = addBlock("hundred-cells", { cwd: project });
+    const added = await addBlock("hundred-cells", { cwd: project });
     await expect(placeBlock(added, { video: videoPath, track: "graphics", at: "missing" })).rejects.toThrow(
       /gave .*video\.tsx errors, so it is left as it was/,
     );
@@ -143,7 +145,7 @@ describe("placeBlock", () => {
     expect(readFileSync(videoPath, "utf8")).toBe(VIDEO);
   });
 
-  it("reads --at as a start, an anchor or a word of a clip", () => {
+  it("reads --at as a start, an anchor or a word of a clip", async () => {
     expect(timingOf("2.5")).toEqual({ start: 2.5 });
     expect(timingOf("hook")).toEqual({ anchor: "hook" });
     expect(timingOf("hook.end")).toEqual({ anchor: "hook.end" });
@@ -160,7 +162,7 @@ describe("placeBlock on a recipe", () => {
     writeFileSync(manifestPath, readFileSync(join(recipes, "uberscene.json")));
     const spot = join(project, "brand-spot.tsx");
     writeFileSync(spot, readFileSync(join(recipes, "brand-spot.tsx")));
-    const added = addBlock("quote-build", { cwd: project });
+    const added = await addBlock("quote-build", { cwd: project });
     const placed = await placeBlock(added, { video: spot, track: "notes", at: "2" });
     expect(placed.id).toBe("quote-build");
     const text = readFileSync(spot, "utf8");
@@ -186,9 +188,9 @@ describe("placeBlock on a recipe", () => {
 });
 
 describe("updateBlocks", () => {
-  it("replaces a copy nobody edited, and leaves an edited one with what differs", () => {
-    addBlock("hundred-cells", { cwd: project });
-    addBlock("point-list", { cwd: project });
+  it("replaces a copy nobody edited, and leaves an edited one with what differs", async () => {
+    await addBlock("hundred-cells", { cwd: project });
+    await addBlock("point-list", { cwd: project });
     // As if both were added from an older version: the record matches the copy, the copy differs from the block.
     const old = `${shipped("hundred-cells")}// an older version\n`;
     const cells = join(project, "blocks", "hundred-cells.tsx");
@@ -205,7 +207,7 @@ describe("updateBlocks", () => {
       readFileSync(list, "utf8").replace("export function PointList", "// tuned\nexport function PointList"),
     );
 
-    const results = updateBlocks([], { cwd: project });
+    const results = await updateBlocks([], { cwd: project });
     expect(results.map((r) => [r.name, r.status])).toEqual([
       ["hundred-cells", "updated"],
       ["point-list", "edited"],
@@ -215,23 +217,23 @@ describe("updateBlocks", () => {
     expect(results[1]?.diff).toContain("+// tuned");
     expect(readFileSync(list, "utf8")).toContain("// tuned");
 
-    const forced = updateBlocks(["point-list"], { cwd: project, force: true });
+    const forced = await updateBlocks(["point-list"], { cwd: project, force: true });
     expect(forced.map((r) => r.status)).toEqual(["replaced"]);
     expect(readFileSync(list, "utf8")).toBe(shipped("point-list"));
-    expect(updateBlocks([], { cwd: project }).map((r) => r.status)).toEqual(["current", "current"]);
+    expect((await updateBlocks([], { cwd: project })).map((r) => r.status)).toEqual(["current", "current"]);
   });
 
-  it("names what it cannot do: no blocks recorded, an unknown name, a copy that is gone", () => {
-    expect(() => updateBlocks([], { cwd: project })).toThrow(/records no blocks/);
-    addBlock("point-list", { cwd: project });
-    expect(() => updateBlocks(["hundred-cells"], { cwd: project })).toThrow(/records no block "hundred-cells"/);
+  it("names what it cannot do: no blocks recorded, an unknown name, a copy that is gone", async () => {
+    await expect(updateBlocks([], { cwd: project })).rejects.toThrow(/records no blocks/);
+    await addBlock("point-list", { cwd: project });
+    await expect(updateBlocks(["hundred-cells"], { cwd: project })).rejects.toThrow(/records no block "hundred-cells"/);
     rmSync(join(project, "blocks", "point-list.tsx"));
-    expect(updateBlocks([], { cwd: project }).map((r) => r.status)).toEqual(["missing"]);
+    expect((await updateBlocks([], { cwd: project })).map((r) => r.status)).toEqual(["missing"]);
   });
 });
 
 describe("lineDiff", () => {
-  it("shows the lines only in each text, with context", () => {
+  it("shows the lines only in each text, with context", async () => {
     const a = ["a", "b", "c", "d", "e", "f", "g", "h"].join("\n");
     const b = ["a", "b", "c", "D", "e", "f", "g", "h", "i"].join("\n");
     expect(lineDiff(a, b, "old", "new")).toBe(
@@ -250,14 +252,14 @@ describe("uberscene blocks add and update", () => {
       stdio: ["ignore", "pipe", "pipe"],
     });
 
-  it("adds and places a block, then updates nothing that is current", () => {
+  it("adds and places a block, then updates nothing that is current", async () => {
     const out = cli("blocks", "add", "hundred-cells", "--into", "video.tsx", "--track", "graphics", "--at", "2");
     expect(out).toContain('<Layer id="hundred-cells" start={2}');
     expect(readFileSync(videoPath, "utf8")).toContain('import { HundredCells } from "./blocks/hundred-cells";');
     expect(cli("blocks", "update")).toBe("");
   });
 
-  it("prints the import line when it only copies, and exits 1 when an update leaves an edited copy", () => {
+  it("prints the import line when it only copies, and exits 1 when an update leaves an edited copy", async () => {
     expect(cli("blocks", "add", "point-list")).toContain('import { PointList } from "./blocks/point-list";');
     const list = join(project, "blocks", "point-list.tsx");
     writeFileSync(list, `${readFileSync(list, "utf8")}// mine\n`);

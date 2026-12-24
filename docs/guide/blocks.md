@@ -54,6 +54,34 @@ import { RankedList } from "./blocks/ranked-list";
 `at`). `--duration` defaults to the block's length and `--id` to its name. The video is read back after the change; if
 it does not load or has new errors, it is put back as it was.
 
+## Add one from outside
+
+`blocks add` also takes a block that does not ship with the CLI, by its address:
+
+```sh
+npx uberscene blocks add someone/video-blocks/ping          # ping/block.tsx in a GitHub repository
+npx uberscene blocks add someone/video-blocks/ping#v2       # the same, at a branch, tag or commit
+npx uberscene blocks add https://example.com/blocks/ping.tsx
+npx uberscene blocks add ../shared-blocks/ping.tsx          # a file or a folder of your own
+```
+
+It becomes `blocks/ping.tsx` like any other, and the manifest records its address, so `blocks update` can fetch it
+again. A GitHub path must be in a public repository.
+
+A block is code, and rendering a video runs the code of its blocks with your user's rights. So a downloaded block is
+copied without being run, and `--into` does not place it the first time: it copies the file and stops. Read the copy,
+then run the same command again to place it. A file from your own disk is placed at once. `blocks update` fetches new
+code too, so read what it changed, or pin a source to a commit with `#`.
+
+To share a block of your own, put its one file in a public repository as `<name>/block.tsx` or `<name>.tsx`. It must
+export its component by name (`export function Ping`), and it may import `react`, `zod` and `@uberscene/kit`, but no
+file beside it. If it exports a `meta` with a `length`, `--into` uses that; without one, give `--duration`. A block
+that imports another package, such as `gsap`, needs that package installed in the project and `--import gsap` on each
+command that reads the video. `blocks add` names what is missing.
+
+A block is a React component. An HTML composition from another tool, such as HyperFrames, cannot be added as it is:
+write it as a component, and play its timeline with [`useSeekable`](./free-code#any-library-that-can-seek).
+
 ## Tune it where it is placed
 
 What changes from one use to the next is the props on the tag, not the copy. Two placements of one block can say
@@ -83,7 +111,7 @@ npx uberscene blocks update
 ```
 
 A copy nobody has edited (its text still matches the hash in the manifest) is replaced with the version that ships
-with your CLI, and its record is updated. A copy you have edited is left alone and its diff is printed, so you can see
+with your CLI, or with what its [source](#add-one-from-outside) holds now, and its record is updated. A copy you have edited is left alone and its diff is printed, so you can see
 what a newer block would change; `--force` replaces it anyway. The copy is yours to edit: the comment at the top of
 each block says what is meant to change, what is safe to edit and what holds its motion together.
 

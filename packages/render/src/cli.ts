@@ -48,7 +48,7 @@ const USAGE = `Usage: uberscene <file.tsx> --out <video.mp4|.webm|.mp3|.wav> [--
        uberscene where <file.tsx> --at <moments> [--safe-zone <zone>] [--json] [options]
        uberscene fonts [--for <role>] [--category <category>] [--sheet fonts.png [--text <words>]] [--json]
        uberscene blocks [--for <job>] [--aspect <shape>] [--sheet blocks.png] [--json]
-       uberscene blocks add <name> [--into <video.tsx> --track <id> --at <moment> [--id <id>] [--duration <s>]]
+       uberscene blocks add <name|source> [--into <video.tsx> --track <id> --at <moment> [--id <id>] [--duration <s>]]
                     [--dir <folder>] [--force]
        uberscene blocks update [<name>...] [--dir <folder>] [--force]
        uberscene add <media file>... [--manifest <file>] [--id <id>] [--transcript <file>] [--beats | --no-beats] [--bpm <n> [--first-beat <s>]] [--no-waveform]
@@ -117,11 +117,15 @@ const USAGE = `Usage: uberscene <file.tsx> --out <video.mp4|.webm|.mp3|.wav> [--
   blocks add <name>     copy a block into the project as blocks/<name>.tsx beside uberscene.json (or --dir
                         <folder>), recorded in the manifest with this version and the copy's hash, and print the
                         line that imports it. A different file already there wants --force
+  blocks add <source>   the same for a block from outside: a GitHub path (owner/repo/path, #ref for a branch, tag or
+                        commit), an https URL or a file (./my-block.tsx). It is copied without being run; a
+                        downloaded one is placed by --into only once its copy is there, for you to have read
   --into <video.tsx>    (blocks add) also place it: import it in the video and add <Layer> holding it at the end of
                         --track <id>, starting --at a moment (4.5, hook, hook.end or hook@word:14), lasting
                         --duration <s> (default the block's length), named --id (default the block's name). The
-                        video is read back; if it has new errors it is left as it was
-  blocks update         replace each recorded copy (or the ones named) with this version's block when nobody has
+                        video is read back; if it has new errors it is left as it was. --import offers a package it
+                        needs, as for an export
+  blocks update         replace each recorded copy (or the ones named) with its source's block as it is now when nobody has
                         edited it; an edited copy is left alone and what differs is printed, unless --force
   skills install        write the agent skills that ship with this CLI: uberscene into .claude/skills/uberscene (or
                         --dir <folder>), so the agent learns this version's commands, and uberscene-setup beside it,
@@ -388,7 +392,8 @@ async function main(): Promise<number> {
     return 0;
   }
   if (positionals[0] === "blocks" && positionals[1] === "add") return blocksAdd(positionals.slice(2), values);
-  if (positionals[0] === "blocks" && positionals[1] === "update") return blocksUpdate(positionals.slice(2), values);
+  if (positionals[0] === "blocks" && positionals[1] === "update")
+    return await blocksUpdate(positionals.slice(2), values);
   if (positionals[0] === "blocks") {
     if (positionals.length > 1) {
       process.stderr.write(USAGE);
@@ -885,10 +890,11 @@ async function blocksAdd(
     at?: string | undefined;
     id?: string | undefined;
     duration?: string | undefined;
+    import?: string[] | undefined;
   },
 ): Promise<number> {
-  const name = names[0];
-  if (!name || names.length > 1) {
+  const spec = names[0];
+  if (!spec || names.length > 1) {
     process.stderr.write(USAGE);
     return 2;
   }
@@ -899,14 +905,25 @@ async function blocksAdd(
   const duration = values.duration === undefined ? undefined : Number(values.duration);
   if (duration !== undefined && !(duration > 0))
     throw new Error(`--duration wants seconds above 0, got "${values.duration}"`);
-  const added = addBlock(name, {
+  const added = await addBlock(spec, {
     ...(values.dir === undefined ? {} : { dir: values.dir }),
     ...(values.force ? { force: true } : {}),
   });
+  const { name } = added;
   const where = relative(process.cwd(), added.file) || added.file;
   process.stderr.write(
     `${name}: ${added.status === "copied" ? "copied to" : "already in"} ${where}, recorded in ${relative(process.cwd(), added.manifest) || added.manifest}\n`,
   );
+  if (added.from !== undefined && added.downloaded && added.status === "copied")
+    process.stderr.write(
+      `${name}: this is code from ${added.from}. It has not been run; read it before you render a video that uses it\n`,
+    );
+  const offered = new Set((values.import ?? []).map((spec) => readImport(spec)[0]));
+  const needs = added.packages.filter((p) => !offered.has(p));
+  if (needs.length > 0)
+    process.stderr.write(
+      `${name}: it imports ${needs.join(", ")}: install that in the project, and give ${needs.map((p) => `--import ${p}`).join(" ")} to every command that reads the video\n`,
+    );
   if (values.into === undefined) {
     process.stdout.write(
       `import { ${added.component} } from "./${where
@@ -915,7 +932,8 @@ async function blocksAdd(
         .join("/")}";\n\n` +
         `<Layer id="${name}" start={0} duration={…}>\n  <${added.component} />\n</Layer>\n\n` +
         "The import is written from the project's folder; from a video elsewhere, make the path relative to it. Set the\n" +
-        "block's props on the tag where it is placed; `uberscene blocks` lists them.\n",
+        "block's props on the tag where it is placed; " +
+        (added.from === undefined ? "`uberscene blocks` lists them.\n" : "its schema, in the copy, lists them.\n"),
     );
     return 0;
   }
@@ -925,32 +943,35 @@ async function blocksAdd(
     at: values.at as string,
     ...(values.id === undefined ? {} : { id: values.id }),
     ...(duration === undefined ? {} : { duration }),
+    ...(values.import ? { imports: Object.fromEntries(values.import.map(readImport)) } : {}),
   });
   process.stderr.write(`${name}: placed in ${values.into} as <Layer id="${placed.id}">\n`);
   process.stdout.write(`${placed.layer}\n`);
   return 0;
 }
 
-function blocksUpdate(
+async function blocksUpdate(
   names: readonly string[],
   values: { dir?: string | undefined; force?: boolean | undefined },
-): number {
-  const results = updateBlocks(names, {
+): Promise<number> {
+  const results = await updateBlocks(names, {
     ...(values.dir === undefined ? {} : { dir: values.dir }),
     ...(values.force ? { force: true } : {}),
   });
-  const said = {
-    updated: "updated to this version",
-    current: "already this version",
-    replaced: "edited, replaced by this version (--force)",
-    edited: "edited since it was added: left alone; --force replaces it",
-    missing: "recorded but its file is gone: add it again",
-  } as const;
   for (const r of results) {
+    const to = r.from === undefined ? "this version" : `${r.from} as it is now`;
+    const said = {
+      updated: `updated to ${to}${r.from === undefined ? "" : "; read it before you render"}`,
+      current: `already ${to}`,
+      replaced: `edited, replaced by ${to} (--force)`,
+      edited: "edited since it was added: left alone; --force replaces it",
+      missing: "recorded but its file is gone: add it again",
+      failed: `left as it was: ${r.reason}`,
+    } as const;
     process.stderr.write(`${r.name}: ${said[r.status]} (${relative(process.cwd(), r.file) || r.file})\n`);
     if (r.diff) process.stdout.write(r.diff);
   }
-  return results.some((r) => r.status === "edited" || r.status === "missing") ? 1 : 0;
+  return results.some((r) => r.status === "edited" || r.status === "missing" || r.status === "failed") ? 1 : 0;
 }
 
 /** Where a file's frames are kept: `.uberscene/cache` beside it. */

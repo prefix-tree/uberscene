@@ -20,7 +20,7 @@ npx uberscene look <file.tsx> --motion <stretch> [--step <s>] [--listen <stretch
 npx uberscene where <file.tsx> --at <moments> [--safe-zone <zone>] [--json] [options]
 npx uberscene fonts [--for <role>] [--category <category>] [--sheet fonts.png [--text <words>]] [--json]
 npx uberscene blocks [--for <job>] [--aspect <shape>] [--sheet blocks.png] [--json]
-npx uberscene blocks add <name> [--into <video.tsx> --track <id> --at <moment> [--id <id>] [--duration <s>]] [--dir <folder>] [--force]
+npx uberscene blocks add <name|source> [--into <video.tsx> --track <id> --at <moment> [--id <id>] [--duration <s>]] [--dir <folder>] [--force]
 npx uberscene blocks update [<name>...] [--dir <folder>] [--force]
 npx uberscene add <media file>... [--manifest <file>] [--id <id>] [--transcript <file>] [--beats | --no-beats] [--bpm <n> [--first-beat <s>]] [--no-waveform]
 npx uberscene browser install
@@ -481,16 +481,32 @@ handles for the Layer's component.
 The video is read back the way an export reads it. If it does not load, or has errors it did not have before (an
 anchor that is not there, say), it is left exactly as it was and the errors are printed.
 
+A block from outside is added by its address in place of a name:
+
+| Source | Reads |
+|---|---|
+| `owner/repo/path` | `path/block.tsx` in a public GitHub repository, or `path` itself when it ends in `.tsx`; `#ref` picks a branch, tag or commit |
+| `https://…/ping.tsx` | That file; a `github.com` page of a file or folder works too |
+| `./ping.tsx`, `../blocks/ping` | A file, or a folder with a `block.tsx`, on this machine |
+
+The copy is named after the file, or after the folder of a `block.tsx`. It must be one `.tsx` file, up to 256 KB,
+that exports its component by name and imports no file beside it. It is copied as text, without being run, and the
+manifest records its `source`. `--into` runs a block, so it places a downloaded one only when its copy is already in
+the project: the first run copies it and exits with 1, and the same command again places it. `--import` offers a
+package the block needs, as for an export. See [Add one from outside](https://uberscene.prefixtree.xyz/guide/blocks#add-one-from-outside).
+
 ### Updating blocks
 
 ```sh
 uberscene blocks update [<name>...]
 ```
 
-After an upgrade, brings each block the manifest records (or the ones named) up to this version's. A copy whose text
+After an upgrade, brings each block the manifest records (or the ones named) up to this version's, and each block
+from outside up to what its source holds now. A copy whose text
 still has the hash it was added with is replaced, and its record updated. A copy someone edited is left alone, and
 what differs from this version's block is printed as a diff; the command then exits with 1, so a script notices.
-`--force` replaces edited copies too. A recorded copy whose file is gone is reported, and also exits with 1.
+`--force` replaces edited copies too. A recorded copy whose file is gone is reported, and also exits with 1, as is a source that cannot be read; the other
+blocks are still updated.
 
 ## Exit codes
 

@@ -219,7 +219,8 @@ editable this way, though the Layer itself can still be moved and trimmed.
 ## Blocks
 
 A block is a scene-sized piece of free code made to be placed and tuned, such as a grid that fills and counts or a
-ranking that reorders. `uberscene blocks add <name>` copies one into the project as a file you own.
+ranking that reorders. `uberscene blocks add <name>` copies one into the project as a file you own,
+and takes a GitHub path, a URL or a file for a block from outside.
 [Blocks](./blocks) covers finding, adding, tuning and updating them.
 
 ## three.js and Motion

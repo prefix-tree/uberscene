@@ -1,6 +1,6 @@
 // `uberscene blocks add` and `blocks update`: a block copied into the project as one file the project owns, recorded in
 // the manifest with the version and hash it was copied at, so an update can tell a copy nobody touched (replaced) from
-// one someone edited (left alone, with what changed). `--into` also places it in a video, as an import and a Layer.
+// one someone edited (left alone, with what changed). A block from outside is recorded with its address too. `--into` also places it in a video, as an import and a Layer.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -10,13 +10,14 @@ import {
   buildSourceIndex,
   type InstalledBlock,
   insertLayer,
+  loadModule,
   MOMENT_FORMS,
   parseMoment,
   type ResolveError,
 } from "@uberscene/sdk";
 
-import { findBlock } from "./blocks";
-import { loadVideo } from "./load";
+import { type BlockText, fetchBlock } from "./blocks-source";
+import { importAll, loadVideo } from "./load";
 import { findManifest, MANIFEST_FILE } from "./manifest-file";
 import { packageVersion } from "./skills";
 
@@ -29,6 +30,8 @@ export interface BlockAddOptions {
   readonly force?: boolean;
   /** Where the blocks are read from; default the ones shipped with this package. */
   readonly source?: string;
+  /** How an outside block is downloaded; default the global `fetch`. */
+  readonly fetch?: typeof fetch;
 }
 
 export interface BlockAdded {
@@ -41,13 +44,30 @@ export interface BlockAdded {
   readonly status: "copied" | "unchanged";
   /** The component the copy exports. */
   readonly component: string;
+  /** Seconds it takes, for a shipped block. An outside one is not run to find out. */
+  readonly length?: number;
+  /** Where an outside block came from, as recorded. */
+  readonly from?: string;
+  /** Whether it came over the network: code to read before it is run. */
+  readonly downloaded: boolean;
+  /** Packages it imports that a video must be offered with `--import`. */
+  readonly packages: readonly string[];
 }
 
-/** Copies a block into the project and records it in the manifest. A different file already there wants `force`. */
-export function addBlock(name: string, options: BlockAddOptions = {}): BlockAdded {
-  const block = findBlock(name, options.source);
-  const text = readFileSync(join(block.dir, "block.tsx"), "utf8");
+/**
+ * Copies a block into the project and records it in the manifest. `spec` is a shipped block's name, or an outside
+ * block's GitHub path, URL or file; an outside block is copied without being run. A different file already there wants
+ * `force`.
+ */
+export async function addBlock(spec: string, options: BlockAddOptions = {}): Promise<BlockAdded> {
   const { manifestPath, root } = projectOf(options.cwd);
+  const block = await fetchBlock(spec, {
+    root,
+    cwd: options.cwd ?? process.cwd(),
+    ...(options.source === undefined ? {} : { shipped: options.source }),
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+  });
+  const { name, text } = block;
   const file = join(options.dir === undefined ? join(root, "blocks") : resolve(root, options.dir), `${name}.tsx`);
   const there = existsSync(file) ? readFileSync(file, "utf8") : undefined;
   if (there !== undefined && there !== text && !options.force)
@@ -56,13 +76,17 @@ export function addBlock(name: string, options: BlockAddOptions = {}): BlockAdde
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
-  record(manifestPath, name, { version: packageVersion(), hash: hashOf(text) });
+  record(manifestPath, name, entryOf(block));
   return {
     name,
     file,
     manifest: manifestPath,
     status: there === text ? "unchanged" : "copied",
     component: block.component,
+    ...(block.length === undefined ? {} : { length: block.length }),
+    ...(block.source === undefined ? {} : { from: block.source }),
+    downloaded: block.downloaded,
+    packages: block.packages,
   };
 }
 
@@ -77,6 +101,8 @@ export interface BlockPlacement {
   readonly id?: string;
   /** Seconds it lasts; default the block's natural length. */
   readonly duration?: number;
+  /** Modules the video may import beyond the default ones, as `loadVideo` takes them. */
+  readonly imports?: Readonly<Record<string, string>>;
 }
 
 export interface BlockPlaced {
@@ -88,22 +114,30 @@ export interface BlockPlaced {
 
 /**
  * Places a copied block in a video: its import, and a Layer holding it at the end of the track. The video is read back
- * the way an export reads it; if that fails, or it has errors it did not have, the video is left as it was.
+ * the way an export reads it, which runs the block; if that fails, or it has errors it did not have, the video is left
+ * as it was. So a downloaded block is placed only when its copy was already there, for someone to have read.
  */
-export async function placeBlock(added: BlockAdded, placement: BlockPlacement, source?: string): Promise<BlockPlaced> {
+export async function placeBlock(added: BlockAdded, placement: BlockPlacement): Promise<BlockPlaced> {
   const video = resolve(placement.video);
   if (!existsSync(video)) throw new Error(`${placement.video} does not exist`);
-  const block = findBlock(added.name, source);
+  if (added.downloaded && added.status === "copied")
+    throw new Error(
+      `${added.name} is copied to ${added.file} but not placed: placing it runs its code, which came from ${added.from}. Read the copy, then run the same command again (without --force) to place it`,
+    );
+  const load = placement.imports ? { imports: placement.imports } : {};
   const before = readFileSync(video, "utf8");
   const index = buildSourceIndex(before);
   const id = placement.id ?? freeId(added.name, (taken) => index.elements.has(taken));
-  const timing = { ...timingOf(placement.at), duration: placement.duration ?? block.length };
+  const timing = {
+    ...timingOf(placement.at),
+    duration: placement.duration ?? added.length ?? (await lengthOf(added, video, placement.imports)),
+  };
   const from = importPath(video, added.file);
   const after = insertLayer(before, { track: placement.track, id, component: added.component, from, timing });
-  const was = errorKeys((await loadVideo(video)).state.errors);
+  const was = errorKeys((await loadVideo(video, load)).state.errors);
   writeFileSync(video, after);
   try {
-    const now = (await loadVideo(video)).state.errors;
+    const now = (await loadVideo(video, load)).state.errors;
     const fresh = now.filter((e) => !was.has(keyOf(e)));
     if (fresh.length > 0)
       throw new Error(
@@ -118,6 +152,23 @@ export async function placeBlock(added: BlockAdded, placement: BlockPlacement, s
     after.indexOf("</Layer>", after.indexOf(`<Layer id="${id}"`)) + 8,
   );
   return { video, id, layer };
+}
+
+/** An outside block's own length, from the `meta` its copy exports. This runs the copy. */
+async function lengthOf(
+  added: BlockAdded,
+  video: string,
+  imports: Readonly<Record<string, string>> = {},
+): Promise<number> {
+  // A block has no video to export by default, so it is given one.
+  const text = `${readFileSync(added.file, "utf8")}\n;exports.default ??= () => null;\n`;
+  const mod = loadModule(text, { imports: await importAll(imports, dirname(video)) }) as unknown as {
+    readonly meta?: { readonly length?: unknown };
+  };
+  const length = mod.meta?.length;
+  if (typeof length !== "number" || !(length > 0))
+    throw new Error(`${added.name} does not say how long it takes (meta.length): give --duration <s>`);
+  return length;
 }
 
 /** The Layer's timing props for a moment: a start, an anchor, or an anchor and a word. */
@@ -141,15 +192,23 @@ export interface BlockUpdated {
   readonly file: string;
   /**
    * `updated`: the copy was as added, and is now the shipped block; `current`: it already was; `edited`: it was changed
-   * since it was added, and is left alone (or replaced, with `force`); `missing`: the copy is gone.
+   * since it was added, and is left alone (or replaced, with `force`); `missing`: the copy is gone; `failed`: its
+   * source could not be read, and the copy is left alone.
    */
-  readonly status: "updated" | "current" | "edited" | "replaced" | "missing";
-  /** For an edited copy: the shipped block against the copy, line by line. */
+  readonly status: "updated" | "current" | "edited" | "replaced" | "missing" | "failed";
+  /** For an edited copy: the source's block against the copy, line by line. */
   readonly diff?: string;
+  /** Where an outside block came from. */
+  readonly from?: string;
+  /** Why it failed. */
+  readonly reason?: string;
 }
 
-/** Brings the copies the manifest records up to the shipped blocks, leaving edited copies alone unless `force`. */
-export function updateBlocks(names: readonly string[], options: BlockAddOptions = {}): BlockUpdated[] {
+/**
+ * Brings the copies the manifest records up to the shipped blocks, or an outside block's source as it is now, leaving
+ * edited copies alone unless `force`. A source that cannot be read fails that block, not the rest.
+ */
+export async function updateBlocks(names: readonly string[], options: BlockAddOptions = {}): Promise<BlockUpdated[]> {
   const { manifestPath, root } = projectOf(options.cwd);
   const manifest = existsSync(manifestPath)
     ? (JSON.parse(readFileSync(manifestPath, "utf8")) as AssetManifest)
@@ -158,30 +217,51 @@ export function updateBlocks(names: readonly string[], options: BlockAddOptions 
   const wanted = names.length > 0 ? names : Object.keys(recorded).sort();
   if (wanted.length === 0)
     throw new Error(`${manifestPath} records no blocks; add one with uberscene blocks add <name>`);
-  return wanted.map((name) => {
+  const update = async (name: string): Promise<BlockUpdated> => {
     const entry = recorded[name];
     if (!entry) throw new Error(`${manifestPath} records no block "${name}"; add it with uberscene blocks add ${name}`);
-    const block = findBlock(name, options.source);
-    const shipped = readFileSync(join(block.dir, "block.tsx"), "utf8");
     const file = join(options.dir === undefined ? join(root, "blocks") : resolve(root, options.dir), `${name}.tsx`);
-    if (!existsSync(file)) return { name, file, status: "missing" as const };
+    const of = { name, file, ...(entry.source === undefined ? {} : { from: entry.source }) };
+    if (!existsSync(file)) return { ...of, status: "missing" };
+    let block: BlockText;
+    try {
+      block = await fetchBlock(entry.source ?? name, {
+        root,
+        ...(options.source === undefined ? {} : { shipped: options.source }),
+        ...(options.fetch ? { fetch: options.fetch } : {}),
+      });
+    } catch (error) {
+      if (entry.source === undefined) throw error;
+      return { ...of, status: "failed", reason: error instanceof Error ? error.message : String(error) };
+    }
     const copy = readFileSync(file, "utf8");
     const edited = hashOf(copy) !== entry.hash;
-    if (copy === shipped) {
-      if (edited) record(manifestPath, name, { version: packageVersion(), hash: hashOf(shipped) });
-      return { name, file, status: "current" as const };
+    if (copy === block.text) {
+      if (edited) record(manifestPath, name, entryOf(block));
+      return { ...of, status: "current" };
     }
     if (edited && !options.force)
       return {
-        name,
-        file,
-        status: "edited" as const,
-        diff: lineDiff(shipped, copy, `${name} (shipped)`, relative(root, file)),
+        ...of,
+        status: "edited",
+        diff: lineDiff(block.text, copy, `${name} (${entry.source ?? "shipped"})`, relative(root, file)),
       };
-    writeFileSync(file, shipped);
-    record(manifestPath, name, { version: packageVersion(), hash: hashOf(shipped) });
-    return { name, file, status: edited ? ("replaced" as const) : ("updated" as const) };
-  });
+    writeFileSync(file, block.text);
+    record(manifestPath, name, entryOf(block));
+    return { ...of, status: edited ? "replaced" : "updated" };
+  };
+  // One at a time: each may write the manifest.
+  const results: BlockUpdated[] = [];
+  for (const name of wanted) results.push(await update(name));
+  return results;
+}
+
+function entryOf(block: BlockText): InstalledBlock {
+  return {
+    version: packageVersion(),
+    hash: hashOf(block.text),
+    ...(block.source === undefined ? {} : { source: block.source }),
+  };
 }
 
 /** The project: the folder of the nearest uberscene.json, or the folder asked about, where a new one is written. */
